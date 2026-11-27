@@ -379,6 +379,19 @@
                 </div>
             </div>
 
+            <!-- 6. Field: Shift QC -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Shift QC</label>
+                <div style="width: 90px;" class="custom-filter-wrapper">
+                    <select name="shift_qc" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.72rem; height: 28px;">
+                        <option value="">Semua</option>
+                        <option value="1" {{ request('shift_qc') == '1' ? 'selected' : '' }}>Shift 1</option>
+                        <option value="2" {{ request('shift_qc') == '2' ? 'selected' : '' }}>Shift 2</option>
+                        <option value="3" {{ request('shift_qc') == '3' ? 'selected' : '' }}>Shift 3</option>
+                    </select>
+                </div>
+            </div>
+
             <!-- Tombol Filter & Reset -->
             <div class="d-flex align-items-center" style="gap: 4px; align-self: flex-end;">
                 <button type="submit" class="btn btn-primary btn-sm shadow-sm rounded-pill px-3 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 28px;" title="Filter">
@@ -525,7 +538,8 @@
                         @endif
 
                         <th rowspan="2" class="align-middle text-center">Tgl<br>Produksi</th>
-                        <th rowspan="2" class="align-middle text-center">Shift</th>
+                        <th rowspan="2" class="align-middle text-center">Shift<br>Produksi</th>
+                        <th rowspan="2" class="align-middle text-center">Shift<br>QC</th>
                         @if($testType == 'corrodkote' || $testType == 'cass' || $testType == 'salt_spray')
                             <th rowspan="2" class="align-middle text-center" style="min-width: 130px;">Tgl &amp; Jam<br>Masuk Chamber</th>
                             <th rowspan="2" class="align-middle text-center" style="min-width: 130px;">Tgl &amp; Jam<br>Keluar Chamber</th>
@@ -666,7 +680,8 @@
                             @endif
 
                             <td class="text-center text-nowrap">{{ $report->production_date ? \Carbon\Carbon::parse($report->production_date)->format('d/m/Y') : '-' }}</td>
-                            <td class="text-center">{{ $report->shift ?? '-' }}</td>
+                            <td class="text-center">{{ $report->shift ? 'Shift ' . $report->shift : '-' }}</td>
+                            <td class="text-center">{{ $report->shift_qc ? 'Shift ' . $report->shift_qc : '-' }}</td>
                             @if($testType == 'corrodkote' || $testType == 'cass' || $testType == 'salt_spray')
                                 <td class="text-center text-nowrap">
                                     @php
@@ -1087,11 +1102,20 @@
                                     <input type="date" name="production_date" id="edit_production_date" class="form-control form-control-sm border-0 shadow-sm">
                                 </div>
                                 <div class="col-md-3 form-group mb-2">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" id="edit_shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 form-group mb-2">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" id="edit_shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3 form-group mb-2">
@@ -1566,11 +1590,20 @@
                                     <input type="date" name="production_date" id="corrodkote_produksi" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" id="corrodkote_shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" id="corrodkote_shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
@@ -1846,11 +1879,20 @@
                                     <input type="date" name="production_date" id="cass_produksi" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" id="cass_shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" id="cass_shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
@@ -2126,11 +2168,20 @@
                                     <input type="date" name="production_date" id="salt_produksi" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" id="salt_shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" id="salt_shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
@@ -2401,11 +2452,20 @@
                                     <input type="date" name="production_date" id="porecount_produksi" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
                                 <div class="col-md-3 form-group mb-0">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" id="porecount_shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 form-group mb-0">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" id="porecount_shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3 form-group mb-0">
@@ -2885,11 +2945,20 @@
                                     <input type="date" name="production_date" class="form-control form-control-sm border-0 shadow-sm">
                                 </div>
                                 <div class="col-md-4 form-group mb-2">
-                                    <label class="small font-weight-bold text-gray-700">Shift</label>
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi</label>
                                     <select name="shift" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 form-group mb-2">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                 </div>
                                 <div class="col-md-4 form-group mb-2">

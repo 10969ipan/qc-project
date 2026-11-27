@@ -361,6 +361,7 @@ class StandardPerformanceTestController extends Controller
             'standard_performance_test_id' => 'required|exists:standard_performance_tests,id',
             'production_date' => 'nullable|date',
             'shift' => 'nullable|string|max:255',
+            'shift_qc' => 'nullable|in:1,2,3',
             'lot_no' => 'nullable|string|max:255',
             'actual_cu' => 'nullable|string|max:255',
             'actual_ni' => 'nullable|string|max:255',
@@ -438,6 +439,7 @@ class StandardPerformanceTestController extends Controller
                 'standard_performance_test_id' => $request->standard_performance_test_id,
                 'production_date' => $request->production_date,
                 'shift' => $request->shift,
+                'shift_qc' => $request->shift_qc,
                 'lot_no' => $request->lot_no,
                 'actual_cu' => $request->actual_cu,
                 'actual_ni' => $request->actual_ni,
@@ -478,6 +480,7 @@ class StandardPerformanceTestController extends Controller
             'standard_performance_test_id' => $request->standard_performance_test_id,
             'production_date' => $request->production_date,
             'shift' => $request->shift,
+            'shift_qc' => $request->shift_qc,
             'lot_no' => $request->lot_no,
             'actual_cu' => $request->actual_cu,
             'actual_ni' => $request->actual_ni,
@@ -526,6 +529,7 @@ class StandardPerformanceTestController extends Controller
             'standard_performance_test_id' => $request->standard_performance_test_id,
             'production_date' => $request->production_date,
             'shift' => $request->shift,
+            'shift_qc' => $request->shift_qc,
             'lot_no' => $request->lot_no,
             'actual_cu' => $request->filled('actual_cu_trial') ? $request->actual_cu_trial : null,
             'actual_ni' => $request->filled('actual_ni_trial') ? $request->actual_ni_trial : null,
@@ -658,6 +662,9 @@ class StandardPerformanceTestController extends Controller
             }
             if ($request->filled('result_judgment')) {
                 $this->applyResultJudgmentFilter($query, $testType, $request->result_judgment);
+            }
+            if ($request->filled('shift_qc')) {
+                $query->where('shift_qc', $request->shift_qc);
             }
         }
 
@@ -1136,6 +1143,7 @@ class StandardPerformanceTestController extends Controller
         $request->validate([
             'production_date' => 'nullable|date',
             'shift' => 'nullable|string|max:255',
+            'shift_qc' => 'nullable|in:1,2,3',
             'lot_no' => 'nullable|string|max:255',
             'actual_cu' => 'nullable|string|max:255',
             'actual_ni' => 'nullable|string|max:255',
@@ -1193,7 +1201,7 @@ class StandardPerformanceTestController extends Controller
         
         $updateData = [];
         $fields = [
-            'production_date', 'shift', 'lot_no', 'actual_cu', 'actual_ni', 'actual_cr',
+            'production_date', 'shift', 'shift_qc', 'lot_no', 'actual_cu', 'actual_ni', 'actual_cr',
             'actual_corrodkote_waktu', 'standar_jam_corrodkote', 'aktual_corrosion', 'actual_cass_waktu', 'standar_jam_cass', 'aktual_rn',
             'actual_salt_spray_waktu', 'standar_jam_salt_spray', 'actual_porecount',
             'result_judgment', 'result_judgment_corrodkote', 'result_judgment_cass', 'result_judgment_salt_spray', 'result_judgment_porecount',
@@ -1965,6 +1973,9 @@ class StandardPerformanceTestController extends Controller
             }
             if ($request->filled('result_judgment')) {
                 $this->applyResultJudgmentFilter($query, $testType, $request->result_judgment);
+            }
+            if ($request->filled('shift_qc')) {
+                $query->where('shift_qc', $request->shift_qc);
             }
             if ($request->filled('item_id')) {
                 $query->where('standard_performance_test_id', $request->item_id);

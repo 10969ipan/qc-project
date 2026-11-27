@@ -19,6 +19,7 @@ $(document).ready(function () {
         $('#edit_tanggal_cek').val(checkDate);
         $('#edit_production_date').val(item.production_date);
         $('#edit_shift').val(item.shift);
+        $('#edit_shift_qc').val(item.shift_qc || '');
         $('#edit_lot_no').val(item.lot_no);
         // Data 1
         $('#edit_actual_cr').val(item.actual_cr);
@@ -508,6 +509,7 @@ $(document).ready(function () {
 
         $('#corrodkote_produksi').val(item.production_date);
         $('#corrodkote_shift').val(item.shift);
+        $('#corrodkote_shift_qc').val(item.shift_qc || '');
         if (item.lot_no) {
             $('#corrodkote_lot').val(item.lot_no).prop('readonly', true).addClass('bg-light');
         } else {
@@ -563,6 +565,7 @@ $(document).ready(function () {
         $('#cass_standard_time').val($(this).data('time'));
         $('#cass_produksi').val(item.production_date);
         $('#cass_shift').val(item.shift);
+        $('#cass_shift_qc').val(item.shift_qc || '');
 
         if (item.lot_no) {
             $('#cass_lot').val(item.lot_no).prop('readonly', true).addClass('bg-light');
@@ -619,6 +622,7 @@ $(document).ready(function () {
         $('#salt_standard_time').val($(this).data('time'));
         $('#salt_produksi').val(item.production_date);
         $('#salt_shift').val(item.shift);
+        $('#salt_shift_qc').val(item.shift_qc || '');
 
         if (item.lot_no) {
             $('#salt_lot').val(item.lot_no).prop('readonly', true).addClass('bg-light');
@@ -673,6 +677,7 @@ $(document).ready(function () {
         $('#porecount_standard_min').val($(this).data('stdmin'));
         $('#porecount_produksi').val(item.production_date);
         $('#porecount_shift').val(item.shift);
+        $('#porecount_shift_qc').val(item.shift_qc || '');
 
         if (item.lot_no) {
             $('#porecount_lot').val(item.lot_no).prop('readonly', true).addClass('bg-light');
