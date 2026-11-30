@@ -347,7 +347,7 @@ class LevelingInspectorController extends Controller
             $validated['evidence_note'] ?? null
         );
 
-        $urls = array_map(fn($p) => Storage::url($p), $record->getEvidencePathsList());
+        $urls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $record->getEvidencePathsList());
 
         return response()->json([
             'success'       => true,
@@ -384,7 +384,7 @@ class LevelingInspectorController extends Controller
         $index = $request->filled('index') ? (int) $request->input('index') : null;
         $record = $this->service->deleteEvidence($id, $request->user(), $index);
 
-        $urls = array_map(fn($p) => Storage::url($p), $record->getEvidencePathsList());
+        $urls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $record->getEvidencePathsList());
 
         return response()->json([
             'success'       => true,
@@ -491,8 +491,8 @@ class LevelingInspectorController extends Controller
                     || (int) $r->verified_by === (int) $currentUser->id
                 );
 
-            $evUrls = array_map(fn($p) => Storage::url($p), $r->getEvidencePathsList());
-            $corrEvUrls = array_map(fn($p) => Storage::url($p), $r->getCorrectiveEvidencePathsList());
+            $evUrls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $r->getEvidencePathsList());
+            $corrEvUrls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $r->getCorrectiveEvidencePathsList());
 
             return [
                 'id'                        => $r->id,
@@ -620,7 +620,7 @@ class LevelingInspectorController extends Controller
             $request->user()
         );
 
-        $corrEvUrls = array_map(fn($p) => Storage::url($p), $record->getCorrectiveEvidencePathsList());
+        $corrEvUrls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $record->getCorrectiveEvidencePathsList());
 
         return response()->json([
             'success'                  => true,

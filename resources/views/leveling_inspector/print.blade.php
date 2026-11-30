@@ -346,7 +346,7 @@
                             $item = $row['item'];
                             $res = $row['result'];
                             $val = $res ? $res->result : null;
-                            $evUrls = $res ? array_map(fn($p) => \Illuminate\Support\Facades\Storage::url($p), $res->getEvidencePathsList()) : [];
+                            $evUrls = $res ? array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $res->getEvidencePathsList()) : [];
 
                             $pVmClass = $pTotal <= 1 ? '' : ($pIdx === 0 ? 'vm-top' : ($pIdx === $pTotal - 1 ? 'vm-bot' : 'vm-mid'));
                             $lVmClass = $lTotal <= 1 ? '' : ($lIdx === 0 ? 'vm-top' : ($lIdx === $lTotal - 1 ? 'vm-bot' : 'vm-mid'));

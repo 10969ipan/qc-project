@@ -393,7 +393,7 @@
                                                 $item = $row['item'];
                                                 $res  = $row['result'];
                                                 $val  = $res ? $res->result : null;
-                                                $evUrls = $res ? array_map(fn($p) => \Illuminate\Support\Facades\Storage::url($p), $res->getEvidencePathsList()) : [];
+                                                $evUrls = $res ? array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $res->getEvidencePathsList()) : [];
                                                 $hasEv = count($evUrls) > 0;
                                                 $ngStatus = $res ? $res->ng_status : null;
                                                 $ngStatusLabel = '';

@@ -276,8 +276,8 @@
             @else
                 @foreach($findings as $idx => $r)
                     @php
-                        $evUrls = array_map(fn($p) => \Illuminate\Support\Facades\Storage::url($p), $r->getEvidencePathsList());
-                        $corrEvUrls = array_map(fn($p) => \Illuminate\Support\Facades\Storage::url($p), $r->getCorrectiveEvidencePathsList());
+                        $evUrls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $r->getEvidencePathsList());
+                        $corrEvUrls = array_map(fn($p) => asset('storage/' . ltrim($p, '/')), $r->getCorrectiveEvidencePathsList());
                     @endphp
                     <tr>
                         <td style="text-align:center; font-weight:700;">{{ $idx + 1 }}</td>
