@@ -590,6 +590,9 @@ class StandardPerformanceTestController extends Controller
         // Ceiling: if data grows massively, refactor averages to use DB aggregates instead.
         ini_set('memory_limit', '256M');
 
+        $traceService = app(\App\Services\LotTraceabilityService::class);
+        $isSpvOrAbove = $traceService->isSpvOrAbove(auth()->user());
+
         $query = DurabilityThicknessReport::with([
                 'standard', 'analis',
                 'analisCorrodkote', 'analisCass', 'analisSaltSpray', 'analisPorecount',
@@ -627,12 +630,20 @@ class StandardPerformanceTestController extends Controller
                 $query->where('standard_performance_test_id', $request->item_id);
             } elseif ($request->filled('search')) {
                 $search = $request->search;
-                $query->whereHas('standard', function($q) use ($search) {
-                    $q->where('part_name', 'like', "%$search%")
-                      ->orWhere('part_number', 'like', "%$search%")
-                      ->orWhere('customer_name', 'like', "%$search%")
-                      ->orWhere('customer_standard', 'like', "%$search%");
+                $query->where(function ($outer) use ($search, $isSpvOrAbove) {
+                    $outer->whereHas('standard', function($q) use ($search) {
+                        $q->where('part_name', 'like', "%$search%")
+                          ->orWhere('part_number', 'like', "%$search%")
+                          ->orWhere('customer_name', 'like', "%$search%")
+                          ->orWhere('customer_standard', 'like', "%$search%");
+                    });
+                    if ($isSpvOrAbove) {
+                        $outer->orWhere('lot_no', 'like', "%$search%");
+                    }
                 });
+            }
+            if ($isSpvOrAbove && $request->filled('trace_status')) {
+                $traceService->applyDurabilityTraceStatusFilter($query, (string) $request->input('trace_status'));
             }
             if ($request->filled('customer_name')) {
                 $customerName = $request->customer_name;
@@ -1119,7 +1130,6 @@ class StandardPerformanceTestController extends Controller
         })->sortBy('part_name')->values();
 
         // Precompute batch traceability counts (1 query ringan untuk baris halaman aktif)
-        $traceService = app(\App\Services\LotTraceabilityService::class);
         $platingLinks = $traceService->getBatchPlatingLinksForDurability($reports);
         foreach ($reports as $rep) {
             $std = $rep->standard;
@@ -1129,7 +1139,7 @@ class StandardPerformanceTestController extends Controller
             $rep->plating_trace_count = ($key !== null && isset($platingLinks[$key])) ? $platingLinks[$key] : 0;
         }
 
-        return view('durability_plating.report', compact('reports', 'items', 'masterItems', 'customers', 'categories', 'averages', 'rekapSummary', 'testType', 'isTrial'));
+        return view('durability_plating.report', compact('reports', 'items', 'masterItems', 'customers', 'categories', 'averages', 'rekapSummary', 'testType', 'isTrial', 'isSpvOrAbove'));
     }
 
     public function updateThickness(Request $request, $id)
@@ -1994,12 +2004,20 @@ class StandardPerformanceTestController extends Controller
                 $query->where('standard_performance_test_id', $request->item_id);
             } elseif ($request->filled('search')) {
                 $search = $request->search;
-                $query->whereHas('standard', function($q) use ($search) {
-                    $q->where('part_name', 'like', "%$search%")
-                      ->orWhere('part_number', 'like', "%$search%")
-                      ->orWhere('customer_name', 'like', "%$search%")
-                      ->orWhere('customer_standard', 'like', "%$search%");
+                $query->where(function ($outer) use ($search, $isSpvOrAbove) {
+                    $outer->whereHas('standard', function($q) use ($search) {
+                        $q->where('part_name', 'like', "%$search%")
+                          ->orWhere('part_number', 'like', "%$search%")
+                          ->orWhere('customer_name', 'like', "%$search%")
+                          ->orWhere('customer_standard', 'like', "%$search%");
+                    });
+                    if ($isSpvOrAbove) {
+                        $outer->orWhere('lot_no', 'like', "%$search%");
+                    }
                 });
+            }
+            if ($isSpvOrAbove && $request->filled('trace_status')) {
+                $traceService->applyDurabilityTraceStatusFilter($query, (string) $request->input('trace_status'));
             }
             if ($request->filled('customer_name')) {
                 $customerName = $request->customer_name;

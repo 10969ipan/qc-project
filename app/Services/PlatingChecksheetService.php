@@ -67,13 +67,26 @@ class PlatingChecksheetService extends BaseService
 
         if (!empty($filters['search'])) {
             $searchTerm = $filters['search'];
-            $query->where(function ($q) use ($searchTerm) {
+            $allowLotSearch = !empty($filters['allow_lot_search']);
+            $query->where(function ($q) use ($searchTerm, $allowLotSearch) {
                 $q->whereHas('item', function ($itemQuery) use ($searchTerm) {
                     $itemQuery->where('name', 'like', "%{$searchTerm}%")
                         ->orWhere('customer', 'like', "%{$searchTerm}%")
                         ->orWhere('part_number', 'like', "%{$searchTerm}%");
                 })->orWhere('operator_initials', 'like', "%{$searchTerm}%");
+
+                if ($allowLotSearch) {
+                    $q->orWhere('plating_checksheets.no_lot', 'like', "%{$searchTerm}%");
+                }
             });
+        }
+
+        if (!empty($filters['trace_status'])) {
+            app(LotTraceabilityService::class)->applyPlatingTraceStatusFilter(
+                $query,
+                $filters['trace_status'],
+                !empty($filters['include_trial_trace'])
+            );
         }
 
         if (!empty($filters['qr_raw'])) {

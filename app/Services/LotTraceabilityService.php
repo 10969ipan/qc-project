@@ -487,10 +487,80 @@ class LotTraceabilityService
     }
 
     /**
+     * Filter query DurabilityThicknessReport berdasarkan status koneksi traceability ke Checksheet Plating.
+     * Menggunakan EXISTS/NOT EXISTS pada composite index idx_plating_lot_trace.
+     */
+    public function applyDurabilityTraceStatusFilter(Builder $query, string $traceStatus): void
+    {
+        if (!in_array($traceStatus, ['connected', 'unconnected'], true)) {
+            return;
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+        $method = $traceStatus === 'connected' ? 'whereExists' : 'whereNotExists';
+
+        $query->{$method}(function ($sub) use ($karawangPlantId) {
+            $sub->select(DB::raw(1))
+                ->from('plating_checksheets as pc')
+                ->join('items as i', 'i.id', '=', 'pc.item_id')
+                ->join('standard_performance_tests as spt_match', 'spt_match.id', '=', 'durability_thickness_reports.standard_performance_test_id')
+                ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
+                ->whereColumn('pc.plating_date', 'durability_thickness_reports.production_date')
+                ->whereColumn('pc.plating_shift', 'durability_thickness_reports.shift')
+                ->whereColumn('pc.no_lot', 'durability_thickness_reports.lot_no')
+                ->whereNotNull('pc.no_lot')
+                ->where('pc.no_lot', '!=', '')
+                ->whereRaw('UPPER(TRIM(i.name)) = UPPER(TRIM(spt_match.part_name))')
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i.part_number', 'spt_match.part_number'));
+        });
+    }
+
+    /**
+     * Filter query PlatingChecksheet berdasarkan status koneksi traceability ke Durability Plating.
+     * Menggunakan EXISTS/NOT EXISTS pada composite index idx_durability_lot_trace.
+     */
+    public function applyPlatingTraceStatusFilter(Builder $query, string $traceStatus, bool $includeTrial = false): void
+    {
+        if (!in_array($traceStatus, ['connected', 'unconnected'], true)) {
+            return;
+        }
+
+        $method = $traceStatus === 'connected' ? 'whereExists' : 'whereNotExists';
+
+        $query->{$method}(function ($sub) use ($includeTrial) {
+            $sub->select(DB::raw(1))
+                ->from('durability_thickness_reports as dtr')
+                ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+                ->join('items as i_match', 'i_match.id', '=', 'plating_checksheets.item_id')
+                ->whereColumn('dtr.production_date', 'plating_checksheets.plating_date')
+                ->whereColumn('dtr.shift', 'plating_checksheets.plating_shift')
+                ->whereColumn('dtr.lot_no', 'plating_checksheets.no_lot')
+                ->whereNotNull('dtr.lot_no')
+                ->where('dtr.lot_no', '!=', '')
+                ->whereRaw('UPPER(TRIM(spt.part_name)) = UPPER(TRIM(i_match.name))')
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_match.part_number', 'spt.part_number'))
+                ->when(!$includeTrial, fn ($q) => $q->where('dtr.is_trial', false));
+
+            $this->applyHasAnyMeasurementConstraint($sub, 'dtr.');
+        });
+    }
+
+    /**
+     * Ekspresi SQL pencocokan part_number (exact atau prefix >= 6 char setelah hapus tanda '-' & spasi).
+     */
+    private function buildSqlPartNumberMatchClause(string $colA, string $colB): string
+    {
+        $normA = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colA}, ''))), '-', ''), ' ', '')";
+        $normB = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colB}, ''))), '-', ''), ' ', '')";
+
+        return "({$normA} != '' AND {$normB} != '' AND ({$normA} = {$normB} OR (CHAR_LENGTH({$normA}) >= 6 AND CHAR_LENGTH({$normB}) >= 6 AND ({$normA} LIKE CONCAT({$normB}, '%') OR {$normB} LIKE CONCAT({$normA}, '%')))))";
+    }
+
+    /**
      * Filter hanya baris DurabilityThicknessReport yang memiliki minimal 1 nilai aktual pengujian,
      * sehingga baris placeholder kosong (seperti Data 2 otomatis yang belum diuji) tidak ikut dihitung/ditampilkan.
      */
-    private function applyHasAnyMeasurementConstraint(Builder $query, string $tablePrefix = ''): void
+    private function applyHasAnyMeasurementConstraint($query, string $tablePrefix = ''): void
     {
         $cols = [
             'actual_cu',
@@ -502,10 +572,10 @@ class LotTraceabilityService
             'actual_porecount',
         ];
 
-        $query->where(function (Builder $q) use ($cols, $tablePrefix) {
+        $query->where(function ($q) use ($cols, $tablePrefix) {
             foreach ($cols as $col) {
                 $qualified = $tablePrefix . $col;
-                $q->orWhere(function (Builder $sub) use ($qualified) {
+                $q->orWhere(function ($sub) use ($qualified) {
                     $sub->whereNotNull($qualified)
                         ->where($qualified, '!=', '')
                         ->where($qualified, '!=', '-');

@@ -133,8 +133,17 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
+        $traceService = app(\App\Services\LotTraceabilityService::class);
+        $isSpvOrAbove = $traceService->isSpvOrAbove(auth()->user());
+
         $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer', 'approval_method']);
         $filters['plant'] = 'karawang';
+        $filters['allow_lot_search'] = $isSpvOrAbove;
+        $filters['include_trial_trace'] = $traceService->canViewTrialData(auth()->user());
+
+        if ($isSpvOrAbove && $request->get('view_mode') !== 'verifikasi' && $request->filled('trace_status')) {
+            $filters['trace_status'] = $request->input('trace_status');
+        }
 
         // Default: hanya tampilkan data regular, kecuali mode verifikasi aktif atau direct link by ID
         if (!$request->filled('id') && $request->get('view_mode') !== 'verifikasi') {
@@ -178,10 +187,9 @@ class PlatingChecksheetController extends Controller
 
         // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
         if ($request->get('view_mode') !== 'verifikasi') {
-            $traceService = app(\App\Services\LotTraceabilityService::class);
             $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating(
                 $checksheets,
-                $traceService->canViewTrialData(auth()->user())
+                $filters['include_trial_trace']
             );
             foreach ($checksheets as $cs) {
                 $item = $cs->item;
@@ -192,7 +200,7 @@ class PlatingChecksheetController extends Controller
             }
         }
 
-        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete'));
+        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove'));
     }
 
     public function printView(Request $request)

@@ -392,6 +392,20 @@
                 </div>
             </div>
 
+            @if(!empty($isSpvOrAbove))
+            <!-- 7. Field: Traceability No Lot (Khusus SPV ke atas) -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Traceability No Lot</label>
+                <div style="width: 130px;" class="custom-filter-wrapper">
+                    <select name="trace_status" id="filterTraceStatus" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.72rem; height: 28px;">
+                        <option value="">Semua</option>
+                        <option value="connected" {{ request('trace_status') === 'connected' ? 'selected' : '' }}>Terhubung</option>
+                        <option value="unconnected" {{ request('trace_status') === 'unconnected' ? 'selected' : '' }}>Belum Terhubung</option>
+                    </select>
+                </div>
+            </div>
+            @endif
+
             <!-- Tombol Filter & Reset -->
             <div class="d-flex align-items-center" style="gap: 4px; align-self: flex-end;">
                 <button type="submit" class="btn btn-primary btn-sm shadow-sm rounded-pill px-3 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 28px;" title="Filter">
