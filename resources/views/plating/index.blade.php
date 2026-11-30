@@ -529,7 +529,20 @@
                                         {{ $checksheet->injection_date ? $checksheet->injection_date->format('d-m-Y') : '-' }} / {{ $checksheet->injection_shift ?? '-' }} / {{ strtoupper($checksheet->injection_initials ?? '-') }}
                                     </td>
                                     <td class="align-middle text-nowrap">
-                                        {{ $checksheet->plating_date ? $checksheet->plating_date->format('d-m-Y') : '-' }} / {{ $checksheet->plating_shift ?? '-' }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}
+                                        @if(($checksheet->durability_trace_count ?? 0) > 0 && $checksheet->item && $checksheet->plating_date && $checksheet->plating_shift && filled($checksheet->no_lot))
+                                            <a href="#"
+                                                class="text-dark font-weight-bold btn-trace-lot"
+                                                style="text-decoration: underline;"
+                                                title="Lihat Traceability Uji Durability Plating"
+                                                data-date="{{ $checksheet->plating_date->format('Y-m-d') }}"
+                                                data-shift="{{ $checksheet->plating_shift }}"
+                                                data-lot="{{ $checksheet->no_lot }}"
+                                                data-part-name="{{ $checksheet->item->name }}"
+                                                data-part-number="{{ $checksheet->item->part_number }}"
+                                                data-scope="aktual">{{ $checksheet->plating_date->format('d-m-Y') }} / {{ $checksheet->plating_shift }} / {{ $checksheet->no_lot }}</a>
+                                        @else
+                                            {{ $checksheet->plating_date ? $checksheet->plating_date->format('d-m-Y') : '-' }} / {{ $checksheet->plating_shift ?? '-' }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}
+                                        @endif
                                     </td>
                                     <td class="align-middle text-nowrap">
                                         {{ \Carbon\Carbon::parse($checksheet->date)->format('d-m-Y') }} / {{ $checksheet->shift }} / {{ strtoupper($checksheet->user->initials ?? $checksheet->operator_initials ?? '-') }}
@@ -1088,12 +1101,14 @@
             </div>
         </div>
     </div>
+@include('components.lot_traceability_modal')
 @endsection
 
 @push('scripts')
     <script src="{{ asset('js/vendor/item-search.js') }}?v=1.4"></script>
     <script src="{{ asset('js/vendor/qr-scanner.min.js') }}" type="text/javascript"></script>
     <script src="{{ asset('js/checksheet/plating.js') }}"></script>
+    <script src="{{ asset('js/traceability/lot-trace.js') }}?v={{ filemtime(public_path('js/traceability/lot-trace.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             window.initPlatingIndex({

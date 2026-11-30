@@ -19,6 +19,7 @@ use App\Http\Controllers\PlatingScanController;
 use App\Http\Controllers\OperatorComplianceController;
 use App\Http\Controllers\LevelingInspectorController;
 use App\Http\Controllers\DandoryChecksheetController;
+use App\Http\Controllers\LotTraceabilityController;
 
 Route::middleware(['auth'])->group(function () {
     // Plating Scan Routes
@@ -66,6 +67,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/master-item/{id}', [LevelingInspectorController::class, 'updateMasterItem'])->name('master_item.update');
         Route::post('/master-item/{id}/toggle', [LevelingInspectorController::class, 'toggleMasterItem'])->name('master_item.toggle');
     });
+
+    // Lot Traceability (Durability Plating <-> Checksheet Plating)
+    Route::get('/traceability/lot', [LotTraceabilityController::class, 'show'])->name('traceability.lot');
 
     // --- Input Routes (Protected by Approval Rate after 12:00 PM) ---
     Route::middleware(['check_approval_rate'])->group(function () {
@@ -354,7 +358,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/incoming-chemical/{id}/approve/{type}', [IncomingChemicalController::class, 'approve'])->name('incoming.chemicals.approve');
         Route::post('/incoming-chemical/{id}/reject/{type}', [IncomingChemicalController::class, 'reject'])->name('incoming.chemicals.reject');
 
-                Route::post('standard-performance-tests/import', [\App\Http\Controllers\StandardPerformanceTestController::class, 'import'])->name('standard-performance-tests.import');
+    });
+
+    // Durability Plating (Aktual & Trial): SPV ke atas otomatis lolos, role lain wajib punya izin di AppMenu::checkPermission
+    Route::middleware(['role:admin,supervisor,supervisor_qc,asst_manager,asst_manager_qc,manager,manager_qc,supervisor_plating,asst_manager_plating,manager_plating,oshef'])->group(function () {
+        Route::post('standard-performance-tests/import', [\App\Http\Controllers\StandardPerformanceTestController::class, 'import'])->name('standard-performance-tests.import');
         Route::get('standard-performance-tests-template', [\App\Http\Controllers\StandardPerformanceTestController::class, 'downloadTemplate'])->name('standard-performance-tests.template');
         Route::post('standard-performance-tests/thickness', [\App\Http\Controllers\StandardPerformanceTestController::class, 'storeThickness'])->name('standard-performance-tests.thickness.store');
         Route::get('standard-performance-tests/report', [\App\Http\Controllers\StandardPerformanceTestController::class, 'report'])->name('standard-performance-tests.report');
@@ -379,6 +387,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('standard-performance-tests-trial/report/cass', [\App\Http\Controllers\StandardPerformanceTestController::class, 'reportCassTrial'])->name('standard-performance-tests-trial.report.cass');
         Route::get('standard-performance-tests-trial/report/salt-spray', [\App\Http\Controllers\StandardPerformanceTestController::class, 'reportSaltSprayTrial'])->name('standard-performance-tests-trial.report.salt_spray');
         Route::get('standard-performance-tests-trial/report/porecount', [\App\Http\Controllers\StandardPerformanceTestController::class, 'reportPorecountTrial'])->name('standard-performance-tests-trial.report.porecount');
+    });
+
+    Route::middleware(['role:admin,supervisor,inspector,kashift,asst_manager,manager,karu_qc,kashift_plating,supervisor_plating,asst_manager_plating,manager_plating,oshef'])->group(function () {
 
 
         // Edit/Update/Delete (General Management)

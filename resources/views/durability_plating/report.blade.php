@@ -539,19 +539,19 @@
 
                         <th rowspan="2" class="align-middle text-center">Tgl<br>Produksi</th>
                         <th rowspan="2" class="align-middle text-center">Shift<br>Produksi</th>
-                        <th rowspan="2" class="align-middle text-center">Shift<br>QC</th>
+                        <th rowspan="2" class="align-middle text-center">No Lot</th>
                         @if($testType == 'corrodkote' || $testType == 'cass' || $testType == 'salt_spray')
                             <th rowspan="2" class="align-middle text-center" style="min-width: 130px;">Tgl &amp; Jam<br>Masuk Chamber</th>
                             <th rowspan="2" class="align-middle text-center" style="min-width: 130px;">Tgl &amp; Jam<br>Keluar Chamber</th>
                         @else
                             <th rowspan="2" class="align-middle text-center">Tgl Check</th>
                         @endif
-                        <th rowspan="2" class="align-middle text-center">No Lot</th>
                         @if($testType == 'corrodkote')
-                        <th rowspan="2" class="align-middle text-center">Aktual<br>% Corrosion</th>
+                            <th rowspan="2" class="align-middle text-center">Aktual<br>% Corrosion</th>
                         @elseif($testType == 'cass')
-                        <th rowspan="2" class="align-middle text-center">Aktual<br>RN</th>
+                            <th rowspan="2" class="align-middle text-center">Aktual<br>RN</th>
                         @endif
+                        <th rowspan="2" class="align-middle text-center">Shift<br>QC</th>
                         <th rowspan="2" class="align-middle text-center">Result</th>
                         @if($testType == 'corrodkote' || $testType == 'cass' || $testType == 'salt_spray' || $testType == 'porecount')
                             <th rowspan="2" class="align-middle text-center">Evidence</th>
@@ -681,7 +681,22 @@
 
                             <td class="text-center text-nowrap">{{ $report->production_date ? \Carbon\Carbon::parse($report->production_date)->format('d/m/Y') : '-' }}</td>
                             <td class="text-center">{{ $report->shift ? 'Shift ' . $report->shift : '-' }}</td>
-                            <td class="text-center">{{ $report->shift_qc ? 'Shift ' . $report->shift_qc : '-' }}</td>
+                            <td class="text-center">
+                                @if(($report->plating_trace_count ?? 0) > 0 && $std && $report->production_date && $report->shift && $report->lot_no)
+                                    <a href="#"
+                                        class="text-dark font-weight-bold btn-trace-lot"
+                                        style="text-decoration: underline;"
+                                        title="Lihat Traceability Checksheet Plating"
+                                        data-date="{{ \Carbon\Carbon::parse($report->production_date)->format('Y-m-d') }}"
+                                        data-shift="{{ $report->shift }}"
+                                        data-lot="{{ $report->lot_no }}"
+                                        data-part-name="{{ $std->part_name }}"
+                                        data-part-number="{{ $std->part_number }}"
+                                        data-scope="{{ $isTrial ? 'trial' : 'aktual' }}">{{ $report->lot_no }}</a>
+                                @else
+                                    {{ $report->lot_no ?? '-' }}
+                                @endif
+                            </td>
                             @if($testType == 'corrodkote' || $testType == 'cass' || $testType == 'salt_spray')
                                 <td class="text-center text-nowrap">
                                     @php
@@ -700,27 +715,27 @@
                                     @if($jamK) <br><small class="text-muted">{{ $jamK }}</small> @endif
                                 </td>
                             @else
-                            <td class="text-center text-nowrap">
-                                @if($testType === 'porecount')
-                                    @php
-                                        $pDate = $report->tanggal_cek_porecount ?? $report->tanggal_cek;
-                                    @endphp
-                                    {{ $pDate ? \Carbon\Carbon::parse($pDate)->format('d/m/Y') : '-' }}
-                                @else
-                                    {{ $report->tanggal_cek ? \Carbon\Carbon::parse($report->tanggal_cek)->format('d/m/Y') : '-' }}
-                                @endif
-                            </td>
+                                <td class="text-center text-nowrap">
+                                    @if($testType === 'porecount')
+                                        @php
+                                            $pDate = $report->tanggal_cek_porecount ?? $report->tanggal_cek;
+                                        @endphp
+                                        {{ $pDate ? \Carbon\Carbon::parse($pDate)->format('d/m/Y') : '-' }}
+                                    @else
+                                        {{ $report->tanggal_cek ? \Carbon\Carbon::parse($report->tanggal_cek)->format('d/m/Y') : '-' }}
+                                    @endif
+                                </td>
                             @endif
-                            <td class="text-center">{{ $report->lot_no ?? '-' }}</td>
                             @if($testType == 'corrodkote')
-                            <td class="text-center font-weight-bold">
-                                {{ (isset($report->aktual_corrosion) && $report->aktual_corrosion !== '' && $report->aktual_corrosion !== '-') ? $report->aktual_corrosion . '%' : '-' }}
-                            </td>
+                                <td class="text-center font-weight-bold">
+                                    {{ (isset($report->aktual_corrosion) && $report->aktual_corrosion !== '' && $report->aktual_corrosion !== '-') ? $report->aktual_corrosion . '%' : '-' }}
+                                </td>
                             @elseif($testType == 'cass')
-                            <td class="text-center font-weight-bold">
-                                {{ (isset($report->aktual_rn) && $report->aktual_rn !== '' && $report->aktual_rn !== '-') ? $report->aktual_rn : '-' }}
-                            </td>
+                                <td class="text-center font-weight-bold">
+                                    {{ (isset($report->aktual_rn) && $report->aktual_rn !== '' && $report->aktual_rn !== '-') ? $report->aktual_rn : '-' }}
+                                </td>
                             @endif
+                            <td class="text-center">{{ $report->shift_qc ? 'Shift ' . $report->shift_qc : '-' }}</td>
                             <td class="text-center">
                                 @php
                                     $rjRaw = match($testType) {
@@ -2718,8 +2733,11 @@
         </div>
     </div>
 
+    @include('components.lot_traceability_modal')
+
 @push('scripts')
 <script src="{{ asset('js/vendor/item-search.js') }}?v=1.4"></script>
+<script src="{{ asset('js/traceability/lot-trace.js') }}?v={{ filemtime(public_path('js/traceability/lot-trace.js')) }}"></script>
 <script>
     window.__DURABILITY_PLATING_REPORT__ = {
         updateUrl: "{{ route('standard-performance-tests.thickness.update', ':id') }}",

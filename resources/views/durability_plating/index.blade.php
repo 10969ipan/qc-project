@@ -776,19 +776,28 @@
                                 <input type="text" id="thickness_part_name" class="form-control form-control-sm border-0 bg-light" readonly>
                             </div>
                             <div class="row">
-                                <div class="col-md-4 form-group mb-0">
+                                <div class="col-md-3 form-group mb-0">
                                     <label class="small font-weight-bold text-gray-700">Tgl Produksi <span class="text-danger">*</span></label>
                                     <input type="date" name="production_date" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
-                                <div class="col-md-4 form-group mb-0">
-                                    <label class="small font-weight-bold text-gray-700">Shift <span class="text-danger">*</span></label>
+                                <div class="col-md-3 form-group mb-0">
+                                    <label class="small font-weight-bold text-gray-700">Shift Produksi <span class="text-danger">*</span></label>
                                     <select name="shift" class="form-control form-control-sm border-0 shadow-sm" required>
                                         <option value="1">1</option>
                                         <option value="2">2</option>
                                         <option value="3">3</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4 form-group mb-0">
+                                <div class="col-md-3 form-group mb-0">
+                                    <label class="small font-weight-bold text-gray-700">Shift QC</label>
+                                    <select name="shift_qc" class="form-control form-control-sm border-0 shadow-sm">
+                                        <option value="">- Pilih -</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 form-group mb-0">
                                     <label class="small font-weight-bold text-gray-700">No Lot <span class="text-danger">*</span></label>
                                     <input type="text" name="lot_no" class="form-control form-control-sm border-0 shadow-sm" placeholder="No Lot" required>
                                 </div>

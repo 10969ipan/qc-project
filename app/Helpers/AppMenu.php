@@ -3,50 +3,74 @@
 namespace App\Helpers;
 
 use App\Models\AppMenu as AppMenuModel;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class AppMenu
 {
     /**
-     * Check if the authenticated user has permission for a specific route and action.
+     * In-memory cache per request agar lookup route ke app_menus tidak berulang.
      *
-     * @param string $route
-     * @param string $action
-     * @return bool
+     * @var array<string, Collection>
      */
-    public static function checkPermission($route, $action = 'view')
+    protected static array $menusByRouteCache = [];
+
+    /**
+     * Resolve menu records dari nama route (mendukung route turunan seperti .report.*, .thickness.*, dll).
+     */
+    protected static function resolveMenusByRoute(string $route): Collection
     {
-        $user = Auth::user();
-        if (!$user) {
-            return false;
+        if (isset(static::$menusByRouteCache[$route])) {
+            return static::$menusByRouteCache[$route];
         }
 
-        // Admin has all permissions
-        if ($user->role === 'admin') {
-            return true;
-        }
-
-        // Find ALL menus by route
         $menus = AppMenuModel::where('route', $route)->get();
 
-        // If not found, try to find the base module index route
+        $suffixPattern = '/(\.report(\.[a-z_]+)?|(\.thickness)?\.(bulk_approve|bulk_destroy|bulk_copy|store|update|destroy|edit|create|show|approve|reject|update_approval|import|template|export_pdf|export_excel|export|print)|-template)$/';
+
+        // 1. Coba normalisasi ke .index tanpa menghapus -trial terlebih dahulu
+        // agar standard-performance-tests-trial.report* cocok ke menu Trial (84/85)
         if ($menus->isEmpty()) {
-            // Strip suffixes like .report.*, .bulk_approve, .store, .update, etc., and normalize -trial
-            $cleanRoute = str_replace('-trial', '', $route);
-            $baseRoute = preg_replace('/(\.report(\.[a-z_]+)?|\.(bulk_approve|bulk_destroy|store|update|destroy|edit|create|approve|reject|export_pdf|export_excel|export|print))$/', '.index', $cleanRoute);
-            if ($baseRoute !== $route) {
+            $baseRoute = preg_replace($suffixPattern, '.index', $route);
+            if ($baseRoute && $baseRoute !== $route) {
                 $menus = AppMenuModel::where('route', $baseRoute)->get();
             }
         }
 
-        if ($menus->isEmpty()) {
-            // If menu not found, we fallback to false for safety
+        // 2. Fallback: hapus -trial lalu normalisasi ke .index
+        if ($menus->isEmpty() && str_contains($route, '-trial')) {
+            $cleanRoute = str_replace('-trial', '', $route);
+            $baseRoute = preg_replace($suffixPattern, '.index', $cleanRoute);
+            $menus = AppMenuModel::where('route', $baseRoute ?: $cleanRoute)->get();
+        }
+
+        return static::$menusByRouteCache[$route] = $menus;
+    }
+
+    /**
+     * Check if the user has permission for a specific route and action.
+     *
+     * @param string $route
+     * @param string $action
+     * @param mixed $user
+     * @return bool
+     */
+    public static function checkPermission($route, $action = 'view', $user = null)
+    {
+        $user = $user ?: Auth::user();
+        if (!$user) {
             return false;
         }
 
-        // If user has permission in ANY of the matched menus, grant it.
-        // This fixes the issue where a route exists in both Jakarta and Karawang, 
-        // and first() was checking the wrong one.
+        if ($user->role === 'admin') {
+            return true;
+        }
+
+        $menus = static::resolveMenusByRoute((string) $route);
+        if ($menus->isEmpty()) {
+            return false;
+        }
+
         foreach ($menus as $m) {
             if ($user->hasPermission($m->id, $action)) {
                 return true;
@@ -61,11 +85,12 @@ class AppMenu
      *
      * @param array $routes
      * @param string $action
+     * @param mixed $user
      * @return bool
      */
-    public static function hasAnyRoutePermission(array $routes, $action = 'view')
+    public static function hasAnyRoutePermission(array $routes, $action = 'view', $user = null)
     {
-        $user = Auth::user();
+        $user = $user ?: Auth::user();
         if (!$user) {
             return false;
         }
@@ -75,7 +100,7 @@ class AppMenu
         }
 
         foreach ($routes as $route) {
-            if (self::checkPermission($route, $action)) {
+            if (self::checkPermission($route, $action, $user)) {
                 return true;
             }
         }

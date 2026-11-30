@@ -440,7 +440,7 @@ class StandardPerformanceTestController extends Controller
                 'production_date' => $request->production_date,
                 'shift' => $request->shift,
                 'shift_qc' => $request->shift_qc,
-                'lot_no' => $request->lot_no,
+                'lot_no' => $request->filled('lot_no') ? trim((string) $request->lot_no) : null,
                 'actual_cu' => $request->actual_cu,
                 'actual_ni' => $request->actual_ni,
                 'actual_cr' => $request->actual_cr,
@@ -1118,6 +1118,16 @@ class StandardPerformanceTestController extends Controller
             ];
         })->sortBy('part_name')->values();
 
+        // Precompute batch traceability counts (1 query ringan untuk baris halaman aktif)
+        $traceService = app(\App\Services\LotTraceabilityService::class);
+        $platingLinks = $traceService->getBatchPlatingLinksForDurability($reports);
+        foreach ($reports as $rep) {
+            $std = $rep->standard;
+            $key = $std
+                ? $traceService->makeKey($rep->production_date, $rep->shift, $rep->lot_no, $std->part_name, $std->part_number)
+                : null;
+            $rep->plating_trace_count = ($key !== null && isset($platingLinks[$key])) ? $platingLinks[$key] : 0;
+        }
 
         return view('durability_plating.report', compact('reports', 'items', 'masterItems', 'customers', 'categories', 'averages', 'rekapSummary', 'testType', 'isTrial'));
     }
@@ -1198,6 +1208,7 @@ class StandardPerformanceTestController extends Controller
         ]);
 
         $report = DurabilityThicknessReport::findOrFail($id);
+        $originalLotNo = $report->lot_no;
         
         $updateData = [];
         $fields = [
@@ -1227,7 +1238,9 @@ class StandardPerformanceTestController extends Controller
                 ])) {
                     continue;
                 }
-                $updateData[$field] = $request->$field;
+                $updateData[$field] = ($field === 'lot_no' && $request->filled('lot_no'))
+                    ? trim((string) $request->lot_no)
+                    : $request->$field;
             }
         }
 
@@ -1258,7 +1271,7 @@ class StandardPerformanceTestController extends Controller
                 ?? DurabilityThicknessReport::where('is_trial', true)
                     ->whereNull('data1_id')
                     ->where('standard_performance_test_id', $report->standard_performance_test_id)
-                    ->where('lot_no', $report->lot_no)
+                    ->where('lot_no', $originalLotNo)
                     ->first();
 
             if (!$trialReport) {

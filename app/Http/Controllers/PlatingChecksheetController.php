@@ -136,8 +136,8 @@ class PlatingChecksheetController extends Controller
         $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer', 'approval_method']);
         $filters['plant'] = 'karawang';
 
-        // Default: hanya tampilkan data regular, kecuali mode verifikasi aktif
-        if ($request->get('view_mode') !== 'verifikasi') {
+        // Default: hanya tampilkan data regular, kecuali mode verifikasi aktif atau direct link by ID
+        if (!$request->filled('id') && $request->get('view_mode') !== 'verifikasi') {
             $filters['entry_method'] = 'regular';
         } 
 
@@ -175,6 +175,22 @@ class PlatingChecksheetController extends Controller
         $canExport = \App\Helpers\AppMenu::checkPermission('plating.index', 'export');
         $canEdit = \App\Helpers\AppMenu::checkPermission('plating.index', 'edit');
         $canDelete = \App\Helpers\AppMenu::checkPermission('plating.index', 'delete');
+
+        // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
+        if ($request->get('view_mode') !== 'verifikasi') {
+            $traceService = app(\App\Services\LotTraceabilityService::class);
+            $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating(
+                $checksheets,
+                $traceService->canViewTrialData(auth()->user())
+            );
+            foreach ($checksheets as $cs) {
+                $item = $cs->item;
+                $key = $item
+                    ? $traceService->makeKey($cs->plating_date, $cs->plating_shift, $cs->no_lot, $item->name, $item->part_number)
+                    : null;
+                $cs->durability_trace_count = ($key !== null && isset($durabilityLinks[$key])) ? $durabilityLinks[$key] : 0;
+            }
+        }
 
         return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete'));
     }
