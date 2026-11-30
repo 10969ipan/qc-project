@@ -1700,6 +1700,38 @@ class LevelingInspectorService
     }
 
     /**
+     * Update kolom bagian (Section) pada audit terbaru dari tabel Rekap Tahunan.
+     */
+    public function updateAuditBagian(int $auditId, string $bagian, User $user): LevelingAudit
+    {
+        $audit = LevelingAudit::findOrFail($auditId);
+        if (!$this->canEditAudit($audit, $user)) {
+            abort(403, 'Anda tidak memiliki izin mengubah Section audit ini.');
+        }
+
+        $audit->bagian = trim($bagian);
+        $audit->save();
+
+        return $audit;
+    }
+
+    /**
+     * Update kolom audit_date pada audit dari tabel Rekap Tahunan.
+     */
+    public function updateAuditDate(int $auditId, string $auditDate, User $user): LevelingAudit
+    {
+        $audit = LevelingAudit::findOrFail($auditId);
+        if (!$this->canEditAudit($audit, $user)) {
+            abort(403, 'Anda tidak memiliki izin mengubah tanggal audit ini.');
+        }
+
+        $audit->audit_date = Carbon::parse($auditDate)->toDateString();
+        $audit->save();
+
+        return $audit;
+    }
+
+    /**
      * Ringkas 1 audit untuk tampilan Rekap Tahunan (level tercapai per prinsip, skor, tanggal).
      */
     private function summarizeAuditForRecap(?LevelingAudit $audit, array $prinsipList, Collection $activeByPrinsip, ?Collection $auditResults = null): ?array
@@ -1720,6 +1752,7 @@ class LevelingInspectorService
         return [
             'audit_id'       => $audit->id,
             'audit_date'     => $audit->audit_date?->format('d/m/Y') ?? '-',
+            'audit_date_iso' => $audit->audit_date?->format('Y-m-d') ?? '',
             'part_name'      => $audit->part_name,
             'score'          => $this->calculateAverageLevelScore($prinsipLevels),
             'total_ok'       => $audit->total_ok,

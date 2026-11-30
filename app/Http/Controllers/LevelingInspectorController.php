@@ -8,6 +8,8 @@ use App\Http\Requests\Leveling\CorrectLevelingNgRequest;
 use App\Http\Requests\Leveling\SaveLevelingResultRequest;
 use App\Http\Requests\Leveling\StoreLevelingAuditRequest;
 use App\Http\Requests\Leveling\StoreLevelingCheckItemRequest;
+use App\Http\Requests\Leveling\UpdateLevelingAuditDateRequest;
+use App\Http\Requests\Leveling\UpdateLevelingBagianRequest;
 use App\Http\Requests\Leveling\UpdateLevelingMejaMesinRequest;
 use App\Http\Requests\Leveling\UpdateLevelingNgPhotosRequest;
 use App\Http\Requests\Leveling\UpdateLevelingNgTextRequest;
@@ -192,6 +194,39 @@ class LevelingInspectorController extends Controller
             'success'    => true,
             'message'    => 'Meja / Mesin berhasil diperbarui.',
             'meja_mesin' => $audit->meja_mesin ?: '-',
+        ]);
+    }
+
+    public function updateRekapBagian(UpdateLevelingBagianRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $audit = $this->service->updateAuditBagian(
+            (int) $validated['audit_id'],
+            $validated['bagian'],
+            $request->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Section berhasil diperbarui.',
+            'bagian'  => $audit->bagian ?: '-',
+        ]);
+    }
+
+    public function updateRekapAuditDate(UpdateLevelingAuditDateRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $audit = $this->service->updateAuditDate(
+            (int) $validated['audit_id'],
+            $validated['audit_date'],
+            $request->user()
+        );
+
+        return response()->json([
+            'success'        => true,
+            'message'        => 'Tanggal audit berhasil diperbarui.',
+            'audit_date'     => $audit->audit_date?->format('d/m/Y') ?? '-',
+            'audit_date_iso' => $audit->audit_date?->format('Y-m-d') ?? '',
         ]);
     }
 

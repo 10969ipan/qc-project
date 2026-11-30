@@ -410,6 +410,10 @@
                        id="rekapLevelingTable"
                        data-approve-url="{{ route('checksheet.leveling_inspector.rekap.approve') }}"
                        data-meja-url="{{ route('checksheet.leveling_inspector.rekap.meja_mesin') }}"
+                       data-bagian-url="{{ route('checksheet.leveling_inspector.rekap.bagian') }}"
+                       data-audit-date-url="{{ route('checksheet.leveling_inspector.rekap.audit_date') }}"
+                       data-meja-options='@json($mejaOptions ?? [])'
+                       data-mesin-options='@json($mesinOptions ?? [])'
                        data-plant="{{ $plantCode }}"
                        data-year="{{ $year }}"
                        data-csrf="{{ csrf_token() }}"
@@ -463,8 +467,28 @@
                                     data-search="{{ strtolower($r['inspector_name'] . ' ' . $r['bagian'] . ' ' . ($r['meja_mesin'] ?? '')) }}">
                                     <td class="text-center font-weight-bold">{{ $idx + 1 }}</td>
                                     <td class="font-weight-bold text-dark">{{ $r['inspector_name'] }}</td>
-                                    <td>{{ $r['bagian'] }}</td>
-                                    <td class="text-center text-nowrap {{ (!empty($canEditMejaMesin) && !empty($r['latest_audit_id'])) ? 'rekap-meja-editable js-rekap-meja-cell' : '' }}"
+                                    <td class="{{ (!empty($canEditMejaMesin) && !empty($r['latest_audit_id'])) ? 'rekap-meja-editable js-rekap-inline-cell' : '' }}"
+                                        @if(!empty($canEditMejaMesin) && !empty($r['latest_audit_id'])) title="Double-click to edit Section" @endif>
+                                        @if(!empty($canEditMejaMesin) && !empty($r['latest_audit_id']))
+                                            @php
+                                                $currentBagian = ($r['bagian'] ?? '-') === '-' ? '' : $r['bagian'];
+                                            @endphp
+                                            <span class="rekap-meja-text js-rekap-inline-text js-rekap-bagian-text">{{ $r['bagian'] }}</span>
+                                            <select class="form-control form-control-sm rekap-meja-select js-rekap-inline-select js-rekap-bagian-select d-none"
+                                                    data-audit-id="{{ $r['latest_audit_id'] }}"
+                                                    data-prev="{{ $currentBagian }}">
+                                                @foreach($bagianOptions as $optBag)
+                                                    <option value="{{ $optBag }}" {{ $currentBagian === $optBag ? 'selected' : '' }}>{{ $optBag }}</option>
+                                                @endforeach
+                                                @if($currentBagian !== '' && !in_array($currentBagian, $bagianOptions, true))
+                                                    <option value="{{ $currentBagian }}" selected>{{ $currentBagian }}</option>
+                                                @endif
+                                            </select>
+                                        @else
+                                            <span class="js-rekap-bagian-text">{{ $r['bagian'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center text-nowrap {{ (!empty($canEditMejaMesin) && !empty($r['latest_audit_id'])) ? 'rekap-meja-editable js-rekap-inline-cell' : '' }}"
                                         @if(!empty($canEditMejaMesin) && !empty($r['latest_audit_id'])) title="Double-click to edit Table / Machine" @endif>
                                         @if(!empty($canEditMejaMesin) && !empty($r['latest_audit_id']))
                                             @php
@@ -473,8 +497,8 @@
                                                 $isMachineRow = str_contains($bagianLower, 'inproses') || str_contains($bagianLower, 'in process') || str_contains($bagianLower, 'in-process');
                                                 $rowMejaOpts = $isMachineRow ? ($mesinOptions ?? []) : ($mejaOptions ?? []);
                                             @endphp
-                                            <span class="rekap-meja-text js-rekap-meja-text">{{ $r['meja_mesin'] ?? '-' }}</span>
-                                            <select class="form-control form-control-sm rekap-meja-select js-rekap-meja-select d-none"
+                                            <span class="rekap-meja-text js-rekap-inline-text js-rekap-meja-text">{{ $r['meja_mesin'] ?? '-' }}</span>
+                                            <select class="form-control form-control-sm rekap-meja-select js-rekap-inline-select js-rekap-meja-select d-none"
                                                     data-audit-id="{{ $r['latest_audit_id'] }}"
                                                     data-prev="{{ $currentMeja }}">
                                                 <option value="">-</option>
@@ -499,12 +523,18 @@
                                                 Done
                                             </a>
                                         </td>
-                                        <td class="text-center text-nowrap">
-                                            <a href="{{ route('checksheet.leveling_inspector.index', ['plant' => $plantCode, 'inspector_id' => $r['inspector_id'], 'audit_id' => $r['p1']['audit_id']]) }}"
-                                               class="rekap-link text-dark"
-                                               title="Part: {{ $r['p1']['part_name'] }}">
+                                        <td class="text-center text-nowrap {{ !empty($canEditMejaMesin) ? 'rekap-meja-editable js-rekap-inline-cell' : '' }}"
+                                            @if(!empty($canEditMejaMesin)) title="Double-click to edit Audit Date" @endif>
+                                            @if(!empty($canEditMejaMesin))
+                                                <span class="rekap-meja-text js-rekap-inline-text js-rekap-date-text">{{ $r['p1']['audit_date'] }}</span>
+                                                <input type="date"
+                                                       class="form-control form-control-sm rekap-meja-select js-rekap-inline-select js-rekap-date-input d-none"
+                                                       value="{{ $r['p1']['audit_date_iso'] }}"
+                                                       data-audit-id="{{ $r['p1']['audit_id'] }}"
+                                                       data-prev="{{ $r['p1']['audit_date_iso'] }}">
+                                            @else
                                                 {{ $r['p1']['audit_date'] }}
-                                            </a>
+                                            @endif
                                         </td>
                                         @foreach($prinsipList as $p)
                                             @php
@@ -542,12 +572,18 @@
                                                 Done
                                             </a>
                                         </td>
-                                        <td class="text-center text-nowrap">
-                                            <a href="{{ route('checksheet.leveling_inspector.index', ['plant' => $plantCode, 'inspector_id' => $r['inspector_id'], 'audit_id' => $r['p2']['audit_id']]) }}"
-                                               class="rekap-link text-dark"
-                                               title="Part: {{ $r['p2']['part_name'] }}">
+                                        <td class="text-center text-nowrap {{ !empty($canEditMejaMesin) ? 'rekap-meja-editable js-rekap-inline-cell' : '' }}"
+                                            @if(!empty($canEditMejaMesin)) title="Double-click to edit Audit Date" @endif>
+                                            @if(!empty($canEditMejaMesin))
+                                                <span class="rekap-meja-text js-rekap-inline-text js-rekap-date-text">{{ $r['p2']['audit_date'] }}</span>
+                                                <input type="date"
+                                                       class="form-control form-control-sm rekap-meja-select js-rekap-inline-select js-rekap-date-input d-none"
+                                                       value="{{ $r['p2']['audit_date_iso'] }}"
+                                                       data-audit-id="{{ $r['p2']['audit_id'] }}"
+                                                       data-prev="{{ $r['p2']['audit_date_iso'] }}">
+                                            @else
                                                 {{ $r['p2']['audit_date'] }}
-                                            </a>
+                                            @endif
                                         </td>
                                         @foreach($prinsipList as $p)
                                             @php

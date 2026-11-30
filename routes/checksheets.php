@@ -44,6 +44,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/rekap/print', [LevelingInspectorController::class, 'rekapPrint'])->name('rekap.print');
         Route::post('/rekap/approve', [LevelingInspectorController::class, 'approveRekap'])->name('rekap.approve');
         Route::patch('/rekap/meja-mesin', [LevelingInspectorController::class, 'updateRekapMejaMesin'])->name('rekap.meja_mesin');
+        Route::patch('/rekap/bagian', [LevelingInspectorController::class, 'updateRekapBagian'])->name('rekap.bagian');
+        Route::patch('/rekap/audit-date', [LevelingInspectorController::class, 'updateRekapAuditDate'])->name('rekap.audit_date');
         Route::get('/print', [LevelingInspectorController::class, 'print'])->name('print');
         Route::post('/audit', [LevelingInspectorController::class, 'storeAudit'])->name('audit.store');
         Route::delete('/audit/{id}', [LevelingInspectorController::class, 'destroyAudit'])->name('audit.destroy');

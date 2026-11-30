@@ -225,73 +225,67 @@ $(document).ready(function () {
         sendRekapApproval($(this), 'cancel');
     });
 
-    // Inline edit Meja / Mesin: klik 2x pada sel untuk membuka dropdown
-    function closeMejaEditor($cell) {
-        $cell.find('.js-rekap-meja-select').addClass('d-none');
-        $cell.find('.js-rekap-meja-text').removeClass('d-none');
+    // Inline edit Section & Table / Machine: klik 2x pada sel untuk membuka dropdown
+    function closeInlineEditor($cell) {
+        $cell.find('.js-rekap-inline-select').addClass('d-none');
+        $cell.find('.js-rekap-inline-text').removeClass('d-none');
     }
 
-    $(document).on('dblclick', '.js-rekap-meja-cell', function () {
-        var $cell = $(this);
-        var $sel = $cell.find('.js-rekap-meja-select');
-        if (!$sel.length || !$sel.hasClass('d-none')) return;
+    function updateRowSearchAttr($row) {
+        if (!$row || !$row.length) return;
+        var inspName = $row.find('td').eq(1).text().trim();
+        var bagianTxt = $row.find('.js-rekap-bagian-text').text().trim();
+        var mejaTxt = $row.find('.js-rekap-meja-text').text().trim();
+        if (bagianTxt === '-') bagianTxt = '';
+        if (mejaTxt === '-') mejaTxt = '';
+        $row.attr('data-search', (inspName + ' ' + bagianTxt + ' ' + mejaTxt).toLowerCase());
+    }
 
-        $cell.find('.js-rekap-meja-text').addClass('d-none');
-        $sel.removeClass('d-none').focus();
-    });
-
-    $(document).on('blur', '.js-rekap-meja-select', function () {
-        var $sel = $(this);
-        if ($sel.prop('disabled')) return;
-        closeMejaEditor($sel.closest('.js-rekap-meja-cell'));
-    });
-
-    $(document).on('keydown', '.js-rekap-meja-select', function (e) {
-        if (e.key === 'Escape') {
-            var $sel = $(this);
-            $sel.val(String($sel.attr('data-prev') || ''));
-            closeMejaEditor($sel.closest('.js-rekap-meja-cell'));
-        }
-    });
-
-    $(document).on('change', '.js-rekap-meja-select', function () {
-        var $sel = $(this);
-        var $cell = $sel.closest('.js-rekap-meja-cell');
+    function refreshRowMejaOptions($row, bagian) {
+        var $mejaSel = $row.find('.js-rekap-meja-select');
         var $table = $('#rekapLevelingTable');
-        var url = $table.data('meja-url');
+        if (!$mejaSel.length || !$table.length) return;
+
+        var b = String(bagian || '').toLowerCase();
+        var isMachine = b.indexOf('inproses') !== -1 || b.indexOf('in process') !== -1 || b.indexOf('in-process') !== -1;
+        var opts = $table.data(isMachine ? 'mesin-options' : 'meja-options') || [];
+        var currentVal = String($mejaSel.val() || '');
+
+        var html = '<option value="">-</option>';
+        var matched = false;
+        opts.forEach(function (v) {
+            if (currentVal && currentVal === v) matched = true;
+            html += '<option value="' + escHtml(v) + '">' + escHtml(v) + '</option>';
+        });
+        if (currentVal && !matched) {
+            html += '<option value="' + escHtml(currentVal) + '">' + escHtml(currentVal) + '</option>';
+        }
+        $mejaSel.html(html).val(currentVal);
+    }
+
+    function submitInlineSelect($sel, url, data, fallbackMsg, onSuccess) {
+        var $cell = $sel.closest('.js-rekap-inline-cell');
+        var $table = $('#rekapLevelingTable');
         var csrf = $table.data('csrf');
-        var auditId = $sel.data('audit-id');
-        var newVal = $sel.val();
         var prevVal = String($sel.attr('data-prev') || '');
-        if (!url || !auditId) return;
+        if (!url) return;
 
         $sel.prop('disabled', true);
         $.ajax({
             url: url,
             type: 'POST',
             headers: { 'X-CSRF-TOKEN': csrf },
-            data: {
-                _method: 'PATCH',
-                audit_id: auditId,
-                meja_mesin: newVal
-            }
+            data: $.extend({ _method: 'PATCH' }, data)
         })
             .done(function (res) {
-                var displayTxt = (res && res.meja_mesin) ? res.meja_mesin : (newVal || '-');
-                $sel.attr('data-prev', newVal || '');
-                $cell.find('.js-rekap-meja-text').text(displayTxt);
-                var $row = $sel.closest('tr.js-rekap-row');
-                if ($row.length) {
-                    var inspName = $row.find('td').eq(1).text().trim();
-                    var bagianTxt = $row.find('td').eq(2).text().trim();
-                    $row.attr('data-search', (inspName + ' ' + bagianTxt + ' ' + (newVal || '')).toLowerCase());
-                }
+                onSuccess(res);
+                updateRowSearchAttr($sel.closest('tr.js-rekap-row'));
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
                         toast: true,
                         position: 'top-end',
                         icon: 'success',
-                        title: (res && res.message) || 'Meja / Mesin diperbarui.',
+                        title: (res && res.message) || 'Berhasil diperbarui.',
                         showConfirmButton: false,
                         timer: 1800
                     });
@@ -301,7 +295,7 @@ $(document).ready(function () {
                 $sel.val(prevVal);
                 var msg = (xhr && xhr.responseJSON && xhr.responseJSON.message)
                     ? xhr.responseJSON.message
-                    : 'Gagal memperbarui Meja / Mesin.';
+                    : fallbackMsg;
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
                 } else {
@@ -310,7 +304,93 @@ $(document).ready(function () {
             })
             .always(function () {
                 $sel.prop('disabled', false);
-                closeMejaEditor($cell);
+                closeInlineEditor($cell);
             });
+    }
+
+    $(document).on('dblclick', '.js-rekap-inline-cell', function () {
+        var $cell = $(this);
+        var $sel = $cell.find('.js-rekap-inline-select');
+        if (!$sel.length || !$sel.hasClass('d-none')) return;
+
+        $cell.find('.js-rekap-inline-text').addClass('d-none');
+        $sel.removeClass('d-none').focus();
+    });
+
+    $(document).on('blur', '.js-rekap-inline-select', function () {
+        var $sel = $(this);
+        if ($sel.prop('disabled')) return;
+        closeInlineEditor($sel.closest('.js-rekap-inline-cell'));
+    });
+
+    $(document).on('keydown', '.js-rekap-inline-select', function (e) {
+        if (e.key === 'Escape') {
+            var $sel = $(this);
+            $sel.val(String($sel.attr('data-prev') || ''));
+            closeInlineEditor($sel.closest('.js-rekap-inline-cell'));
+        }
+    });
+
+    $(document).on('change', '.js-rekap-meja-select', function () {
+        var $sel = $(this);
+        var $cell = $sel.closest('.js-rekap-inline-cell');
+        var auditId = $sel.data('audit-id');
+        var newVal = $sel.val();
+        if (!auditId) return;
+
+        submitInlineSelect(
+            $sel,
+            $('#rekapLevelingTable').data('meja-url'),
+            { audit_id: auditId, meja_mesin: newVal },
+            'Gagal memperbarui Meja / Mesin.',
+            function (res) {
+                var displayTxt = (res && res.meja_mesin) ? res.meja_mesin : (newVal || '-');
+                $sel.attr('data-prev', newVal || '');
+                $cell.find('.js-rekap-meja-text').text(displayTxt);
+            }
+        );
+    });
+
+    $(document).on('change', '.js-rekap-bagian-select', function () {
+        var $sel = $(this);
+        var $cell = $sel.closest('.js-rekap-inline-cell');
+        var auditId = $sel.data('audit-id');
+        var newVal = $sel.val();
+        if (!auditId || !newVal) return;
+
+        submitInlineSelect(
+            $sel,
+            $('#rekapLevelingTable').data('bagian-url'),
+            { audit_id: auditId, bagian: newVal },
+            'Gagal memperbarui Section.',
+            function (res) {
+                var displayTxt = (res && res.bagian) ? res.bagian : newVal;
+                $sel.attr('data-prev', newVal);
+                $cell.find('.js-rekap-bagian-text').text(displayTxt);
+                refreshRowMejaOptions($sel.closest('tr.js-rekap-row'), newVal);
+            }
+        );
+    });
+
+    $(document).on('change', '.js-rekap-date-input', function () {
+        var $inp = $(this);
+        var $cell = $inp.closest('.js-rekap-inline-cell');
+        var auditId = $inp.data('audit-id');
+        var newVal = $inp.val();
+        var prevVal = String($inp.attr('data-prev') || '');
+        if (!auditId || !newVal || newVal === prevVal) return;
+
+        submitInlineSelect(
+            $inp,
+            $('#rekapLevelingTable').data('audit-date-url'),
+            { audit_id: auditId, audit_date: newVal },
+            'Gagal memperbarui Tanggal Audit.',
+            function (res) {
+                var displayTxt = (res && res.audit_date) ? res.audit_date : newVal;
+                var isoVal = (res && res.audit_date_iso) ? res.audit_date_iso : newVal;
+                $inp.attr('data-prev', isoVal).val(isoVal);
+                $cell.find('.js-rekap-date-text').text(displayTxt);
+            }
+        );
     });
 });
