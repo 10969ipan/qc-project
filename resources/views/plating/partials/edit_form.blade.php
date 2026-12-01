@@ -115,6 +115,8 @@
                                 <div class="col-8">
                                     <input type="text" name="no_lot" id="editNoLotInput" class="form-control form-control-sm font-weight-bold"
                                         data-field-name="No Lot" inputmode="numeric" pattern="[0-9]*"
+                                        data-check-lot-url="{{ route('plating.check_lot_conflict') }}"
+                                        data-ignore-id="{{ $checksheet->id }}"
                                         placeholder="No Lot (Angka)" value="{{ $checksheet->no_lot }}" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                                 </div>
                             </div>

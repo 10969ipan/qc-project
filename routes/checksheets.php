@@ -186,6 +186,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/cross-cut/next-remark', [CrossCutChecksheetController::class, 'getNextResultRemark'])->name('cross_cut.next_remark');
     Route::get('/api/cross-cut/next-no-lot', [CrossCutChecksheetController::class, 'getAutoNoLot'])->name('cross_cut.next_no_lot');
     Route::get('/api/cross-cut/last-data', [CrossCutChecksheetController::class, 'getLastData'])->name('cross_cut.last_data');
+    Route::get('/api/cross-cut/check-lot-conflict', [CrossCutChecksheetController::class, 'checkLotConflict'])->name('cross_cut.check_lot_conflict');
 
     // Special routes for Cross Cut Painting
     Route::get('/checksheet/cross-cut-painting/{id}', [CrossCutPaintingChecksheetController::class, 'show'])->name('cross_cut_painting.show');
@@ -196,6 +197,7 @@ Route::middleware(['auth'])->group(function () {
     // Special routes for Plating
     Route::get('/api/plating/next-no-lot', [PlatingChecksheetController::class, 'getAutoNoLot'])->name('plating.next_no_lot');
     Route::get('/api/plating/last-data', [PlatingChecksheetController::class, 'getLastData'])->name('plating.last_data');
+    Route::get('/api/plating/check-lot-conflict', [PlatingChecksheetController::class, 'checkLotConflict'])->name('plating.check_lot_conflict');
 
     // Special routes for Painting
     Route::get('/api/painting/next-no-lot', [PaintingChecksheetController::class, 'getAutoNoLot'])->name('painting.next_no_lot');

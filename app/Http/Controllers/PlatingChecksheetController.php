@@ -139,7 +139,6 @@ class PlatingChecksheetController extends Controller
         $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer', 'approval_method']);
         $filters['plant'] = 'karawang';
         $filters['allow_lot_search'] = $isSpvOrAbove;
-        $filters['include_trial_trace'] = $traceService->canViewTrialData(auth()->user());
 
         if ($isSpvOrAbove && $request->get('view_mode') !== 'verifikasi' && $request->filled('trace_status')) {
             $filters['trace_status'] = $request->input('trace_status');
@@ -187,10 +186,7 @@ class PlatingChecksheetController extends Controller
 
         // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
         if ($request->get('view_mode') !== 'verifikasi') {
-            $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating(
-                $checksheets,
-                $filters['include_trial_trace']
-            );
+            $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating($checksheets);
             foreach ($checksheets as $cs) {
                 $item = $cs->item;
                 $key = $item
@@ -497,6 +493,70 @@ class PlatingChecksheetController extends Controller
         } catch (\Exception $e) {
             return response()->json(['no_lot' => null, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * API: Cek apakah kombinasi (plating_date, plating_shift, no_lot) sudah dipakai oleh part lain.
+     * Memanfaatkan composite index idx_plating_lot_trace agar sangat ringan.
+     */
+    public function checkLotConflict(Request $request)
+    {
+        $itemId = $request->input('item_id');
+        $platingDate = $request->input('plating_date');
+        $platingShift = trim((string) $request->input('plating_shift', ''));
+        $noLot = trim((string) $request->input('no_lot', ''));
+        $ignoreId = $request->input('ignore_id');
+
+        if (!$itemId || !$platingDate || $platingShift === '' || $noLot === '') {
+            return response()->json(['conflict' => false]);
+        }
+
+        try {
+            $normDate = Carbon::parse($platingDate)->format('Y-m-d');
+        } catch (\Throwable) {
+            return response()->json(['conflict' => false]);
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+
+        // 1. Cek duplikat pada Part yang SAMA (wajib ditolak: hanya boleh 1 data)
+        $samePartExists = PlatingChecksheet::withoutGlobalScope('plant')
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('plating_date', $normDate)
+            ->where('plating_shift', $platingShift)
+            ->where('no_lot', $noLot)
+            ->where('item_id', $itemId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->exists();
+
+        if ($samePartExists) {
+            return response()->json([
+                'conflict' => true,
+                'duplicate_same_part' => true,
+            ]);
+        }
+
+        // 2. Cek pemakaian pada Part BERBEDA (peringatan konfirmasi)
+        $existing = PlatingChecksheet::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('plating_date', $normDate)
+            ->where('plating_shift', $platingShift)
+            ->where('no_lot', $noLot)
+            ->where('item_id', '!=', $itemId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->first(['id', 'item_id']);
+
+        if (!$existing || !$existing->item) {
+            return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+        }
+
+        return response()->json([
+            'conflict' => true,
+            'duplicate_same_part' => false,
+            'part_name' => $existing->item->name,
+            'part_number' => $existing->item->part_number,
+        ]);
     }
 
     /**

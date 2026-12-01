@@ -18,6 +18,7 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             'date' => $this->qc_date ?? now()->toDateString(),
             'production_datetime' => $this->production_date ? $this->production_date . ' ' . $now->format('H:i:s') : null,
             'qc_datetime' => $this->qc_date ? $this->qc_date . ' ' . $now->format('H:i:s') : null,
+            'no_lot' => $this->filled('no_lot') ? trim((string) $this->no_lot) : null,
         ]);
     }
 
@@ -27,6 +28,7 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             'item_id' => 'required|exists:items,id',
             'plant' => 'required',
             'production_shift' => 'required|string|max:255',
+            'no_lot' => 'required|string|max:100',
             'qc_shift' => 'required|string|max:255',
             'production_datetime' => 'required|date',
             'qc_datetime' => 'required|date',
@@ -43,5 +45,41 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             'next_proses' => 'nullable|string',
             'line' => 'required|string|max:255',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $itemId = $this->input('item_id');
+            $prodDatetime = $this->input('production_datetime');
+            $prodShift = trim((string) $this->input('production_shift', ''));
+            $noLot = trim((string) $this->input('no_lot', ''));
+
+            if (!$itemId || !$prodDatetime || $prodShift === '' || $noLot === '') {
+                return;
+            }
+
+            $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? auth()->user()?->plant_id);
+            $prodDate = \Carbon\Carbon::parse($prodDatetime)->format('Y-m-d');
+
+            $exists = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('item_id', $itemId)
+                ->where('no_lot', $noLot)
+                ->where('production_shift', $prodShift)
+                ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
+                ->exists();
+
+            if ($exists) {
+                $validator->errors()->add(
+                    'no_lot',
+                    'Data Cross Cut untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                );
+            }
+        });
     }
 }

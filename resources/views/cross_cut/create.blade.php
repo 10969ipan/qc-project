@@ -193,6 +193,10 @@
                                                 </option>
                                             </select>
                                         </div>
+                                        <input type="text" class="form-control form-control-sm mt-1" name="no_lot" id="productionNoLotInput"
+                                            placeholder="No Lot Produksi..." autocomplete="off"
+                                            data-check-lot-url="{{ route('cross_cut.check_lot_conflict') }}"
+                                            data-module-label="Cross Cut" required>
                                     </div>
                                     <div class="form-group mb-0">
                                         <label>Tgl. & Shift QC</label>
@@ -742,4 +746,5 @@
             }
         });
     </script>
+    <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
 @endpush

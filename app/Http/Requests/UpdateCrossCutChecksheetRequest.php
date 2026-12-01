@@ -34,6 +34,7 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
         return [
             'item_id' => 'required|exists:items,id',
             'production_shift' => 'required|string|max:255',
+            'no_lot' => 'nullable|string|max:100',
             'qc_shift' => 'required|string|max:255',
             'production_datetime' => 'required|date',
             'qc_datetime' => 'required|date',
@@ -49,5 +50,43 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
             'operator_initials' => 'nullable|string|max:255',
             'next_proses' => 'nullable|string',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $ignoreId = $this->route('id') ?? $this->route('checksheet');
+            $itemId = $this->input('item_id');
+            $prodDatetime = $this->input('production_datetime');
+            $prodShift = trim((string) $this->input('production_shift', ''));
+            $noLot = trim((string) $this->input('no_lot', ''));
+
+            if (!$itemId || !$prodDatetime || $prodShift === '' || $noLot === '') {
+                return;
+            }
+
+            $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? auth()->user()?->plant_id);
+            $prodDate = \Carbon\Carbon::parse($prodDatetime)->format('Y-m-d');
+
+            $exists = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('item_id', $itemId)
+                ->where('no_lot', $noLot)
+                ->where('production_shift', $prodShift)
+                ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+
+            if ($exists) {
+                $validator->errors()->add(
+                    'no_lot',
+                    'Data Cross Cut untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                );
+            }
+        });
     }
 }

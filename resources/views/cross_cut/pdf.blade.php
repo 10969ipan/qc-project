@@ -173,7 +173,7 @@
                 <th>No</th>
                 <th>Tanggal Prod.</th>
                 <th>Tanggal QC</th>
-                <th>Shift Prod.</th>
+                <th>Shift / Lot Prod.</th>
                 <th>Shift QC</th>
                 <th>Jam Before</th>
                 <th>Jam After</th>
@@ -191,7 +191,7 @@
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d/m/y') }}</td>
                     <td>{{ \Carbon\Carbon::parse($checksheet->qc_datetime)->format('d/m/y') }}</td>
-                    <td>{{ $checksheet->production_shift }}</td>
+                    <td>{{ $checksheet->production_shift }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}</td>
                     <td>{{ $checksheet->qc_shift }}</td>
                     <td>{{ \Carbon\Carbon::parse($checksheet->qc_datetime)->copy()->subSeconds($checksheet->cycle_time ?? 0)->format('H:i') }}
                     </td>

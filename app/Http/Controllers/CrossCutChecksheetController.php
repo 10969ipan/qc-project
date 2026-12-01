@@ -70,6 +70,9 @@ class CrossCutChecksheetController extends Controller
             $request->merge(['plant' => auth()->user()->plant_id]);
         }
 
+        $traceService = app(\App\Services\LotTraceabilityService::class);
+        $isSpvOrAbove = $traceService->isSpvOrAbove(auth()->user());
+
         $filters = [
             'plant' => $request->input('plant'),
             'start_date' => $request->input('start_date'),
@@ -82,6 +85,8 @@ class CrossCutChecksheetController extends Controller
             'operator_initials' => $request->input('operator_initials'),
             'customer' => $request->input('customer'),
             'shift' => $request->input('shift'),
+            'allow_lot_search' => $isSpvOrAbove,
+            'trace_status' => $isSpvOrAbove ? $request->input('trace_status') : null,
         ];
         $checksheets = $this->crossCutService->getFilteredChecksheets($filters);
 
@@ -121,7 +126,17 @@ class CrossCutChecksheetController extends Controller
         $canEdit = \App\Helpers\AppMenu::checkPermission('cross_cut.index', 'edit');
         $canDelete = \App\Helpers\AppMenu::checkPermission('cross_cut.index', 'delete');
 
-        return view('cross_cut.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete'));
+        // Precompute batch traceability counts untuk halaman aktif
+        $traceLinks = $traceService->getBatchTraceLinksForCrossCut($checksheets);
+        foreach ($checksheets as $cs) {
+            $item = $cs->item;
+            $key = ($item && $cs->production_datetime && $cs->production_shift && filled($cs->no_lot))
+                ? $traceService->makeKey($cs->production_datetime, $cs->production_shift, $cs->no_lot, $item->name, $item->part_number)
+                : null;
+            $cs->trace_count = ($key !== null && isset($traceLinks[$key])) ? $traceLinks[$key] : 0;
+        }
+
+        return view('cross_cut.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove'));
     }
 
     /**
@@ -319,6 +334,70 @@ class CrossCutChecksheetController extends Controller
         } catch (\Exception $e) {
             return response()->json(['no_lot' => null, 'error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * API: Cek duplikat (part sama) atau konflik (part berbeda) pada (production_date, production_shift, no_lot).
+     * Memanfaatkan composite index idx_cross_cut_lot_trace.
+     */
+    public function checkLotConflict(Request $request)
+    {
+        $itemId = $request->input('item_id');
+        $rawDate = $request->input('plating_date', $request->input('production_date'));
+        $prodShift = trim((string) $request->input('plating_shift', $request->input('production_shift', '')));
+        $noLot = trim((string) $request->input('no_lot', ''));
+        $ignoreId = $request->input('ignore_id');
+
+        if (!$itemId || !$rawDate || $prodShift === '' || $noLot === '') {
+            return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+        }
+
+        try {
+            $prodDate = \Carbon\Carbon::parse($rawDate)->format('Y-m-d');
+        } catch (\Throwable) {
+            return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+        }
+
+        $karawangPlantId = \App\Models\Plant::resolveId('karawang');
+
+        // 1. Part SAMA -> duplikat terlarang (hanya boleh 1 data)
+        $samePartExists = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('no_lot', $noLot)
+            ->where('production_shift', $prodShift)
+            ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
+            ->where('item_id', $itemId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->exists();
+
+        if ($samePartExists) {
+            return response()->json([
+                'conflict' => true,
+                'duplicate_same_part' => true,
+            ]);
+        }
+
+        // 2. Part BERBEDA -> peringatan konfirmasi
+        $existing = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('no_lot', $noLot)
+            ->where('production_shift', $prodShift)
+            ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
+            ->where('item_id', '!=', $itemId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->first(['id', 'item_id']);
+
+        if (!$existing || !$existing->item) {
+            return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+        }
+
+        return response()->json([
+            'conflict' => true,
+            'duplicate_same_part' => false,
+            'part_name' => $existing->item->name,
+            'part_number' => $existing->item->part_number,
+        ]);
     }
 
     /**

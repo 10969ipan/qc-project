@@ -917,6 +917,7 @@ class CrossCutCreate {
                 { id: 'item_id', name: 'Item Part' },
                 { id: 'productionDateInput', name: 'Tanggal Produksi' },
                 { id: 'productionShiftInput', name: 'Shift Produksi' },
+                { id: 'productionNoLotInput', name: 'No Lot Produksi' },
                 { id: 'qcShiftInput', name: 'Shift QC' },
                 { id: 'lineSelect', name: 'Meja' },
                 { id: 'chemicalCatalystInput', name: 'Catalyst' },

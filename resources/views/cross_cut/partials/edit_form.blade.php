@@ -49,6 +49,15 @@
             </div>
 
             <div class="form-group mb-2">
+                <label class="small font-weight-bold">No Lot Produksi</label>
+                <input type="text" class="form-control form-control-sm" id="no_lot_edit" name="no_lot"
+                    placeholder="No Lot Produksi..." value="{{ $checksheet->no_lot }}" autocomplete="off"
+                    data-check-lot-url="{{ route('cross_cut.check_lot_conflict') }}"
+                    data-ignore-id="{{ $checksheet->id }}"
+                    data-module-label="Cross Cut">
+            </div>
+
+            <div class="form-group mb-2">
                 <label class="small font-weight-bold">Tgl. & Shift QC</label>
                 <div class="d-flex" style="gap: 5px;">
                     <input type="datetime-local" class="form-control form-control-sm" id="qc_datetime_edit" name="qc_datetime"

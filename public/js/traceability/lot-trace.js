@@ -12,6 +12,9 @@
 
     let currentXhr = null;
 
+    const TABLE_STYLE = 'font-size: 0.76rem;';
+    const LABEL_STYLE = 'width: 32%; background-color: #f8fafc; color: #64748b; font-weight: 600;';
+
     function escapeHtml(str) {
         if (str === null || str === undefined) return '-';
         return String(str)
@@ -38,70 +41,72 @@
         return '<span class="badge badge-secondary px-2 py-1" style="font-size: 0.7rem;">' + escapeHtml(val) + '</span>';
     }
 
-    function updateScopeButtons(activeScope) {
-        $('.btn-trace-scope').each(function () {
-            const btnScope = $(this).data('scope');
-            const isActive = btnScope === activeScope;
-            $(this)
-                .toggleClass('active btn-primary', isActive)
-                .toggleClass('btn-outline-primary', !isActive);
-        });
+    function inlineDetailLink(url) {
+        if (!url) return '';
+        return '<a href="' + escapeHtml(url) + '" target="_blank" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">Lihat Data</a>';
+    }
+
+    function emptyState(text) {
+        return '<div class="text-muted small text-center py-4">' + text + '</div>';
+    }
+
+    // Tabel 2 kolom label : nilai, dengan link "Lihat Data" di pojok kanan bawah dalam tabel.
+    function kvTable(pairs, detailUrl) {
+        const lastIdx = pairs.length - 1;
+        const linkHtml = inlineDetailLink(detailUrl);
+        const rowsHtml = pairs.map(function (p, i) {
+            const valHtml = (i === lastIdx && linkHtml)
+                ? '<div class="d-flex justify-content-between align-items-end"><div>' + p[1] + '</div>' + linkHtml + '</div>'
+                : p[1];
+            return '<tr><th class="align-middle py-1 px-2" style="' + LABEL_STYLE + '">' + p[0] + '</th>' +
+                '<td class="align-middle py-1 px-2 text-gray-800">' + valHtml + '</td></tr>';
+        }).join('');
+        return '<table class="table table-sm table-bordered mb-0" style="' + TABLE_STYLE + '"><tbody>' + rowsHtml + '</tbody></table>';
+    }
+
+    function recordBlock(idx, tableHtml) {
+        return '<div class="' + (idx > 0 ? 'mt-2' : '') + '">' + tableHtml + '</div>';
+    }
+
+    function formatShiftCheck(dateStr, shiftStr) {
+        const d = escapeHtml(dateStr);
+        const s = String(shiftStr || '').trim();
+        if (!s || s === '-') return d;
+        return d + ' <span class="text-muted">(Shift ' + escapeHtml(s) + ')</span>';
     }
 
     function renderPlatingList(rows) {
         if (!rows.length) {
-            $('#tracePlatingList').html('<div class="text-muted small text-center py-4">Belum ada data Checksheet Plating yang cocok untuk lot ini.</div>');
+            $('#tracePlatingList').html(emptyState('Belum ada data Checksheet Plating yang cocok untuk lot ini.'));
             return;
         }
 
         const html = rows.map(function (row, idx) {
-            let defectsHtml = '<span class="text-muted">Tidak ada defect</span>';
+            const qtyHtml =
+                '<strong>' + escapeHtml(row.total_qty) + '</strong>' +
+                ' <span class="text-muted">/</span> <strong class="text-success">' + escapeHtml(row.total_ok) + '</strong>' +
+                ' <span class="text-muted">/</span> <strong class="text-danger">' + escapeHtml(row.total_ng) + '</strong>';
+
+            const pairs = [
+                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift)],
+                ['Qty (Total / OK / NG)', qtyHtml],
+                ['Judgment', judgmentBadge(row.judgment)]
+            ];
+
             if (Array.isArray(row.defects) && row.defects.length > 0) {
-                defectsHtml = row.defects.map(function (d) {
-                    const type = escapeHtml(d.type || d.name || '-');
-                    const qty = escapeHtml(d.qty ?? 0);
-                    return '<span class="text-danger font-weight-bold mr-2">' + type + ': ' + qty + '</span>';
+                const defectsHtml = row.defects.map(function (d) {
+                    return '<div class="text-danger font-weight-bold">' +
+                        escapeHtml(d.type || d.name || '-') + ' ' + escapeHtml(d.qty ?? 0) + ' pcs</div>';
                 }).join('');
+                pairs.push(['Defects', defectsHtml]);
             }
 
-            const linkBtn = row.detail_url
-                ? '<a href="' + escapeHtml(row.detail_url) + '" target="_blank" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 0.72rem;">Buka Data</a>'
-                : '';
+            const nextProses = String(row.next_proses || '').trim();
+            if (nextProses !== '' && nextProses !== '-') {
+                pairs.push(['Next Proses', escapeHtml(nextProses)]);
+            }
 
-            const borderTopClass = idx > 0 ? ' mt-3 pt-3 border-top' : '';
-
-            return (
-                '<div class="' + borderTopClass + '">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
-                        '<div class="small text-gray-800">' +
-                            '<span class="font-weight-bold">Tgl Check: ' + escapeHtml(row.check_date) + '</span>' +
-                            '<span class="text-muted mx-1">&bull;</span>' +
-                            '<span>Shift QC: <strong>' + escapeHtml(row.qc_shift) + '</strong></span>' +
-                            '<span class="text-muted mx-1">&bull;</span>' +
-                            '<span>Meja: <strong>' + escapeHtml(row.line) + '</strong></span>' +
-                        '</div>' +
-                        '<div>' + judgmentBadge(row.judgment) + '</div>' +
-                    '</div>' +
-
-                    '<div class="row text-center mb-2 no-gutters rounded py-2" style="background-color: #f8fafc; font-size: 0.76rem;">' +
-                        '<div class="col-4 border-right"><div class="text-muted" style="font-size:0.65rem;">TOTAL QTY</div><strong class="text-gray-800">' + escapeHtml(row.total_qty) + '</strong></div>' +
-                        '<div class="col-4 border-right"><div class="text-muted" style="font-size:0.65rem;">OK</div><strong class="text-success">' + escapeHtml(row.total_ok) + '</strong></div>' +
-                        '<div class="col-4"><div class="text-muted" style="font-size:0.65rem;">NG</div><strong class="text-danger">' + escapeHtml(row.total_ng) + '</strong></div>' +
-                    '</div>' +
-
-                    '<div class="small mb-2" style="font-size: 0.75rem; line-height: 1.5;">' +
-                        '<span class="text-muted font-weight-bold mr-2">Defects:</span>' + defectsHtml +
-                    '</div>' +
-
-                    '<div class="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top" style="font-size: 0.73rem;">' +
-                        '<div class="text-muted">' +
-                            'Operator: <strong class="text-gray-800">' + escapeHtml(row.operator_name) + '</strong>' +
-                            ' <span class="mx-1">&bull;</span> Next: <strong class="text-gray-800">' + escapeHtml(row.next_proses) + '</strong>' +
-                        '</div>' +
-                        '<div class="mt-1 mt-sm-0">' + linkBtn + '</div>' +
-                    '</div>' +
-                '</div>'
-            );
+            return recordBlock(idx, kvTable(pairs, row.detail_url));
         }).join('');
 
         $('#tracePlatingList').html(html);
@@ -109,51 +114,46 @@
 
     function renderDurabilityList(rows) {
         if (!rows.length) {
-            $('#traceDurabilityList').html('<div class="text-muted small text-center py-4">Belum ada data Uji Durability yang cocok pada scope ini.</div>');
+            $('#traceDurabilityList').html(emptyState('Belum ada data Performance Test yang cocok untuk lot ini.'));
+            return;
+        }
+
+        const blocks = [];
+        rows.forEach(function (row) {
+            const tests = row.tests || [];
+
+            tests.forEach(function (t) {
+                const table = kvTable([
+                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>'],
+                    ['Tgl Cek', escapeHtml(t.check_date)],
+                    ['Hasil Uji', escapeHtml(t.detail)],
+                    ['Judgment', judgmentBadge(t.judgment)]
+                ], t.detail_url);
+
+                blocks.push(recordBlock(blocks.length, table));
+            });
+        });
+
+        $('#traceDurabilityList').html(blocks.length ? blocks.join('') : emptyState('Belum ada detail pengujian.'));
+    }
+
+    function renderCrossCutList(rows) {
+        if (!rows.length) {
+            $('#traceCrossCutList').html(emptyState('Belum ada data Cross Cut Plating yang cocok untuk lot ini.'));
             return;
         }
 
         const html = rows.map(function (row, idx) {
-            const labelText = row.is_trial ? 'UJI COBA' : 'AKTUAL';
-            const borderTopClass = idx > 0 ? ' mt-3 pt-3 border-top' : '';
+            const table = kvTable([
+                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift)],
+                ['Catalyst / Copper', escapeHtml(row.catalyst) + ' / ' + escapeHtml(row.copper)],
+                ['Judgment', judgmentBadge(row.judgment)]
+            ], row.detail_url);
 
-            const testsHtml = (row.tests || []).length
-                ? row.tests.map(function (t) {
-                    const linkBtn = t.detail_url
-                        ? '<a href="' + escapeHtml(t.detail_url) + '" target="_blank" class="btn btn-outline-primary btn-xs py-0 px-2" style="font-size: 0.72rem;">Buka Laporan</a>'
-                        : '';
-
-                    return (
-                        '<div class="rounded p-2 mb-2" style="background-color: #f8fafc;">' +
-                            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                                '<div>' +
-                                    '<strong class="text-gray-800" style="font-size: 0.8rem;">' + escapeHtml(t.type) + '</strong>' +
-                                    '<span class="text-muted ml-2" style="font-size: 0.72rem;">Tgl Cek: ' + escapeHtml(t.check_date) + '</span>' +
-                                '</div>' +
-                                '<div>' + judgmentBadge(t.judgment) + '</div>' +
-                            '</div>' +
-                            '<div class="text-gray-700 mb-2" style="font-size: 0.75rem;">' + escapeHtml(t.detail) + '</div>' +
-                            '<div class="d-flex justify-content-between align-items-center pt-1 border-top" style="font-size: 0.72rem;">' +
-                                '<span class="text-muted">PIC: <strong class="text-gray-800">' + escapeHtml(t.pic) + '</strong></span>' +
-                                '<div>' + linkBtn + '</div>' +
-                            '</div>' +
-                        '</div>'
-                    );
-                }).join('')
-                : '<div class="text-muted small mt-1">Belum ada detail pengujian.</div>';
-
-            return (
-                '<div class="' + borderTopClass + '">' +
-                    '<div class="d-flex justify-content-between align-items-center mb-2">' +
-                        '<span class="text-muted font-weight-bold" style="font-size: 0.72rem; letter-spacing: 0.03em;">' + labelText + '</span>' +
-                        '<span class="small text-muted">Shift QC: <strong class="text-gray-800">' + escapeHtml(row.shift_qc) + '</strong></span>' +
-                    '</div>' +
-                    testsHtml +
-                '</div>'
-            );
+            return recordBlock(idx, table);
         }).join('');
 
-        $('#traceDurabilityList').html(html);
+        $('#traceCrossCutList').html(html);
     }
 
     function fetchTraceability() {
@@ -173,7 +173,6 @@
         $('#traceErrorState').addClass('d-none').text('');
         $('#traceContentContainer').addClass('d-none');
         $('#traceLoadingState').removeClass('d-none');
-        updateScopeButtons(state.scope);
 
         const reqXhr = $.get(url, {
             date: state.date,
@@ -191,6 +190,7 @@
                 const payload = (res && res.data) ? res.data : {};
                 renderPlatingList(payload.plating_checksheets || []);
                 renderDurabilityList(payload.durability_reports || []);
+                renderCrossCutList(payload.cross_cut_checksheets || []);
                 $('#traceContentContainer').removeClass('d-none');
             })
             .fail(function (xhr, textStatus) {
@@ -212,13 +212,14 @@
         const $btn = $(this);
         const $modal = $('#modalLotTraceability');
         const canViewTrial = String($modal.data('can-view-trial')) === '1';
+        const requestedScope = String($btn.data('scope') || 'aktual').trim();
 
         state.date = String($btn.data('date') || '').trim();
         state.shift = String($btn.data('shift') || '').trim();
         state.lotNo = String($btn.data('lot') || '').trim();
         state.partName = String($btn.data('part-name') || '').trim();
         state.partNumber = String($btn.data('part-number') || '').trim();
-        state.scope = canViewTrial ? String($btn.data('scope') || 'aktual').trim() : 'aktual';
+        state.scope = (canViewTrial && requestedScope === 'trial') ? 'trial' : 'aktual';
 
         $('#tracePartName').text(state.partName || '-');
         $('#tracePartNumber').text(state.partNumber ? '(' + state.partNumber + ')' : '');
@@ -228,16 +229,6 @@
         $('#traceMetaSubtitle').text(state.partName + ' (' + state.partNumber + ') — Lot ' + state.lotNo);
 
         $modal.modal('show');
-        fetchTraceability();
-    });
-
-    $(document).on('click', '.btn-trace-scope', function () {
-        const $modal = $('#modalLotTraceability');
-        if (String($modal.data('can-view-trial')) !== '1') return;
-
-        const nextScope = $(this).data('scope');
-        if (!nextScope || nextScope === state.scope) return;
-        state.scope = nextScope;
         fetchTraceability();
     });
 

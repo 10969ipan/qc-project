@@ -3,13 +3,12 @@
 namespace App\Services;
 
 use App\Helpers\AppMenu;
+use App\Models\CrossCutChecksheet;
 use App\Models\DurabilityThicknessReport;
 use App\Models\Plant;
 use App\Models\PlatingChecksheet;
-use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -111,6 +110,28 @@ class LotTraceabilityService
     }
 
     /**
+     * Cek apakah user boleh membuka langsung menu Cross Cut Plating.
+     */
+    public function canAccessCrossCutMenu($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if ($this->isSpvOrAbove($user)) {
+            return true;
+        }
+
+        $role = strtolower(trim((string) ($user->role ?? '')));
+        $plantCode = strtolower(trim((string) ($user->plant?->code ?? '')));
+        if ($plantCode === 'karawang' && in_array($role, ['inspector', 'kashift', 'karu_qc', 'kashift_plating'], true)) {
+            return true;
+        }
+
+        return (bool) AppMenu::checkPermission('cross_cut.index', 'view', $user);
+    }
+
+    /**
      * Cek apakah user minimal berhak membuka modal Traceability (read-only maupun penuh).
      */
     public function canViewTraceabilityModal($user): bool
@@ -121,6 +142,7 @@ class LotTraceabilityService
 
         if (
             $this->canAccessPlatingMenu($user)
+            || $this->canAccessCrossCutMenu($user)
             || $this->canAccessDurabilityMenu($user, false)
             || $this->canAccessDurabilityMenu($user, true)
         ) {
@@ -154,20 +176,37 @@ class LotTraceabilityService
     }
 
     /**
-     * Membuat kunci normalisasi 4-tuple dasar (tanpa part_number) untuk pengelompokan batch.
+     * Membuat kunci normalisasi 3-tuple dasar (tanggal, shift, no_lot) untuk pengelompokan batch.
      */
-    private function makeBaseKey($date, $shift, $lotNo, $partName): ?string
+    private function makeLotBaseKey($date, $shift, $lotNo): ?string
     {
         $normDate = $this->normalizeDate($date);
         $normShift = $this->normalizeShift($shift);
         $normLot = mb_strtoupper($this->normalizeText($lotNo));
-        $normPartName = mb_strtoupper($this->normalizeText($partName));
 
-        if ($normDate === '' || $normShift === '' || $normLot === '' || $normPartName === '') {
+        if ($normDate === '' || $normShift === '' || $normLot === '') {
             return null;
         }
 
-        return "{$normDate}|{$normShift}|{$normLot}|{$normPartName}";
+        return "{$normDate}|{$normShift}|{$normLot}";
+    }
+
+    /**
+     * Cek kecocokan nama part lintas kategori master berbasis kata/prefix (misal "CAP" vs "CAP BEJ"),
+     * tanpa salah mencocokkan substring di tengah kata (misal "CAP" tidak cocok ke "ESCAPEMENT").
+     */
+    private function isPartNameCompatible(?string $nameA, ?string $nameB): bool
+    {
+        $a = preg_replace('/\s+/', ' ', mb_strtoupper($this->normalizeText($nameA)));
+        $b = preg_replace('/\s+/', ' ', mb_strtoupper($this->normalizeText($nameB)));
+
+        if ($a === '' || $b === '') {
+            return false;
+        }
+
+        return $a === $b
+            || str_starts_with($a, $b . ' ')
+            || str_starts_with($b, $a . ' ');
     }
 
     /**
@@ -231,15 +270,17 @@ class LotTraceabilityService
                 $std->part_name,
                 $std->part_number
             );
-            $baseKey = $this->makeBaseKey(
+            $baseKey = $this->makeLotBaseKey(
                 $report->production_date,
                 $report->shift,
-                $report->lot_no,
-                $std->part_name
+                $report->lot_no
             );
 
             if ($fullKey !== null && $baseKey !== null) {
-                $targetsByBase[$baseKey][$fullKey] = $std->part_number;
+                $targetsByBase[$baseKey][$fullKey] = [
+                    'part_name' => $std->part_name,
+                    'part_number' => $std->part_number,
+                ];
                 $dates[$this->normalizeDate($report->production_date)] = true;
                 $shifts[$this->normalizeShift($report->shift)] = true;
                 $lots[mb_strtoupper($this->normalizeText($report->lot_no))] = true;
@@ -269,23 +310,28 @@ class LotTraceabilityService
 
         $counts = [];
         foreach ($rows as $row) {
-            $baseKey = $this->makeBaseKey(
+            $baseKey = $this->makeLotBaseKey(
                 $row->plating_date,
                 $row->plating_shift,
-                $row->no_lot,
-                $row->part_name
+                $row->no_lot
             );
 
             if ($baseKey === null || !isset($targetsByBase[$baseKey])) {
                 continue;
             }
 
-            foreach ($targetsByBase[$baseKey] as $fullKey => $targetPartNumber) {
-                if ($this->isPartNumberMatch($targetPartNumber, $row->part_number)) {
+            foreach ($targetsByBase[$baseKey] as $fullKey => $target) {
+                if (
+                    $this->isPartNameCompatible($target['part_name'], $row->part_name)
+                    && $this->isPartNumberMatch($target['part_number'], $row->part_number)
+                ) {
                     $counts[$fullKey] = ($counts[$fullKey] ?? 0) + 1;
                 }
             }
         }
+
+        // Sertakan kecocokan ke Cross Cut Plating (koneksi 3 arah)
+        $this->accumulateCrossCutMatches($targetsByBase, $dates, $shifts, $lots, $karawangPlantId, $counts);
 
         return $counts;
     }
@@ -296,7 +342,7 @@ class LotTraceabilityService
      *
      * @return array<string, int> Map [key => count]
      */
-    public function getBatchDurabilityLinksForPlating(iterable $checksheets, bool $includeTrial = false): array
+    public function getBatchDurabilityLinksForPlating(iterable $checksheets): array
     {
         $targetsByBase = [];
         $dates = [];
@@ -316,15 +362,17 @@ class LotTraceabilityService
                 $item->name,
                 $item->part_number
             );
-            $baseKey = $this->makeBaseKey(
+            $baseKey = $this->makeLotBaseKey(
                 $checksheet->plating_date,
                 $checksheet->plating_shift,
-                $checksheet->no_lot,
-                $item->name
+                $checksheet->no_lot
             );
 
             if ($fullKey !== null && $baseKey !== null) {
-                $targetsByBase[$baseKey][$fullKey] = $item->part_number;
+                $targetsByBase[$baseKey][$fullKey] = [
+                    'part_name' => $item->name,
+                    'part_number' => $item->part_number,
+                ];
                 $dates[$this->normalizeDate($checksheet->plating_date)] = true;
                 $shifts[$this->normalizeShift($checksheet->plating_shift)] = true;
                 $lots[mb_strtoupper($this->normalizeText($checksheet->no_lot))] = true;
@@ -339,11 +387,8 @@ class LotTraceabilityService
             ->join('standard_performance_tests as spt', 'spt.id', '=', 'durability_thickness_reports.standard_performance_test_id')
             ->whereIn('durability_thickness_reports.production_date', array_keys($dates))
             ->whereIn('durability_thickness_reports.shift', array_keys($shifts))
-            ->whereIn('durability_thickness_reports.lot_no', array_keys($lots));
-
-        if (!$includeTrial) {
-            $query->where('durability_thickness_reports.is_trial', false);
-        }
+            ->whereIn('durability_thickness_reports.lot_no', array_keys($lots))
+            ->where('durability_thickness_reports.is_trial', false);
 
         $this->applyHasAnyMeasurementConstraint($query, 'durability_thickness_reports.');
 
@@ -357,23 +402,29 @@ class LotTraceabilityService
 
         $counts = [];
         foreach ($rows as $row) {
-            $baseKey = $this->makeBaseKey(
+            $baseKey = $this->makeLotBaseKey(
                 $row->production_date,
                 $row->shift,
-                $row->lot_no,
-                $row->part_name
+                $row->lot_no
             );
 
             if ($baseKey === null || !isset($targetsByBase[$baseKey])) {
                 continue;
             }
 
-            foreach ($targetsByBase[$baseKey] as $fullKey => $targetPartNumber) {
-                if ($this->isPartNumberMatch($targetPartNumber, $row->part_number)) {
+            foreach ($targetsByBase[$baseKey] as $fullKey => $target) {
+                if (
+                    $this->isPartNameCompatible($target['part_name'], $row->part_name)
+                    && $this->isPartNumberMatch($target['part_number'], $row->part_number)
+                ) {
                     $counts[$fullKey] = ($counts[$fullKey] ?? 0) + 1;
                 }
             }
         }
+
+        // Sertakan kecocokan ke Cross Cut Plating (koneksi 3 arah)
+        $karawangPlantId = Plant::resolveId('karawang');
+        $this->accumulateCrossCutMatches($targetsByBase, $dates, $shifts, $lots, $karawangPlantId, $counts);
 
         return $counts;
     }
@@ -381,7 +432,7 @@ class LotTraceabilityService
     /**
      * Mengambil detail lengkap untuk modal traceability (dipanggil on-demand via AJAX).
      *
-     * @param string $scope 'aktual' | 'trial' | 'all'
+     * @param string $scope 'aktual' | 'trial'
      */
     public function getLotDetail(
         string $date,
@@ -415,56 +466,60 @@ class LotTraceabilityService
             ->where('plating_checksheets.plating_date', $normDate)
             ->where('plating_checksheets.plating_shift', $normShift)
             ->where('plating_checksheets.no_lot', $normLot)
-            ->whereExists(function ($sub) use ($normPartName) {
-                $sub->select(DB::raw(1))
-                    ->from('items')
-                    ->whereColumn('items.id', 'plating_checksheets.item_id')
-                    ->whereRaw('UPPER(TRIM(items.name)) = ?', [$normPartName]);
-            })
             ->orderBy('plating_checksheets.date', 'desc')
             ->orderBy('plating_checksheets.id', 'desc')
             ->get()
-            ->filter(fn (PlatingChecksheet $row) => $this->isPartNumberMatch($partNumber, $row->item?->part_number))
+            ->filter(fn (PlatingChecksheet $row) =>
+                $this->isPartNameCompatible($partName, $row->item?->name)
+                && $this->isPartNumberMatch($partNumber, $row->item?->part_number)
+            )
             ->values();
 
-        $userNameMap = $this->resolveOperatorNameMap($rawPlating);
         $canOpenPlating = $this->canAccessPlatingMenu($user);
+        $canOpenCrossCut = $this->canAccessCrossCutMenu($user);
         $canOpenDurabilityAktual = $this->canAccessDurabilityMenu($user, false);
         $canOpenDurabilityTrial = $this->canAccessDurabilityMenu($user, true);
 
         $platingChecksheets = $rawPlating
-            ->map(fn (PlatingChecksheet $row) => $this->formatPlatingRow($row, $userNameMap, $canOpenPlating))
+            ->map(fn (PlatingChecksheet $row) => $this->formatPlatingRow($row, $canOpenPlating))
+            ->values();
+
+        // SARGable query pada composite index idx_cross_cut_lot_trace (no_lot, production_shift, production_datetime)
+        $rawCrossCut = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+            ->when($karawangPlantId, fn ($q) => $q->where('cross_cut_checksheets.plant_id', $karawangPlantId))
+            ->where('cross_cut_checksheets.no_lot', $normLot)
+            ->where('cross_cut_checksheets.production_shift', $normShift)
+            ->whereBetween('cross_cut_checksheets.production_datetime', ["{$normDate} 00:00:00", "{$normDate} 23:59:59"])
+            ->orderBy('cross_cut_checksheets.qc_datetime', 'desc')
+            ->orderBy('cross_cut_checksheets.id', 'desc')
+            ->get()
+            ->filter(fn (CrossCutChecksheet $row) =>
+                $this->isPartNameCompatible($partName, $row->item?->name)
+                && $this->isPartNumberMatch($partNumber, $row->item?->part_number)
+            )
+            ->values();
+
+        $crossCutChecksheets = $rawCrossCut
+            ->map(fn (CrossCutChecksheet $row) => $this->formatCrossCutRow($row, $canOpenCrossCut))
             ->values();
 
         // SARGable query pada composite index idx_durability_lot_trace (production_date, shift, lot_no)
-        $durabilityQuery = DurabilityThicknessReport::with([
-                'standard',
-                'analis',
-                'analisCorrodkote',
-                'analisCass',
-                'analisSaltSpray',
-                'analisPorecount',
-            ])
+        $durabilityQuery = DurabilityThicknessReport::with('standard')
             ->where('production_date', $normDate)
             ->where('shift', $normShift)
             ->where('lot_no', $normLot)
-            ->whereHas('standard', function ($q) use ($normPartName) {
-                $q->whereRaw('UPPER(TRIM(part_name)) = ?', [$normPartName]);
-            });
-
-        if ($scope === 'aktual') {
-            $durabilityQuery->where('is_trial', false);
-        } elseif ($scope === 'trial') {
-            $durabilityQuery->where('is_trial', true);
-        }
+            ->where('is_trial', $scope === 'trial');
 
         $this->applyHasAnyMeasurementConstraint($durabilityQuery);
 
         $durabilityReports = $durabilityQuery
-            ->orderBy('is_trial', 'asc')
             ->orderBy('id', 'desc')
             ->get()
-            ->filter(fn (DurabilityThicknessReport $row) => $this->isPartNumberMatch($partNumber, $row->standard?->part_number))
+            ->filter(fn (DurabilityThicknessReport $row) =>
+                $this->isPartNameCompatible($partName, $row->standard?->part_name)
+                && $this->isPartNumberMatch($partNumber, $row->standard?->part_number)
+            )
             ->map(function (DurabilityThicknessReport $row) use ($canOpenDurabilityAktual, $canOpenDurabilityTrial) {
                 $canOpenThisRow = $row->is_trial ? $canOpenDurabilityTrial : $canOpenDurabilityAktual;
                 return $this->formatDurabilityRow($row, $canOpenThisRow);
@@ -482,13 +537,174 @@ class LotTraceabilityService
                 'scope' => $scope,
             ],
             'plating_checksheets' => $platingChecksheets,
+            'cross_cut_checksheets' => $crossCutChecksheets,
             'durability_reports' => $durabilityReports,
         ];
     }
 
     /**
-     * Filter query DurabilityThicknessReport berdasarkan status koneksi traceability ke Checksheet Plating.
-     * Menggunakan EXISTS/NOT EXISTS pada composite index idx_plating_lot_trace.
+     * Batch lookup jumlah Checksheet Plating / Durability yang terhubung untuk koleksi Cross Cut Plating.
+     *
+     * @return array<string, int> Map [key => count]
+     */
+    public function getBatchTraceLinksForCrossCut(iterable $checksheets): array
+    {
+        $targetsByBase = [];
+        $dates = [];
+        $shifts = [];
+        $lots = [];
+
+        foreach ($checksheets as $cs) {
+            $item = $cs->item ?? null;
+            if (!$item || empty($cs->production_datetime) || empty($cs->production_shift) || empty($cs->no_lot)) {
+                continue;
+            }
+
+            $fullKey = $this->makeKey($cs->production_datetime, $cs->production_shift, $cs->no_lot, $item->name, $item->part_number);
+            $baseKey = $this->makeLotBaseKey($cs->production_datetime, $cs->production_shift, $cs->no_lot);
+
+            if ($fullKey !== null && $baseKey !== null) {
+                $targetsByBase[$baseKey][$fullKey] = [
+                    'part_name' => $item->name,
+                    'part_number' => $item->part_number,
+                ];
+                $dates[$this->normalizeDate($cs->production_datetime)] = true;
+                $shifts[$this->normalizeShift($cs->production_shift)] = true;
+                $lots[mb_strtoupper($this->normalizeText($cs->no_lot))] = true;
+            }
+        }
+
+        if (empty($targetsByBase)) {
+            return [];
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+        $counts = [];
+
+        // 1. Cek kecocokan ke Plating Checksheet
+        $platingRows = PlatingChecksheet::withoutGlobalScope('plant')
+            ->join('items', 'items.id', '=', 'plating_checksheets.item_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('plating_checksheets.plant_id', $karawangPlantId))
+            ->whereIn('plating_checksheets.plating_date', array_keys($dates))
+            ->whereIn('plating_checksheets.plating_shift', array_keys($shifts))
+            ->whereIn('plating_checksheets.no_lot', array_keys($lots))
+            ->select([
+                'plating_checksheets.plating_date as prod_date',
+                'plating_checksheets.plating_shift as prod_shift',
+                'plating_checksheets.no_lot',
+                'items.name as part_name',
+                'items.part_number',
+            ])
+            ->get();
+
+        foreach ($platingRows as $row) {
+            $baseKey = $this->makeLotBaseKey($row->prod_date, $row->prod_shift, $row->no_lot);
+            if ($baseKey === null || !isset($targetsByBase[$baseKey])) {
+                continue;
+            }
+            foreach ($targetsByBase[$baseKey] as $fullKey => $target) {
+                if (
+                    $this->isPartNameCompatible($target['part_name'], $row->part_name)
+                    && $this->isPartNumberMatch($target['part_number'], $row->part_number)
+                ) {
+                    $counts[$fullKey] = ($counts[$fullKey] ?? 0) + 1;
+                }
+            }
+        }
+
+        // 2. Cek kecocokan ke Durability Plating (Aktual)
+        $durQuery = DurabilityThicknessReport::query()
+            ->join('standard_performance_tests as spt', 'spt.id', '=', 'durability_thickness_reports.standard_performance_test_id')
+            ->whereIn('durability_thickness_reports.production_date', array_keys($dates))
+            ->whereIn('durability_thickness_reports.shift', array_keys($shifts))
+            ->whereIn('durability_thickness_reports.lot_no', array_keys($lots))
+            ->where('durability_thickness_reports.is_trial', false);
+        $this->applyHasAnyMeasurementConstraint($durQuery, 'durability_thickness_reports.');
+
+        $durRows = $durQuery->select([
+            'durability_thickness_reports.production_date as prod_date',
+            'durability_thickness_reports.shift as prod_shift',
+            'durability_thickness_reports.lot_no as no_lot',
+            'spt.part_name',
+            'spt.part_number',
+        ])->get();
+
+        foreach ($durRows as $row) {
+            $baseKey = $this->makeLotBaseKey($row->prod_date, $row->prod_shift, $row->no_lot);
+            if ($baseKey === null || !isset($targetsByBase[$baseKey])) {
+                continue;
+            }
+            foreach ($targetsByBase[$baseKey] as $fullKey => $target) {
+                if (
+                    $this->isPartNameCompatible($target['part_name'], $row->part_name)
+                    && $this->isPartNumberMatch($target['part_number'], $row->part_number)
+                ) {
+                    $counts[$fullKey] = ($counts[$fullKey] ?? 0) + 1;
+                }
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Akumulasi jumlah baris Cross Cut Plating yang cocok ke dalam map $counts menggunakan idx_cross_cut_lot_trace.
+     */
+    private function accumulateCrossCutMatches(
+        array $targetsByBase,
+        array $dates,
+        array $shifts,
+        array $lots,
+        ?string $karawangPlantId,
+        array &$counts
+    ): void {
+        $dateKeys = array_keys($dates);
+        if (empty($dateKeys)) {
+            return;
+        }
+
+        $minDate = min($dateKeys) . ' 00:00:00';
+        $maxDate = max($dateKeys) . ' 23:59:59';
+
+        $ccRows = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->join('items', 'items.id', '=', 'cross_cut_checksheets.item_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('cross_cut_checksheets.plant_id', $karawangPlantId))
+            ->whereIn('cross_cut_checksheets.no_lot', array_keys($lots))
+            ->whereIn('cross_cut_checksheets.production_shift', array_keys($shifts))
+            ->whereBetween('cross_cut_checksheets.production_datetime', [$minDate, $maxDate])
+            ->select([
+                'cross_cut_checksheets.production_datetime',
+                'cross_cut_checksheets.production_shift',
+                'cross_cut_checksheets.no_lot',
+                'items.name as part_name',
+                'items.part_number',
+            ])
+            ->get();
+
+        foreach ($ccRows as $row) {
+            $rowDate = $this->normalizeDate($row->production_datetime);
+            if (!isset($dates[$rowDate])) {
+                continue;
+            }
+
+            $baseKey = $this->makeLotBaseKey($rowDate, $row->production_shift, $row->no_lot);
+            if ($baseKey === null || !isset($targetsByBase[$baseKey])) {
+                continue;
+            }
+
+            foreach ($targetsByBase[$baseKey] as $fullKey => $target) {
+                if (
+                    $this->isPartNameCompatible($target['part_name'], $row->part_name)
+                    && $this->isPartNumberMatch($target['part_number'], $row->part_number)
+                ) {
+                    $counts[$fullKey] = ($counts[$fullKey] ?? 0) + 1;
+                }
+            }
+        }
+    }
+
+    /**
+     * Filter query DurabilityThicknessReport berdasarkan status koneksi traceability (Checksheet Plating ATAU Cross Cut).
      */
     public function applyDurabilityTraceStatusFilter(Builder $query, string $traceStatus): void
     {
@@ -497,9 +713,8 @@ class LotTraceabilityService
         }
 
         $karawangPlantId = Plant::resolveId('karawang');
-        $method = $traceStatus === 'connected' ? 'whereExists' : 'whereNotExists';
 
-        $query->{$method}(function ($sub) use ($karawangPlantId) {
+        $platingSub = function ($sub) use ($karawangPlantId) {
             $sub->select(DB::raw(1))
                 ->from('plating_checksheets as pc')
                 ->join('items as i', 'i.id', '=', 'pc.item_id')
@@ -510,24 +725,47 @@ class LotTraceabilityService
                 ->whereColumn('pc.no_lot', 'durability_thickness_reports.lot_no')
                 ->whereNotNull('pc.no_lot')
                 ->where('pc.no_lot', '!=', '')
-                ->whereRaw('UPPER(TRIM(i.name)) = UPPER(TRIM(spt_match.part_name))')
+                ->whereRaw($this->buildSqlPartNameMatchClause('i.name', 'spt_match.part_name'))
                 ->whereRaw($this->buildSqlPartNumberMatchClause('i.part_number', 'spt_match.part_number'));
-        });
+        };
+
+        $crossCutSub = function ($sub) use ($karawangPlantId) {
+            $sub->select(DB::raw(1))
+                ->from('cross_cut_checksheets as cc')
+                ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
+                ->join('standard_performance_tests as spt_cc', 'spt_cc.id', '=', 'durability_thickness_reports.standard_performance_test_id')
+                ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
+                ->whereColumn('cc.no_lot', 'durability_thickness_reports.lot_no')
+                ->whereColumn('cc.production_shift', 'durability_thickness_reports.shift')
+                ->whereRaw('cc.production_datetime >= CONCAT(durability_thickness_reports.production_date, " 00:00:00")')
+                ->whereRaw('cc.production_datetime <= CONCAT(durability_thickness_reports.production_date, " 23:59:59")')
+                ->whereNotNull('cc.no_lot')
+                ->where('cc.no_lot', '!=', '')
+                ->whereRaw($this->buildSqlPartNameMatchClause('i_cc.name', 'spt_cc.part_name'))
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'spt_cc.part_number'));
+        };
+
+        if ($traceStatus === 'connected') {
+            $query->where(function (Builder $w) use ($platingSub, $crossCutSub) {
+                $w->whereExists($platingSub)->orWhereExists($crossCutSub);
+            });
+        } else {
+            $query->whereNotExists($platingSub)->whereNotExists($crossCutSub);
+        }
     }
 
     /**
-     * Filter query PlatingChecksheet berdasarkan status koneksi traceability ke Durability Plating.
-     * Menggunakan EXISTS/NOT EXISTS pada composite index idx_durability_lot_trace.
+     * Filter query PlatingChecksheet berdasarkan status koneksi traceability (Performance Test ATAU Cross Cut).
      */
-    public function applyPlatingTraceStatusFilter(Builder $query, string $traceStatus, bool $includeTrial = false): void
+    public function applyPlatingTraceStatusFilter(Builder $query, string $traceStatus): void
     {
         if (!in_array($traceStatus, ['connected', 'unconnected'], true)) {
             return;
         }
 
-        $method = $traceStatus === 'connected' ? 'whereExists' : 'whereNotExists';
+        $karawangPlantId = Plant::resolveId('karawang');
 
-        $query->{$method}(function ($sub) use ($includeTrial) {
+        $durabilitySub = function ($sub) {
             $sub->select(DB::raw(1))
                 ->from('durability_thickness_reports as dtr')
                 ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
@@ -537,12 +775,99 @@ class LotTraceabilityService
                 ->whereColumn('dtr.lot_no', 'plating_checksheets.no_lot')
                 ->whereNotNull('dtr.lot_no')
                 ->where('dtr.lot_no', '!=', '')
-                ->whereRaw('UPPER(TRIM(spt.part_name)) = UPPER(TRIM(i_match.name))')
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_match.part_number', 'spt.part_number'))
-                ->when(!$includeTrial, fn ($q) => $q->where('dtr.is_trial', false));
+                ->where('dtr.is_trial', false)
+                ->whereRaw($this->buildSqlPartNameMatchClause('spt.part_name', 'i_match.name'))
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_match.part_number', 'spt.part_number'));
 
             $this->applyHasAnyMeasurementConstraint($sub, 'dtr.');
-        });
+        };
+
+        $crossCutSub = function ($sub) use ($karawangPlantId) {
+            $sub->select(DB::raw(1))
+                ->from('cross_cut_checksheets as cc')
+                ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
+                ->join('items as i_pc', 'i_pc.id', '=', 'plating_checksheets.item_id')
+                ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
+                ->whereColumn('cc.no_lot', 'plating_checksheets.no_lot')
+                ->whereColumn('cc.production_shift', 'plating_checksheets.plating_shift')
+                ->whereRaw('cc.production_datetime >= CONCAT(plating_checksheets.plating_date, " 00:00:00")')
+                ->whereRaw('cc.production_datetime <= CONCAT(plating_checksheets.plating_date, " 23:59:59")')
+                ->whereNotNull('cc.no_lot')
+                ->where('cc.no_lot', '!=', '')
+                ->whereRaw($this->buildSqlPartNameMatchClause('i_cc.name', 'i_pc.name'))
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'i_pc.part_number'));
+        };
+
+        if ($traceStatus === 'connected') {
+            $query->where(function (Builder $w) use ($durabilitySub, $crossCutSub) {
+                $w->whereExists($durabilitySub)->orWhereExists($crossCutSub);
+            });
+        } else {
+            $query->whereNotExists($durabilitySub)->whereNotExists($crossCutSub);
+        }
+    }
+
+    /**
+     * Filter query CrossCutChecksheet berdasarkan status koneksi traceability (Checksheet Plating ATAU Performance Test).
+     */
+    public function applyCrossCutTraceStatusFilter(Builder $query, string $traceStatus): void
+    {
+        if (!in_array($traceStatus, ['connected', 'unconnected'], true)) {
+            return;
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+
+        $platingSub = function ($sub) use ($karawangPlantId) {
+            $sub->select(DB::raw(1))
+                ->from('plating_checksheets as pc')
+                ->join('items as i_pc', 'i_pc.id', '=', 'pc.item_id')
+                ->join('items as i_cc', 'i_cc.id', '=', 'cross_cut_checksheets.item_id')
+                ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
+                ->whereRaw('pc.plating_date = DATE(cross_cut_checksheets.production_datetime)')
+                ->whereColumn('pc.plating_shift', 'cross_cut_checksheets.production_shift')
+                ->whereColumn('pc.no_lot', 'cross_cut_checksheets.no_lot')
+                ->whereNotNull('pc.no_lot')
+                ->where('pc.no_lot', '!=', '')
+                ->whereRaw($this->buildSqlPartNameMatchClause('i_pc.name', 'i_cc.name'))
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_pc.part_number', 'i_cc.part_number'));
+        };
+
+        $durabilitySub = function ($sub) {
+            $sub->select(DB::raw(1))
+                ->from('durability_thickness_reports as dtr')
+                ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+                ->join('items as i_cc', 'i_cc.id', '=', 'cross_cut_checksheets.item_id')
+                ->whereRaw('dtr.production_date = DATE(cross_cut_checksheets.production_datetime)')
+                ->whereColumn('dtr.shift', 'cross_cut_checksheets.production_shift')
+                ->whereColumn('dtr.lot_no', 'cross_cut_checksheets.no_lot')
+                ->whereNotNull('dtr.lot_no')
+                ->where('dtr.lot_no', '!=', '')
+                ->where('dtr.is_trial', false)
+                ->whereRaw($this->buildSqlPartNameMatchClause('spt.part_name', 'i_cc.name'))
+                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'spt.part_number'));
+
+            $this->applyHasAnyMeasurementConstraint($sub, 'dtr.');
+        };
+
+        if ($traceStatus === 'connected') {
+            $query->where(function (Builder $w) use ($platingSub, $durabilitySub) {
+                $w->whereExists($platingSub)->orWhereExists($durabilitySub);
+            });
+        } else {
+            $query->whereNotExists($platingSub)->whereNotExists($durabilitySub);
+        }
+    }
+
+    /**
+     * Ekspresi SQL pencocokan nama part berbasis kata/prefix (misal "CAP" cocok ke "CAP BEJ").
+     */
+    private function buildSqlPartNameMatchClause(string $colA, string $colB): string
+    {
+        $normA = "UPPER(TRIM(COALESCE({$colA}, ''))) COLLATE utf8mb4_unicode_ci";
+        $normB = "UPPER(TRIM(COALESCE({$colB}, ''))) COLLATE utf8mb4_unicode_ci";
+
+        return "({$normA} != '' AND {$normB} != '' AND ({$normA} = {$normB} OR {$normA} LIKE CONCAT({$normB}, ' %') OR {$normB} LIKE CONCAT({$normA}, ' %')))";
     }
 
     /**
@@ -550,8 +875,8 @@ class LotTraceabilityService
      */
     private function buildSqlPartNumberMatchClause(string $colA, string $colB): string
     {
-        $normA = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colA}, ''))), '-', ''), ' ', '')";
-        $normB = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colB}, ''))), '-', ''), ' ', '')";
+        $normA = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colA}, ''))), '-', ''), ' ', '') COLLATE utf8mb4_unicode_ci";
+        $normB = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colB}, ''))), '-', ''), ' ', '') COLLATE utf8mb4_unicode_ci";
 
         return "({$normA} != '' AND {$normB} != '' AND ({$normA} = {$normB} OR (CHAR_LENGTH({$normA}) >= 6 AND CHAR_LENGTH({$normB}) >= 6 AND ({$normA} LIKE CONCAT({$normB}, '%') OR {$normB} LIKE CONCAT({$normA}, '%')))))";
     }
@@ -567,8 +892,13 @@ class LotTraceabilityService
             'actual_ni',
             'actual_cr',
             'standar_jam_corrodkote',
+            'actual_corrodkote_waktu',
+            'aktual_corrosion',
             'standar_jam_cass',
+            'actual_cass_waktu',
+            'aktual_rn',
             'standar_jam_salt_spray',
+            'actual_salt_spray_waktu',
             'actual_porecount',
         ];
 
@@ -584,72 +914,32 @@ class LotTraceabilityService
         });
     }
 
-    private function resolveOperatorNameMap(Collection $checksheets): array
+    private function formatPlatingRow(PlatingChecksheet $row, bool $canOpenMenu = true): array
     {
-        $tokens = [];
-        foreach ($checksheets as $row) {
-            foreach (explode('/', (string) ($row->operator_initials ?? '')) as $part) {
-                $norm = mb_strtoupper(trim($part));
-                if ($norm !== '') {
-                    $tokens[$norm] = true;
-                }
-            }
-        }
-
-        if (empty($tokens)) {
-            return [];
-        }
-
-        $keys = array_keys($tokens);
-        $placeholders = implode(',', array_fill(0, count($keys), '?'));
-
-        return User::whereNotNull('initials')
-            ->whereRaw("UPPER(TRIM(initials)) IN ({$placeholders})", $keys)
-            ->get(['name', 'initials'])
-            ->mapWithKeys(fn (User $u) => [mb_strtoupper(trim((string) $u->initials)) => $u->name])
-            ->all();
-    }
-
-    private function formatOperatorName(?string $initials, array $userNameMap): string
-    {
-        $raw = trim((string) ($initials ?? ''));
-        if ($raw === '') {
-            return '-';
-        }
-
-        $names = [];
-        foreach (explode('/', $raw) as $part) {
-            $trimmed = trim($part);
-            if ($trimmed === '') {
-                continue;
-            }
-            $key = mb_strtoupper($trimmed);
-            $names[] = $userNameMap[$key] ?? $trimmed;
-        }
-
-        return !empty($names) ? implode(' / ', $names) : '-';
-    }
-
-    private function formatPlatingRow(PlatingChecksheet $row, array $userNameMap = [], bool $canOpenMenu = true): array
-    {
-        $defects = is_array($row->defects) ? $row->defects : [];
-
         return [
             'id' => $row->id,
             'check_date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : '-',
             'qc_shift' => $row->shift ?? '-',
-            'line' => $row->line ?? '-',
             'total_qty' => $row->total_qty,
-            'sampling_qty' => $row->sampling_qty,
             'total_ok' => $row->total_ok,
             'total_ng' => $row->total_ng,
             'judgment' => $row->judgment ?? '-',
-            'operator_name' => $this->formatOperatorName($row->operator_initials, $userNameMap),
             'next_proses' => $row->next_proses ?? '-',
-            'remarks' => $row->remarks ?? '-',
-            'defects' => $defects,
-            'approval_status' => $row->approval_status ?? 'Pending',
+            'defects' => is_array($row->defects) ? $row->defects : [],
             'detail_url' => $canOpenMenu ? route('plating.index', ['id' => $row->id]) : null,
+        ];
+    }
+
+    private function formatCrossCutRow(CrossCutChecksheet $row, bool $canOpenMenu = true): array
+    {
+        return [
+            'id' => $row->id,
+            'check_date' => $row->qc_datetime ? Carbon::parse($row->qc_datetime)->format('d/m/Y') : '-',
+            'qc_shift' => $row->qc_shift ?? '-',
+            'judgment' => $row->position_remark_judgment ?? '-',
+            'catalyst' => $row->chemical_catalyst ?? '-',
+            'copper' => $row->chemical_abu ?? '-',
+            'detail_url' => $canOpenMenu ? route('cross_cut.index', ['plant' => 'karawang', 'id' => $row->id]) : null,
         ];
     }
 
@@ -666,42 +956,55 @@ class LotTraceabilityService
                 'detail' => "Cr: {$row->actual_cr} | Ni: {$row->actual_ni} | Cu: {$row->actual_cu}",
                 'check_date' => $row->tanggal_cek ? Carbon::parse($row->tanggal_cek)->format('d/m/Y') : '-',
                 'judgment' => $row->result_judgment ?? '-',
-                'pic' => $row->analis?->name ?? '-',
                 'detail_url' => $canOpenMenu ? route("{$routePrefix}.report", ['report_id' => $row->id]) : null,
             ];
         }
 
-        if ($this->hasValue($row->standar_jam_corrodkote)) {
+        if (
+            $this->hasValue($row->standar_jam_corrodkote)
+            || $this->hasValue($row->actual_corrodkote_waktu)
+            || $this->hasValue($row->aktual_corrosion)
+        ) {
             $corrosion = $this->hasValue($row->aktual_corrosion) ? "{$row->aktual_corrosion}%" : '-';
+            $waktu = $this->hasValue($row->actual_corrodkote_waktu) ? $row->actual_corrodkote_waktu : '-';
+            $stdJam = $this->hasValue($row->standar_jam_corrodkote) ? $row->standar_jam_corrodkote : '-';
             $tests[] = [
                 'type' => 'Corrodkote',
-                'detail' => "Jam: {$row->actual_corrodkote_waktu}/{$row->standar_jam_corrodkote} | Corrosion: {$corrosion}",
+                'detail' => "Jam: {$waktu}/{$stdJam} | Corrosion: {$corrosion}",
                 'check_date' => $row->tgl_keluar ? Carbon::parse($row->tgl_keluar)->format('d/m/Y') : ($row->tanggal_cek ? Carbon::parse($row->tanggal_cek)->format('d/m/Y') : '-'),
                 'judgment' => $this->resolveJudgment($row->result_judgment_corrodkote, $row->result_judgment),
-                'pic' => $row->analisCorrodkote?->name ?? $row->analis?->name ?? '-',
                 'detail_url' => $canOpenMenu ? route("{$routePrefix}.report.corrodkote", ['report_id' => $row->id]) : null,
             ];
         }
 
-        if ($this->hasValue($row->standar_jam_cass)) {
+        if (
+            $this->hasValue($row->standar_jam_cass)
+            || $this->hasValue($row->actual_cass_waktu)
+            || $this->hasValue($row->aktual_rn)
+        ) {
             $rn = $this->hasValue($row->aktual_rn) ? $row->aktual_rn : '-';
+            $waktu = $this->hasValue($row->actual_cass_waktu) ? $row->actual_cass_waktu : '-';
+            $stdJam = $this->hasValue($row->standar_jam_cass) ? $row->standar_jam_cass : '-';
             $tests[] = [
                 'type' => 'Cass Test',
-                'detail' => "Jam: {$row->actual_cass_waktu}/{$row->standar_jam_cass} | RN: {$rn}",
+                'detail' => "Jam: {$waktu}/{$stdJam} | RN: {$rn}",
                 'check_date' => $row->tgl_keluar ? Carbon::parse($row->tgl_keluar)->format('d/m/Y') : ($row->tanggal_cek ? Carbon::parse($row->tanggal_cek)->format('d/m/Y') : '-'),
                 'judgment' => $this->resolveJudgment($row->result_judgment_cass, $row->result_judgment),
-                'pic' => $row->analisCass?->name ?? $row->analis?->name ?? '-',
                 'detail_url' => $canOpenMenu ? route("{$routePrefix}.report.cass", ['report_id' => $row->id]) : null,
             ];
         }
 
-        if ($this->hasValue($row->standar_jam_salt_spray)) {
+        if (
+            $this->hasValue($row->standar_jam_salt_spray)
+            || $this->hasValue($row->actual_salt_spray_waktu)
+        ) {
+            $waktu = $this->hasValue($row->actual_salt_spray_waktu) ? $row->actual_salt_spray_waktu : '-';
+            $stdJam = $this->hasValue($row->standar_jam_salt_spray) ? $row->standar_jam_salt_spray : '-';
             $tests[] = [
                 'type' => 'Salt Spray',
-                'detail' => "Jam: {$row->actual_salt_spray_waktu}/{$row->standar_jam_salt_spray}",
+                'detail' => "Jam: {$waktu}/{$stdJam}",
                 'check_date' => $row->tgl_keluar ? Carbon::parse($row->tgl_keluar)->format('d/m/Y') : ($row->tanggal_cek ? Carbon::parse($row->tanggal_cek)->format('d/m/Y') : '-'),
                 'judgment' => $this->resolveJudgment($row->result_judgment_salt_spray, $row->result_judgment),
-                'pic' => $row->analisSaltSpray?->name ?? $row->analis?->name ?? '-',
                 'detail_url' => $canOpenMenu ? route("{$routePrefix}.report.salt_spray", ['report_id' => $row->id]) : null,
             ];
         }
@@ -713,7 +1016,6 @@ class LotTraceabilityService
                 'detail' => "Actual Pores: {$row->actual_porecount}",
                 'check_date' => $pDate ? Carbon::parse($pDate)->format('d/m/Y') : '-',
                 'judgment' => $this->resolveJudgment($row->result_judgment_porecount, $row->result_judgment),
-                'pic' => $row->analisPorecount?->name ?? $row->analis?->name ?? '-',
                 'detail_url' => $canOpenMenu ? route("{$routePrefix}.report.porecount", ['report_id' => $row->id]) : null,
             ];
         }
@@ -721,8 +1023,6 @@ class LotTraceabilityService
         return [
             'id' => $row->id,
             'is_trial' => (bool) $row->is_trial,
-            'data_label' => $row->is_trial ? 'UJI COBA' : 'AKTUAL',
-            'shift_qc' => $row->shift_qc ?? '-',
             'tests' => $tests,
         ];
     }

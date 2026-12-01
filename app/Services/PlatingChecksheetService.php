@@ -84,8 +84,7 @@ class PlatingChecksheetService extends BaseService
         if (!empty($filters['trace_status'])) {
             app(LotTraceabilityService::class)->applyPlatingTraceStatusFilter(
                 $query,
-                $filters['trace_status'],
-                !empty($filters['include_trial_trace'])
+                $filters['trace_status']
             );
         }
 

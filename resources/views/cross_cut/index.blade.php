@@ -291,6 +291,20 @@
                     </div>
                 </div>
 
+                @if(!empty($isSpvOrAbove))
+                <!-- 6. Field: Traceability No Lot (Khusus SPV ke atas) -->
+                <div class="d-flex flex-column align-items-start">
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Traceability No Lot</label>
+                    <div style="width: 130px;" class="custom-filter-wrapper">
+                        <select name="trace_status" id="filterTraceStatus" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
+                            <option value="">Semua</option>
+                            <option value="connected" {{ request('trace_status') === 'connected' ? 'selected' : '' }}>Terhubung</option>
+                            <option value="unconnected" {{ request('trace_status') === 'unconnected' ? 'selected' : '' }}>Belum Terhubung</option>
+                        </select>
+                    </div>
+                </div>
+                @endif
+
                 <!-- Tombol Filter & Reset -->
                 <div class="d-flex align-items-center" style="gap: 4px; align-self: flex-end; margin-bottom: 8px !important; margin-left: 20px;">
                     <style>
@@ -348,7 +362,7 @@
                                 </th>
                             @endif
                             <th rowspan="2" class="align-middle">No</th>
-                            <th rowspan="2" class="align-middle text-nowrap">Prod.<br>(Tgl / Shift)</th>
+                            <th rowspan="2" class="align-middle text-nowrap">Prod.<br>(Tgl / Shift / No Lot)</th>
                             <th rowspan="2" class="align-middle text-nowrap">Checked<br>(Tgl / Shift / Inisial)</th>
                             <th rowspan="2" class="align-middle text-nowrap">Waktu Check<br>(Start - Finish / CT)</th>
                             <th rowspan="2" class="align-middle d-none">Kode SAP</th>
@@ -386,7 +400,20 @@
                                 @endif
                                 <td class="align-middle">{{ $checksheets->firstItem() + $loop->index }}</td>
                                 <td class="align-middle text-nowrap">
-                                    {{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }}
+                                    @if(($checksheet->trace_count ?? 0) > 0 && $checksheet->item && $checksheet->production_datetime && $checksheet->production_shift && filled($checksheet->no_lot))
+                                        <a href="#"
+                                            class="text-dark font-weight-bold btn-trace-lot"
+                                            style="text-decoration: underline;"
+                                            title="Lihat Traceability No Lot Produksi"
+                                            data-date="{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('Y-m-d') }}"
+                                            data-shift="{{ $checksheet->production_shift }}"
+                                            data-lot="{{ $checksheet->no_lot }}"
+                                            data-part-name="{{ $checksheet->item->name }}"
+                                            data-part-number="{{ $checksheet->item->part_number }}"
+                                            data-scope="aktual">{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }} / {{ $checksheet->no_lot }}</a>
+                                    @else
+                                        {{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}
+                                    @endif
                                 </td>
                                 <td class="align-middle text-nowrap">
                                     {{ \Carbon\Carbon::parse($checksheet->qc_datetime)->format('d-m-Y') }} / {{ $checksheet->qc_shift }} / {{ $checksheet->operator_initials ?? '-' }}
@@ -940,6 +967,7 @@
     </script>
     @php $bulkApproveRoute = route('cross_cut.bulk_approve'); @endphp
     @include('partials.bulk_approve_script')
+    @include('components.lot_traceability_modal')
     
     <!-- Float Menu untuk Bulk Delete -->
     @if(auth()->user()->role === 'admin')
@@ -954,6 +982,8 @@
     @endif
 
     <script src="{{ asset('js/vendor/item-search.js') }}"></script>
+    <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
+    <script src="{{ asset('js/traceability/lot-trace.js') }}?v={{ filemtime(public_path('js/traceability/lot-trace.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof initItemSearch === 'function') {

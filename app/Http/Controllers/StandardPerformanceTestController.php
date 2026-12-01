@@ -400,6 +400,35 @@ class StandardPerformanceTestController extends Controller
         ]);
 
         $testType = $request->input('test_type', 'thickness');
+
+        // Validasi 1 Lot = maksimal 1 baris per (Part + Tanggal Produksi + Shift Produksi + No Lot + Scope)
+        $normProdDate = $request->filled('production_date') ? Carbon::parse($request->production_date)->format('Y-m-d') : null;
+        $normShift = trim((string) $request->input('shift', ''));
+        $normLotNo = $request->filled('lot_no') ? trim((string) $request->lot_no) : '';
+        $isTrialInput = $request->boolean('is_trial');
+
+        if ($normProdDate && $normShift !== '' && $normLotNo !== '') {
+            $existingSameLot = DurabilityThicknessReport::where('standard_performance_test_id', $request->standard_performance_test_id)
+                ->where('production_date', $normProdDate)
+                ->where('shift', $normShift)
+                ->where('lot_no', $normLotNo)
+                ->where('is_trial', $isTrialInput)
+                ->first();
+
+            if ($existingSameLot) {
+                if ($this->reportHasTestTypeData($existingSameLot, $testType)) {
+                    $typeLabel = ucfirst(str_replace('_', ' ', $testType));
+                    return redirect()->back()->withInput()->with(
+                        'error',
+                        "Data {$typeLabel} untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data)."
+                    );
+                }
+
+                // Jika jenis tes ini belum terisi pada baris lot yang sudah ada, gabungkan ke baris tersebut agar tetap 1 baris per lot
+                return $this->updateThickness($request, $existingSameLot->id);
+            }
+        }
+
         $sfx = in_array($testType, ['corrodkote', 'thickness']) ? '' : '_' . $testType;
         $evBefore = 'evidence_before' . $sfx;
         $evAfter = 'evidence_after' . $sfx;
@@ -524,48 +553,66 @@ class StandardPerformanceTestController extends Controller
         $partName = $std ? $std->part_name : 'Part';
         ActivityLogger::log('created', $report1, "Menambahkan Laporan Durability Plating [DATA 1]: {$partName} (Lot: {$report1->lot_no})");
 
-        // Always create/update Data 2 (Trial) record automatically when Data 1 is created
-        $report2 = DurabilityThicknessReport::create([
-            'standard_performance_test_id' => $request->standard_performance_test_id,
-            'production_date' => $request->production_date,
-            'shift' => $request->shift,
-            'shift_qc' => $request->shift_qc,
-            'lot_no' => $request->lot_no,
-            'actual_cu' => $request->filled('actual_cu_trial') ? $request->actual_cu_trial : null,
-            'actual_ni' => $request->filled('actual_ni_trial') ? $request->actual_ni_trial : null,
-            'actual_cr' => $request->filled('actual_cr_trial') ? $request->actual_cr_trial : null,
-            'actual_corrodkote_waktu' => $request->filled('actual_corrodkote_waktu_trial') ? $request->actual_corrodkote_waktu_trial : '-',
-            'standar_jam_corrodkote' => $request->filled('standar_jam_corrodkote_trial') ? $request->standar_jam_corrodkote_trial : ($request->standar_jam_corrodkote ?? '-'),
-            'aktual_corrosion' => $request->filled('aktual_corrosion_trial') ? $request->aktual_corrosion_trial : null,
-            'actual_cass_waktu' => $request->filled('actual_cass_waktu_trial') ? $request->actual_cass_waktu_trial : '-',
-            'standar_jam_cass' => $request->filled('standar_jam_cass_trial') ? $request->standar_jam_cass_trial : ($request->standar_jam_cass ?? '-'),
-            'aktual_rn' => $request->filled('aktual_rn_trial') ? $request->aktual_rn_trial : null,
-            'actual_salt_spray_waktu' => $request->filled('actual_salt_spray_waktu_trial') ? $request->actual_salt_spray_waktu_trial : '-',
-            'standar_jam_salt_spray' => $request->filled('standar_jam_salt_spray_trial') ? $request->standar_jam_salt_spray_trial : ($request->standar_jam_salt_spray ?? '-'),
-            'actual_porecount' => $request->filled('actual_porecount_trial') ? $request->actual_porecount_trial : '-',
-            'result_judgment' => ($request->filled('result_judgment_trial') && $request->result_judgment_trial !== '-') ? $request->result_judgment_trial : '-',
-            'result_judgment_corrodkote' => $request->result_judgment_corrodkote_trial ?? ($request->filled('standar_jam_corrodkote_trial') && $request->standar_jam_corrodkote_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
-            'result_judgment_cass' => $request->result_judgment_cass_trial ?? ($request->filled('standar_jam_cass_trial') && $request->standar_jam_cass_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
-            'result_judgment_salt_spray' => $request->result_judgment_salt_spray_trial ?? ($request->filled('standar_jam_salt_spray_trial') && $request->standar_jam_salt_spray_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
-            'result_judgment_porecount' => $request->result_judgment_porecount_trial ?? ($request->filled('actual_porecount_trial') && $request->actual_porecount_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
-            'tgl_masuk' => $request->tgl_masuk,
-            'jam_masuk' => $request->jam_masuk,
-            'tgl_keluar' => $request->tgl_keluar,
-            'jam_keluar' => $request->jam_keluar,
-            'tanggal_cek' => now()->toDateString(),
-            'analis_id' => auth()->id(),
-            'description' => $request->filled('description_trial') ? $request->description_trial : null,
-            'description_corrodkote' => $request->filled('description_corrodkote_trial') ? $request->description_corrodkote_trial : null,
-            'description_cass' => $request->filled('description_cass_trial') ? $request->description_cass_trial : null,
-            'description_salt_spray' => $request->filled('description_salt_spray_trial') ? $request->description_salt_spray_trial : null,
-            'description_porecount' => $request->filled('description_porecount_trial') ? $request->description_porecount_trial : null,
-            'is_trial' => true,
-            'data1_id' => $report1->id,
-            $evBefore => $evidenceBeforePath,
-            $evBeforeTime => $evidenceBeforePath ? now() : null,
-            $evAfter => $evidenceAfterTrialPath ?: $evidenceAfterPath,
-            $evAfterTime => ($evidenceAfterTrialPath ?: $evidenceAfterPath) ? now() : null,
-        ]);
+        // Create atau reuse Data 2 (Trial) jika sebelumnya sudah pernah diinput mandiri agar tidak duplikat
+        $existingStandaloneTrial = ($normProdDate && $normShift !== '' && $normLotNo !== '')
+            ? DurabilityThicknessReport::where('standard_performance_test_id', $request->standard_performance_test_id)
+                ->where('production_date', $normProdDate)
+                ->where('shift', $normShift)
+                ->where('lot_no', $normLotNo)
+                ->where('is_trial', true)
+                ->first()
+            : null;
+
+        if ($existingStandaloneTrial) {
+            $trialSync = ['data1_id' => $report1->id];
+            if ($request->filled('actual_cu_trial')) $trialSync['actual_cu'] = $request->actual_cu_trial;
+            if ($request->filled('actual_ni_trial')) $trialSync['actual_ni'] = $request->actual_ni_trial;
+            if ($request->filled('actual_cr_trial')) $trialSync['actual_cr'] = $request->actual_cr_trial;
+            $existingStandaloneTrial->update($trialSync);
+            $report2 = $existingStandaloneTrial;
+        } else {
+            $report2 = DurabilityThicknessReport::create([
+                'standard_performance_test_id' => $request->standard_performance_test_id,
+                'production_date' => $request->production_date,
+                'shift' => $request->shift,
+                'shift_qc' => $request->shift_qc,
+                'lot_no' => $request->filled('lot_no') ? trim((string) $request->lot_no) : null,
+                'actual_cu' => $request->filled('actual_cu_trial') ? $request->actual_cu_trial : null,
+                'actual_ni' => $request->filled('actual_ni_trial') ? $request->actual_ni_trial : null,
+                'actual_cr' => $request->filled('actual_cr_trial') ? $request->actual_cr_trial : null,
+                'actual_corrodkote_waktu' => $request->filled('actual_corrodkote_waktu_trial') ? $request->actual_corrodkote_waktu_trial : '-',
+                'standar_jam_corrodkote' => $request->filled('standar_jam_corrodkote_trial') ? $request->standar_jam_corrodkote_trial : ($request->standar_jam_corrodkote ?? '-'),
+                'aktual_corrosion' => $request->filled('aktual_corrosion_trial') ? $request->aktual_corrosion_trial : null,
+                'actual_cass_waktu' => $request->filled('actual_cass_waktu_trial') ? $request->actual_cass_waktu_trial : '-',
+                'standar_jam_cass' => $request->filled('standar_jam_cass_trial') ? $request->standar_jam_cass_trial : ($request->standar_jam_cass ?? '-'),
+                'aktual_rn' => $request->filled('aktual_rn_trial') ? $request->aktual_rn_trial : null,
+                'actual_salt_spray_waktu' => $request->filled('actual_salt_spray_waktu_trial') ? $request->actual_salt_spray_waktu_trial : '-',
+                'standar_jam_salt_spray' => $request->filled('standar_jam_salt_spray_trial') ? $request->standar_jam_salt_spray_trial : ($request->standar_jam_salt_spray ?? '-'),
+                'actual_porecount' => $request->filled('actual_porecount_trial') ? $request->actual_porecount_trial : '-',
+                'result_judgment' => ($request->filled('result_judgment_trial') && $request->result_judgment_trial !== '-') ? $request->result_judgment_trial : '-',
+                'result_judgment_corrodkote' => $request->result_judgment_corrodkote_trial ?? ($request->filled('standar_jam_corrodkote_trial') && $request->standar_jam_corrodkote_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
+                'result_judgment_cass' => $request->result_judgment_cass_trial ?? ($request->filled('standar_jam_cass_trial') && $request->standar_jam_cass_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
+                'result_judgment_salt_spray' => $request->result_judgment_salt_spray_trial ?? ($request->filled('standar_jam_salt_spray_trial') && $request->standar_jam_salt_spray_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
+                'result_judgment_porecount' => $request->result_judgment_porecount_trial ?? ($request->filled('actual_porecount_trial') && $request->actual_porecount_trial !== '-' ? ($request->result_judgment_trial ?? '-') : null),
+                'tgl_masuk' => $request->tgl_masuk,
+                'jam_masuk' => $request->jam_masuk,
+                'tgl_keluar' => $request->tgl_keluar,
+                'jam_keluar' => $request->jam_keluar,
+                'tanggal_cek' => now()->toDateString(),
+                'analis_id' => auth()->id(),
+                'description' => $request->filled('description_trial') ? $request->description_trial : null,
+                'description_corrodkote' => $request->filled('description_corrodkote_trial') ? $request->description_corrodkote_trial : null,
+                'description_cass' => $request->filled('description_cass_trial') ? $request->description_cass_trial : null,
+                'description_salt_spray' => $request->filled('description_salt_spray_trial') ? $request->description_salt_spray_trial : null,
+                'description_porecount' => $request->filled('description_porecount_trial') ? $request->description_porecount_trial : null,
+                'is_trial' => true,
+                'data1_id' => $report1->id,
+                $evBefore => $evidenceBeforePath,
+                $evBeforeTime => $evidenceBeforePath ? now() : null,
+                $evAfter => $evidenceAfterTrialPath ?: $evidenceAfterPath,
+                $evAfterTime => ($evidenceAfterTrialPath ?: $evidenceAfterPath) ? now() : null,
+            ]);
+        }
 
         ActivityLogger::log('created', $report2, "Menambahkan Laporan Durability Plating [DATA 2]: {$partName} (Lot: {$report2->lot_no})");
 
@@ -573,6 +620,23 @@ class StandardPerformanceTestController extends Controller
     }
 
     public function report(Request $request) { return $this->renderReport($request, 'thickness', false); }
+
+    private function reportHasTestTypeData(DurabilityThicknessReport $row, string $testType): bool
+    {
+        $hasVal = static function ($v): bool {
+            if ($v === null) return false;
+            $t = trim((string) $v);
+            return $t !== '' && $t !== '-';
+        };
+
+        return match ($testType) {
+            'corrodkote' => $hasVal($row->standar_jam_corrodkote) || $hasVal($row->actual_corrodkote_waktu) || $hasVal($row->aktual_corrosion),
+            'cass' => $hasVal($row->standar_jam_cass) || $hasVal($row->actual_cass_waktu) || $hasVal($row->aktual_rn),
+            'salt_spray' => $hasVal($row->standar_jam_salt_spray) || $hasVal($row->actual_salt_spray_waktu),
+            'porecount' => $hasVal($row->actual_porecount),
+            default => $hasVal($row->actual_cu) || $hasVal($row->actual_ni) || $hasVal($row->actual_cr),
+        };
+    }
     public function reportCorrodkote(Request $request) { return $this->renderReport($request, 'corrodkote', false); }
     public function reportCass(Request $request) { return $this->renderReport($request, 'cass', false); }
     public function reportSaltSpray(Request $request) { return $this->renderReport($request, 'salt_spray', false); }
@@ -1219,6 +1283,30 @@ class StandardPerformanceTestController extends Controller
 
         $report = DurabilityThicknessReport::findOrFail($id);
         $originalLotNo = $report->lot_no;
+
+        // Cegah perubahan Tanggal Produksi / Shift Produksi / No Lot yang menabrak baris lain untuk Part yang sama
+        $targetProdDate = $request->has('production_date')
+            ? ($request->filled('production_date') ? Carbon::parse($request->production_date)->format('Y-m-d') : null)
+            : ($report->production_date ? Carbon::parse($report->production_date)->format('Y-m-d') : null);
+        $targetShift = $request->has('shift') ? trim((string) $request->shift) : trim((string) $report->shift);
+        $targetLotNo = $request->has('lot_no') ? trim((string) $request->lot_no) : trim((string) $report->lot_no);
+
+        if ($targetProdDate && $targetShift !== '' && $targetLotNo !== '') {
+            $collidingReport = DurabilityThicknessReport::where('standard_performance_test_id', $report->standard_performance_test_id)
+                ->where('is_trial', $report->is_trial)
+                ->where('production_date', $targetProdDate)
+                ->where('shift', $targetShift)
+                ->where('lot_no', $targetLotNo)
+                ->where('id', '!=', $report->id)
+                ->exists();
+
+            if ($collidingReport) {
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    'Data Performance Test untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah ada pada baris lain (hanya boleh 1 data).'
+                );
+            }
+        }
         
         $updateData = [];
         $fields = [
@@ -1957,6 +2045,8 @@ class StandardPerformanceTestController extends Controller
 
             $isTrial = $request->boolean('is_trial', false);
             $testType = $request->input('test_type', 'thickness');
+            $traceService = app(\App\Services\LotTraceabilityService::class);
+            $isSpvOrAbove = $traceService->isSpvOrAbove($user);
 
             $query = DurabilityThicknessReport::query();
             $query->where('is_trial', $isTrial);

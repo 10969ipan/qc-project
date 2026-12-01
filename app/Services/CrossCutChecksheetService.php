@@ -71,12 +71,17 @@ class CrossCutChecksheetService extends BaseService
 
         if (!empty($filters['search'])) {
             $searchTerm = $filters['search'];
-            $query->where(function ($q) use ($searchTerm) {
+            $allowLotSearch = !empty($filters['allow_lot_search']);
+            $query->where(function ($q) use ($searchTerm, $allowLotSearch) {
                 $q->whereHas('item', function ($itemQuery) use ($searchTerm) {
                     $itemQuery->where('name', 'like', "%{$searchTerm}%")
                         ->orWhere('customer', 'like', "%{$searchTerm}%")
                         ->orWhere('part_number', 'like', "%{$searchTerm}%");
                 })->orWhere('operator_initials', 'like', "%{$searchTerm}%");
+
+                if ($allowLotSearch) {
+                    $q->orWhere('cross_cut_checksheets.no_lot', 'like', "%{$searchTerm}%");
+                }
             });
         }
 
@@ -95,6 +100,13 @@ class CrossCutChecksheetService extends BaseService
 
         if (!empty($filters['approval_method'])) {
             \App\Helpers\ApprovalHelper::applyApprovalMethodFilter($query, $filters['approval_method']);
+        }
+
+        if (!empty($filters['trace_status'])) {
+            app(LotTraceabilityService::class)->applyCrossCutTraceStatusFilter(
+                $query,
+                (string) $filters['trace_status']
+            );
         }
 
         return $query;
@@ -126,6 +138,7 @@ class CrossCutChecksheetService extends BaseService
                 'item_id' => $data['item_id'],
                 'line' => $data['line'] ?? null,
                 'production_shift' => $data['production_shift'],
+                'no_lot' => isset($data['no_lot']) ? trim((string) $data['no_lot']) : null,
                 'qc_shift' => $data['qc_shift'],
                 'production_datetime' => $data['production_datetime'],
                 'qc_datetime' => $data['qc_datetime'],
@@ -181,6 +194,11 @@ class CrossCutChecksheetService extends BaseService
         try {
             $checksheet = CrossCutChecksheet::findOrFail($id);
             $data['visual_ok'] = $data['visual_ok'] ?? false;
+            if (array_key_exists('no_lot', $data)) {
+                $data['no_lot'] = $data['no_lot'] !== null && trim((string) $data['no_lot']) !== ''
+                    ? trim((string) $data['no_lot'])
+                    : null;
+            }
 
             $imagePath = $checksheet->image_path;
             if (isset($data['image']) && $data['image'] instanceof \Illuminate\Http\UploadedFile) {

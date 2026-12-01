@@ -32,11 +32,11 @@ class LotTraceabilityController extends Controller
             'lot_no' => 'required|string|max:100',
             'part_name' => 'required|string|max:255',
             'part_number' => 'required|string|max:255',
-            'scope' => 'nullable|in:aktual,trial,all',
+            'scope' => 'nullable|in:aktual,trial',
         ]);
 
         $canViewTrial = $this->traceabilityService->canViewTrialData($user);
-        $scope = $canViewTrial ? ($validated['scope'] ?? 'aktual') : 'aktual';
+        $scope = ($canViewTrial && ($validated['scope'] ?? 'aktual') === 'trial') ? 'trial' : 'aktual';
 
         $data = $this->traceabilityService->getLotDetail(
             $validated['date'],

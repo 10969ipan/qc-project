@@ -77,3 +77,7 @@
     </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
+@endpush

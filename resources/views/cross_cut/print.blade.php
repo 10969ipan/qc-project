@@ -249,7 +249,7 @@
             </tr>
             <tr>
                 <th rowspan="2">No</th>
-                <th rowspan="2">Prod.<br>(Tgl / Shift)</th>
+                <th rowspan="2">Prod.<br>(Tgl / Shift / No Lot)</th>
                 <th rowspan="2">Checked<br>(Tgl / Shift / Inisial)</th>
                 <th rowspan="2">Waktu Check<br>(Start - Finish / CT)</th>
                 <th rowspan="2" style="min-width: 140px;">ITEM PART / PART NO / CUSTOMER</th>
@@ -278,7 +278,7 @@
                 @endphp
                 <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td style="white-space: nowrap;">{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d/m/y') }} / {{ $checksheet->production_shift }}</td>
+                    <td style="white-space: nowrap;">{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d/m/y') }} / {{ $checksheet->production_shift }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}</td>
                     <td style="white-space: nowrap;">
                         {{ \Carbon\Carbon::parse($checksheet->qc_datetime)->format('d/m/y') }} / {{ $checksheet->qc_shift }} / {{ $checksheet->operator_initials ?? '-' }}
                     </td>

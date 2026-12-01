@@ -245,7 +245,8 @@
                                         <option value="3" {{ $defaultShift == 3 ? 'selected' : '' }}>Shift 3</option>
                                     </select>
                                     <input type="text" class="form-control form-control-sm" name="no_lot" id="noLotInput"
-                                        placeholder="No Lot (Angka)..." inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-scan-optional="1">
+                                        placeholder="No Lot (Angka)..." inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+                                        data-scan-optional="1" data-check-lot-url="{{ route('plating.check_lot_conflict') }}">
                                 </td>
 
                                 <!-- Kualitas (Tanggal / Shift / Meja) -->
@@ -652,4 +653,5 @@
             }, 500);
         });
     </script>
+    <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
 @endpush

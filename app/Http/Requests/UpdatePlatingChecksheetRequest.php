@@ -74,6 +74,44 @@ class UpdatePlatingChecksheetRequest extends FormRequest
         ];
     }
 
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $ignoreId = $this->route('id') ?? $this->route('checksheet');
+            $itemId = $this->input('item_id');
+            $platingDate = $this->input('plating_date');
+            $platingShift = trim((string) $this->input('plating_shift', ''));
+            $noLot = trim((string) $this->input('no_lot', ''));
+
+            if (!$itemId || !$platingDate || $platingShift === '' || $noLot === '') {
+                return;
+            }
+
+            $plantId = \App\Models\Plant::resolveId('karawang');
+            $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
+
+            $exists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('item_id', $itemId)
+                ->where('plating_date', $normDate)
+                ->where('plating_shift', $platingShift)
+                ->where('no_lot', $noLot)
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+
+            if ($exists) {
+                $validator->errors()->add(
+                    'no_lot',
+                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                );
+            }
+        });
+    }
+
     /**
      * Get custom messages for validator errors.
      *

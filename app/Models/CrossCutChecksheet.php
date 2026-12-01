@@ -15,6 +15,7 @@ class CrossCutChecksheet extends Model
         'plant_id',
         'item_id',
         'production_shift',
+        'no_lot',
         'qc_shift',
         'production_datetime',
         'qc_datetime',
