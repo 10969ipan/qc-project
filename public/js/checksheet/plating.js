@@ -659,6 +659,16 @@ class PlatingCreate {
             $thProcess1.show();
             $thProcess2.show();
 
+            // Pulihkan tanggal default jika sebelumnya dikosongkan oleh mode scan
+            const platDateEl = document.getElementById('platingDateInput');
+            if (platDateEl && !platDateEl.value && platDateEl.defaultValue) {
+                platDateEl.value = platDateEl.defaultValue;
+            }
+            const injDateEl = document.getElementById('injectionDateInput');
+            if (injDateEl && !injDateEl.value && injDateEl.defaultValue) {
+                injDateEl.value = injDateEl.defaultValue;
+            }
+
             // Sembunyikan badge info scan mode
             $('#scanModeInfo').hide();
 
@@ -814,6 +824,12 @@ class PlatingCreate {
             this.stopScanner();
             $("#qr-video").show();
             if ($("#qr-error-msg").length) $("#qr-error-msg").hide();
+
+            // Saat modal kamera QR ditutup tanpa ada QR aktif yang sedang diproses, kembalikan ke Mode Manual
+            if (!($("#qrcodeInput").val() || "").trim()) {
+                this.setScanMode(false);
+                this.updateJudgment();
+            }
         });
 
         // Handler untuk input file
@@ -944,7 +960,6 @@ class PlatingCreate {
 
     parseAndFillQR(decodedText, callback) {
         try {
-            $("#qrcodeInput").val(decodedText);
             const parts = decodedText.split("|");
             if (parts.length >= 5) {
                 // 1. Cek lokal: Jika QR ini baru saja disimpan dalam sesi ini saat kamera belum berpindah
@@ -1051,50 +1066,7 @@ class PlatingCreate {
                 sapCode = partCode;
             }
 
-            $("#sapCodeInput").val(sapCode);
-            $("#partCodeInput").val(partCode);
-            $("#supplierIdInput").val(supplierId);
-            $("#quantityInput").val(quantity);
-            $("#uniqueCodeInput").val(uniqueCode);
-            $("#sapCodeInputHidden").val(sapCode);
-            $("#isScannedInput").val("1");
-
-            // Auto-fill no_lot, plating_date, plating_shift if lotCabut is available
-            if (lotCabut) {
-                $("#noLotInput").val(lotCabut);
-
-                if (lotCabut.includes("-")) {
-                    const lotParts = lotCabut.split("-");
-                    if (lotParts.length === 3) {
-                        const dateStr = lotParts[0]; // e.g. 04062026
-                        if (dateStr.length === 8) {
-                            const day = dateStr.substring(0, 2);
-                            const month = dateStr.substring(2, 4);
-                            const year = dateStr.substring(4, 8);
-                            const formattedDate = `${year}-${month}-${day}`;
-                            $("#platingDateInput").val(formattedDate);
-                        }
-                        const shiftStr = lotParts[2]; // e.g. 1
-                        if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
-                            $("#platingShiftInput").val(shiftStr);
-                        }
-                    }
-                } else if (lotCabut.length >= 9) {
-                    const dateStr = lotCabut.substring(0, 8);
-                    const shiftStr = lotCabut.substring(lotCabut.length - 1);
-                    if (/^\d{8}$/.test(dateStr)) {
-                        const day = dateStr.substring(0, 2);
-                        const month = dateStr.substring(2, 4);
-                        const year = dateStr.substring(4, 8);
-                        const formattedDate = `${year}-${month}-${day}`;
-                        $("#platingDateInput").val(formattedDate);
-                    }
-                    if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
-                        $("#platingShiftInput").val(shiftStr);
-                    }
-                }
-            }
-
+            // Jangan ubah isScannedInput/qrcodeInput sebelum item benar-benar ditemukan di master
             // Melakukan pemindaian lokal di dropdown yang tersedia
             let localFound = false;
             let normalize = (str) =>
@@ -1128,6 +1100,51 @@ class PlatingCreate {
             });
 
             if (localFound && $select.val()) {
+                $("#qrcodeInput").val(decodedText);
+                $("#sapCodeInput").val(sapCode);
+                $("#partCodeInput").val(partCode);
+                $("#supplierIdInput").val(supplierId);
+                $("#quantityInput").val(quantity);
+                $("#uniqueCodeInput").val(uniqueCode);
+                $("#sapCodeInputHidden").val(sapCode);
+                $("#isScannedInput").val("1");
+
+                // Auto-fill no_lot, plating_date, plating_shift if lotCabut is available
+                if (lotCabut) {
+                    $("#noLotInput").val(lotCabut);
+
+                    if (lotCabut.includes("-")) {
+                        const lotParts = lotCabut.split("-");
+                        if (lotParts.length === 3) {
+                            const dateStr = lotParts[0]; // e.g. 04062026
+                            if (dateStr.length === 8) {
+                                const day = dateStr.substring(0, 2);
+                                const month = dateStr.substring(2, 4);
+                                const year = dateStr.substring(4, 8);
+                                const formattedDate = `${year}-${month}-${day}`;
+                                $("#platingDateInput").val(formattedDate);
+                            }
+                            const shiftStr = lotParts[2]; // e.g. 1
+                            if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
+                                $("#platingShiftInput").val(shiftStr);
+                            }
+                        }
+                    } else if (lotCabut.length >= 9) {
+                        const dateStr = lotCabut.substring(0, 8);
+                        const shiftStr = lotCabut.substring(lotCabut.length - 1);
+                        if (/^\d{8}$/.test(dateStr)) {
+                            const day = dateStr.substring(0, 2);
+                            const month = dateStr.substring(2, 4);
+                            const year = dateStr.substring(4, 8);
+                            const formattedDate = `${year}-${month}-${day}`;
+                            $("#platingDateInput").val(formattedDate);
+                        }
+                        if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
+                            $("#platingShiftInput").val(shiftStr);
+                        }
+                    }
+                }
+
                 $select.trigger("change");
                 $select[0].dispatchEvent(
                     new Event("change", { bubbles: true }),
@@ -1906,9 +1923,11 @@ class PlatingCreate {
                 return false;
             }
 
-            // 1b. Validasi: Lot ID (Injection) jika tidak dalam mode scan
-            const isScanned = $("#isScannedInput").val() === "1";
+            // 1b. Validasi: Lot ID (Injection) & Plating wajib diisi kecuali benar-benar mode Scan QR (qrcode terisi)
+            const hasQrCode = ($("#qrcodeInput").val() || "").trim() !== "";
+            const isScanned = $("#isScannedInput").val() === "1" && hasQrCode;
             if (!isScanned) {
+                this.setScanMode(false);
                 const injDate = $("#injectionDateInput").val();
                 const injShift = $("#injectionShiftInput").val();
                 const injInitials = $("#injectionInitialsInput").val();
@@ -2180,6 +2199,10 @@ class PlatingCreate {
         ).val("");
         $("#sapCodeInput").removeClass("is-valid is-invalid").val("");
         $("#isScannedInput").val("0");
+
+        if (!isModalOpen) {
+            this.setScanMode(false);
+        }
     }
 
     showToast(msg, color) {

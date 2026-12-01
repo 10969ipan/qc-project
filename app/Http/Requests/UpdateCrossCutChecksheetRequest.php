@@ -65,7 +65,7 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
             $prodShift = trim((string) $this->input('production_shift', ''));
             $noLot = trim((string) $this->input('no_lot', ''));
 
-            if (!$itemId || !$prodDatetime || $prodShift === '' || $noLot === '') {
+            if (!$itemId || !$prodDatetime || $prodShift === '' || $noLot === '' || $noLot === '-') {
                 return;
             }
 
@@ -74,7 +74,6 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
 
             $exists = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
-                ->where('item_id', $itemId)
                 ->where('no_lot', $noLot)
                 ->where('production_shift', $prodShift)
                 ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
@@ -84,7 +83,7 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
             if ($exists) {
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Cross Cut untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                    'Data Cross Cut untuk Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan (tidak boleh sama walaupun berbeda part).'
                 );
             }
         });

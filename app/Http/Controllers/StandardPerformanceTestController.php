@@ -409,7 +409,27 @@ class StandardPerformanceTestController extends Controller
         $normLotNo = $request->filled('lot_no') ? trim((string) $request->lot_no) : '';
         $isTrialInput = $request->boolean('is_trial');
 
-        if ($normProdDate && $normShift !== '' && $normLotNo !== '') {
+        if ($normProdDate && $normShift !== '' && $normLotNo !== '' && $normLotNo !== '-') {
+            // Blokir jika Tanggal Produksi + Shift Produksi + No Lot sudah dipakai oleh Part BERBEDA pada scope yang sama
+            $otherPartReport = DurabilityThicknessReport::with('standard')
+                ->where('is_trial', $isTrialInput)
+                ->where('production_date', $normProdDate)
+                ->where('shift', $normShift)
+                ->where('lot_no', $normLotNo)
+                ->where('standard_performance_test_id', '!=', $request->standard_performance_test_id)
+                ->first();
+
+            if ($otherPartReport) {
+                $otherStd = $otherPartReport->standard;
+                $otherLabel = $otherStd
+                    ? ($otherStd->part_name . ($otherStd->part_number ? " ({$otherStd->part_number})" : ''))
+                    : 'part lain';
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain ({$otherLabel})."
+                );
+            }
+
             $existingSameLot = DurabilityThicknessReport::where('standard_performance_test_id', $request->standard_performance_test_id)
                 ->where('production_date', $normProdDate)
                 ->where('shift', $normShift)
@@ -1293,7 +1313,26 @@ class StandardPerformanceTestController extends Controller
         $targetShift = $request->has('shift') ? trim((string) $request->shift) : trim((string) $report->shift);
         $targetLotNo = $request->has('lot_no') ? trim((string) $request->lot_no) : trim((string) $report->lot_no);
 
-        if ($targetProdDate && $targetShift !== '' && $targetLotNo !== '') {
+        if ($targetProdDate && $targetShift !== '' && $targetLotNo !== '' && $targetLotNo !== '-') {
+            $otherPartCollision = DurabilityThicknessReport::with('standard')
+                ->where('is_trial', $report->is_trial)
+                ->where('production_date', $targetProdDate)
+                ->where('shift', $targetShift)
+                ->where('lot_no', $targetLotNo)
+                ->where('standard_performance_test_id', '!=', $report->standard_performance_test_id)
+                ->first();
+
+            if ($otherPartCollision) {
+                $otherStd = $otherPartCollision->standard;
+                $otherLabel = $otherStd
+                    ? ($otherStd->part_name . ($otherStd->part_number ? " ({$otherStd->part_number})" : ''))
+                    : 'part lain';
+                return redirect()->back()->withInput()->with(
+                    'error',
+                    "Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah digunakan oleh part lain ({$otherLabel})."
+                );
+            }
+
             $collidingReport = DurabilityThicknessReport::where('standard_performance_test_id', $report->standard_performance_test_id)
                 ->where('is_trial', $report->is_trial)
                 ->where('production_date', $targetProdDate)
@@ -1305,7 +1344,7 @@ class StandardPerformanceTestController extends Controller
             if ($collidingReport) {
                 return redirect()->back()->withInput()->with(
                     'error',
-                    'Data Performance Test untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah ada pada baris lain (hanya boleh 1 data).'
+                    'Data Performance Test untuk Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah ada pada baris lain (hanya boleh 1 data).'
                 );
             }
         }

@@ -68,17 +68,46 @@
         return '<div class="' + (idx > 0 ? 'mt-2' : '') + '">' + tableHtml + '</div>';
     }
 
-    function formatShiftCheck(dateStr, shiftStr) {
+    function formatShiftCheck(dateStr, shiftStr, initialsStr, stage, totalStages) {
         const d = escapeHtml(dateStr);
         const s = String(shiftStr || '').trim();
-        if (!s || s === '-') return d;
-        return d + ' <span class="text-muted">(Shift ' + escapeHtml(s) + ')</span>';
+        const init = String(initialsStr || '').trim();
+        let meta = '';
+        if (s && s !== '-') {
+            meta = 'Shift ' + escapeHtml(s) + (init ? ' • ' + escapeHtml(init) : '');
+        } else if (init) {
+            meta = escapeHtml(init);
+        }
+        const metaHtml = meta ? ' <span class="text-muted">(' + meta + ')</span>' : '';
+        const stageHtml = (Number(totalStages) > 1 && Number(stage) > 0)
+            ? ' <span class="font-weight-bold text-gray-700 ml-1">#' + escapeHtml(stage) + '</span>'
+            : '';
+        return d + metaHtml + stageHtml;
     }
 
     function renderPlatingList(rows) {
         if (!rows.length) {
             $('#tracePlatingList').html(emptyState('Belum ada data Checksheet Plating yang cocok untuk lot ini.'));
             return;
+        }
+
+        let summaryHtml = '';
+        if (rows.length > 1) {
+            let sumQty = 0;
+            let sumOk = 0;
+            let sumNg = 0;
+            rows.forEach(function (r) {
+                sumQty += Number(r.total_qty || 0);
+                sumOk += Number(r.total_ok || 0);
+                sumNg += Number(r.total_ng || 0);
+            });
+            summaryHtml =
+                '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem;">' +
+                '<span class="font-weight-bold text-gray-700">Akumulasi ' + rows.length + ' Kali ' + ' Proses Check</span>' +
+                '<span>Total: <strong>' + escapeHtml(sumQty) + '</strong>' +
+                ' <span class="text-muted">/</span> OK: <strong class="text-success">' + escapeHtml(sumOk) + '</strong>' +
+                ' <span class="text-muted">/</span> NG: <strong class="text-danger">' + escapeHtml(sumNg) + '</strong></span>' +
+                '</div>';
         }
 
         const html = rows.map(function (row, idx) {
@@ -88,7 +117,7 @@
                 ' <span class="text-muted">/</span> <strong class="text-danger">' + escapeHtml(row.total_ng) + '</strong>';
 
             const pairs = [
-                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift)],
+                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift, row.operator_initials, row.stage, row.total_stages || rows.length)],
                 ['Qty (Total / OK / NG)', qtyHtml],
                 ['Judgment', judgmentBadge(row.judgment)]
             ];
@@ -109,7 +138,7 @@
             return recordBlock(idx, kvTable(pairs, row.detail_url));
         }).join('');
 
-        $('#tracePlatingList').html(html);
+        $('#tracePlatingList').html(summaryHtml + html);
     }
 
     function renderDurabilityList(rows) {

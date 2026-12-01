@@ -13,13 +13,39 @@
         };
     }
 
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function showLeaderAlert(initials, shift) {
+        const msg = 'Data lot ini sudah pernah diinput dengan Inisial (' + initials + ') dan Shift ' + shift +
+            ' pada tanggal yang sama. Anda tidak dapat melanjutkan data lot ini sendiri — silakan informasikan kembali ke Leader / Karu QC masing-masing.';
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Tidak Dapat Melanjutkan Lot',
+                text: msg,
+                confirmButtonText: 'Mengerti',
+                confirmButtonColor: '#e74a3b'
+            });
+        } else {
+            window.alert(msg);
+        }
+    }
+
     function ensureHintEl(lotInput) {
         let hint = lotInput.parentElement.querySelector('.lot-conflict-warning');
         if (!hint) {
-            hint = document.createElement('small');
+            hint = document.createElement('div');
             hint.className = 'lot-conflict-warning font-weight-bold d-none mt-1';
             hint.style.fontSize = '0.68rem';
-            hint.style.lineHeight = '1.2';
+            hint.style.lineHeight = '1.25';
             lotInput.parentElement.appendChild(hint);
         }
         return hint;
@@ -27,9 +53,9 @@
 
     function clearWarningState(lotInput, hint) {
         hint.classList.add('d-none');
-        hint.classList.remove('d-block', 'text-warning', 'text-danger');
-        hint.textContent = '';
-        lotInput.classList.remove('border-warning', 'border-danger');
+        hint.classList.remove('d-block', 'text-warning', 'text-danger', 'text-primary', 'text-muted');
+        hint.innerHTML = '';
+        lotInput.classList.remove('border-warning', 'border-danger', 'border-primary');
     }
 
     function bindConflictChecker(lotInputSelector, selectors) {
@@ -43,199 +69,491 @@
         const moduleLabel = lotInput.dataset.moduleLabel || 'Checksheet Plating';
         const form = lotInput.closest('form');
         const hint = ensureHintEl(lotInput);
+        const continuedInput = form ? form.querySelector('#continuedFromIdInput') : null;
+        const bannerEl = document.getElementById('continueLotBanner');
+        const bannerTitleEl = document.getElementById('continueBannerTitle');
+        const bannerSummaryEl = document.getElementById('continueBannerSummary');
+        const cancelContinueBtn = document.getElementById('btnCancelContinueMode');
+
         let conflictInfo = null;
+        let activeContinueContext = null;
+        let checkSeq = 0;
+        let lastCheckedKey = '';
 
-        async function runCheck() {
-            const itemEl = form ? form.querySelector(selectors.item) : document.querySelector(selectors.item);
-            const dateEl = form ? form.querySelector(selectors.date) : document.querySelector(selectors.date);
-            const shiftEl = form ? form.querySelector(selectors.shift) : document.querySelector(selectors.shift);
-
-            const itemId = itemEl ? itemEl.value : '';
-            const rawDate = dateEl ? String(dateEl.value || '').trim() : '';
-            const prodDate = rawDate ? rawDate.slice(0, 10) : '';
-            const prodShift = shiftEl ? shiftEl.value : '';
-            const noLot = lotInput.value.trim();
-            const ignoreId = lotInput.dataset.ignoreId || '';
-
-                if (!itemId || !prodDate || !prodShift || !noLot) {
-                    conflictInfo = null;
-                    clearWarningState(lotInput, hint);
-                    return;
-                }
-
-                try {
-                    const params = new URLSearchParams({
-                        item_id: itemId,
-                        plating_date: prodDate,
-                        plating_shift: prodShift,
-                        no_lot: noLot
-                    });
-                    if (ignoreId) params.set('ignore_id', ignoreId);
-
-                    const res = await fetch(checkUrl + '?' + params.toString(), {
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    if (!res.ok) return;
-
-                    const data = await res.json();
-                    clearWarningState(lotInput, hint);
-
-                    if (data && data.duplicate_same_part) {
-                        conflictInfo = data;
-                        hint.textContent = '⚠ Data untuk Part, Tanggal, Shift, dan No Lot ini sudah ada (hanya boleh 1 data).';
-                        hint.classList.remove('d-none');
-                        hint.classList.add('d-block', 'text-danger');
-                        lotInput.classList.add('border-danger');
-                    } else if (data && data.conflict) {
-                        conflictInfo = data;
-                        const partLabel = data.part_number ? `${data.part_name} (${data.part_number})` : data.part_name;
-                        hint.textContent = `⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ${partLabel}`;
-                        hint.classList.remove('d-none');
-                        hint.classList.add('d-block', 'text-warning');
-                        lotInput.classList.add('border-warning');
-                    } else {
-                        conflictInfo = null;
-                    }
-                } catch (e) {
-                    // Silent fail agar tidak mengganggu input operator
-                }
-            }
-
-            const debouncedCheck = debounce(runCheck, 350);
-
-            lotInput.addEventListener('input', debouncedCheck);
-            lotInput.addEventListener('change', runCheck);
-
-            const itemEl = form ? form.querySelector(selectors.item) : document.querySelector(selectors.item);
-            const dateEl = form ? form.querySelector(selectors.date) : document.querySelector(selectors.date);
-            const shiftEl = form ? form.querySelector(selectors.shift) : document.querySelector(selectors.shift);
-
-            if (itemEl) {
-                itemEl.addEventListener('change', runCheck);
-                if (window.jQuery) {
-                    window.jQuery(itemEl).on('change.lotGuard', runCheck);
-                }
-            }
-            if (dateEl) dateEl.addEventListener('change', runCheck);
-            if (shiftEl) shiftEl.addEventListener('change', runCheck);
-
-            if (form) {
-                form.addEventListener('reset', function () {
-                    conflictInfo = null;
-                    delete form.dataset.lotConflictConfirmed;
-                    clearWarningState(lotInput, hint);
-                });
-
-                form.addEventListener('submit', function (e) {
-                    // 1. Blokir keras jika Part + Tgl + Shift + No Lot sama persis
-                    if (conflictInfo && conflictInfo.duplicate_same_part) {
-                        e.preventDefault();
-                        e.stopImmediatePropagation();
-                        const dupMsg = `Data ${moduleLabel} untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).`;
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({ icon: 'error', title: 'Data Lot Sudah Ada', text: dupMsg });
-                        } else {
-                            window.alert(dupMsg);
-                        }
-                        lotInput.focus();
-                        return;
-                    }
-
-                    // 2. Peringatan konfirmasi jika dipakai oleh Part berbeda
-                    if (form.dataset.lotConflictConfirmed === '1') {
-                        delete form.dataset.lotConflictConfirmed;
-                        return;
-                    }
-
-                    if (!conflictInfo) {
-                        return;
-                    }
-
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-
-                    const partLabel = conflictInfo.part_number
-                        ? `${conflictInfo.part_name} (${conflictInfo.part_number})`
-                        : conflictInfo.part_name;
-
-                    const msg = `Tanggal, Shift, dan No Lot yang sama sudah digunakan oleh part lain (${partLabel}). Pastikan tidak salah pilih part atau No Lot. Tetap lanjutkan simpan?`;
-
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'Peringatan No Lot Duplikat',
-                            text: msg,
-                            showCancelButton: true,
-                            confirmButtonText: 'Ya, Tetap Simpan',
-                            cancelButtonText: 'Periksa Kembali',
-                            confirmButtonColor: '#d33'
-                        }).then(function (result) {
-                            if (result.isConfirmed) {
-                                form.dataset.lotConflictConfirmed = '1';
-                                if (typeof form.requestSubmit === 'function') {
-                                    form.requestSubmit();
-                                } else {
-                                    form.submit();
-                                }
-                            }
-                        });
-                    } else if (window.confirm(msg)) {
-                        form.dataset.lotConflictConfirmed = '1';
-                        if (typeof form.requestSubmit === 'function') {
-                            form.requestSubmit();
-                        } else {
-                            form.submit();
-                        }
-                    }
-                }, true);
-            }
+        function getCurrentQcIdentity() {
+            if (!form) return { date: '', shift: '', initials: '' };
+            const qDateEl = form.querySelector('input[name="date"]');
+            const qShiftEl = form.querySelector('select[name="shift"], #shiftInput');
+            const qInitEl = form.querySelector('#operatorInitialsInput, input[name="operator_initials"]');
+            return {
+                date: qDateEl ? String(qDateEl.value || '').trim().slice(0, 10) : '',
+                shift: qShiftEl ? String(qShiftEl.value || '').trim() : '',
+                initials: qInitEl ? String(qInitEl.value || '').trim().toUpperCase() : ''
+            };
         }
 
-            function bindEditModalInputs() {
-                // Checksheet Plating Edit Modal
-                bindConflictChecker('#editNoLotInput', {
-                    item: 'select[name="item_id"]',
-                    date: 'input[name="plating_date"]',
-                    shift: 'select[name="plating_shift"]'
-                });
+        function normalizeInitialsKey(val) {
+            return String(val || '').replace(/[^a-zA-Z]/g, '').toUpperCase();
+        }
 
-                // Cross Cut Plating Edit Modal / Page
-                bindConflictChecker('#no_lot_edit', {
-                    item: '#item_id_edit, select[name="item_id"]',
-                    date: '#production_datetime_edit, input[name="production_datetime"]',
-                    shift: '#production_shift_edit, select[name="production_shift"]'
-                });
-            }
+        function findSameOperatorShiftMatch(ctx) {
+            if (!ctx || !Array.isArray(ctx.existing_operators)) return null;
+            const curr = getCurrentQcIdentity();
+            const currInitKey = normalizeInitialsKey(curr.initials);
+            if (!curr.date || !curr.shift || !currInitKey) return null;
 
-            document.addEventListener('DOMContentLoaded', function () {
-                // Checksheet Plating Create
-                bindConflictChecker('#noLotInput', {
-                    item: '#itemSelect, select[name="item_id"]',
-                    date: '#platingDateInput, input[name="plating_date"]',
-                    shift: '#platingShiftInput, select[name="plating_shift"]'
-                });
+            return ctx.existing_operators.find(function (op) {
+                return String(op.date || '') === curr.date &&
+                    String(op.shift || '') === curr.shift &&
+                    normalizeInitialsKey(op.initials) === currInitKey;
+            }) || null;
+        }
 
-                // Cross Cut Plating Create
-                bindConflictChecker('#productionNoLotInput', {
-                    item: '#item_id, select[name="item_id"]',
-                    date: '#productionDateInput, input[name="production_date"]',
-                    shift: '#productionShiftInput, select[name="production_shift"]'
-                });
+        function applyIdentityLocks(lock) {
+            if (!form || !continuedInput) return;
 
-                // Cross Cut / Plating standalone Edit page
-                bindEditModalInputs();
+            const readonlySelectors = [
+                '#injectionDateInput',
+                '#injectionInitialsInput',
+                '#platingDateInput',
+                '#noLotInput',
+                '#sapCodeInput'
+            ];
+            readonlySelectors.forEach(function (sel) {
+                const el = form.querySelector(sel);
+                if (!el) return;
+                el.readOnly = lock;
+                el.style.backgroundColor = lock ? '#eaecf4' : '';
+            });
 
-                const editModalBody = document.getElementById('editModalBody');
-                if (editModalBody && typeof MutationObserver !== 'undefined') {
-                    const observer = new MutationObserver(function () {
-                        bindEditModalInputs();
-                    });
-                    observer.observe(editModalBody, { childList: true, subtree: true });
+            const pointerLockSelectors = [
+                '#itemSelect',
+                '#injectionShiftInput',
+                '#platingShiftInput',
+                '#btnScanQR'
+            ];
+            pointerLockSelectors.forEach(function (sel) {
+                const el = form.querySelector(sel);
+                if (!el) return;
+                el.style.pointerEvents = lock ? 'none' : '';
+                el.style.backgroundColor = lock ? '#eaecf4' : '';
+                if (lock) {
+                    el.setAttribute('tabindex', '-1');
+                } else {
+                    el.removeAttribute('tabindex');
                 }
             });
 
-            if (window.jQuery) {
-                window.jQuery(document).on('shown.bs.modal', '#editModal', bindEditModalInputs);
-                window.jQuery(document).ajaxComplete(bindEditModalInputs);
+            // Kunci juga widget autocomplete item-search (.ips-wrapper) agar tidak bisa diganti
+            const ipsWrapper = form.querySelector('.ips-wrapper');
+            if (ipsWrapper) {
+                ipsWrapper.style.pointerEvents = lock ? 'none' : '';
+                const ipsInput = ipsWrapper.querySelector('.ips-input');
+                const ipsClear = ipsWrapper.querySelector('.ips-clear');
+                if (ipsInput) {
+                    ipsInput.readOnly = lock;
+                    ipsInput.style.backgroundColor = lock ? '#eaecf4' : '';
+                }
+                if (ipsClear) {
+                    ipsClear.style.display = lock ? 'none' : ((ipsInput && ipsInput.value) ? 'block' : 'none');
+                }
             }
-        }) ();
+        }
+
+        function activateContinueMode(ctx) {
+            if (!form || !continuedInput || !ctx || !ctx.lot_template) return;
+
+            const sameMatch = findSameOperatorShiftMatch(ctx);
+            if (sameMatch) {
+                showLeaderAlert(sameMatch.initials, sameMatch.shift);
+                return;
+            }
+
+            activeContinueContext = ctx;
+            conflictInfo = null;
+            continuedInput.value = String(ctx.root_id || '');
+
+            const tpl = ctx.lot_template;
+            const itemEl = form.querySelector('#itemSelect');
+            const injDateEl = form.querySelector('#injectionDateInput');
+            const injShiftEl = form.querySelector('#injectionShiftInput');
+            const injInitEl = form.querySelector('#injectionInitialsInput');
+            const platDateEl = form.querySelector('#platingDateInput');
+            const platShiftEl = form.querySelector('#platingShiftInput');
+
+            if (itemEl && tpl.item_id && String(itemEl.value) !== String(tpl.item_id)) {
+                itemEl.value = String(tpl.item_id);
+                itemEl.dispatchEvent(new Event('change', { bubbles: true }));
+                if (window.jQuery) {
+                    window.jQuery(itemEl).trigger('change');
+                }
+            } else if (itemEl && tpl.item_id) {
+                const selectedOpt = itemEl.options[itemEl.selectedIndex];
+                const ipsInput = form.querySelector('.ips-wrapper .ips-input');
+                if (selectedOpt && ipsInput) {
+                    ipsInput.value = selectedOpt.text.trim();
+                }
+            }
+
+            if (injDateEl && tpl.injection_date) injDateEl.value = tpl.injection_date;
+            if (injShiftEl && tpl.injection_shift) injShiftEl.value = tpl.injection_shift;
+            if (injInitEl) injInitEl.value = tpl.injection_initials || '';
+            if (platDateEl && tpl.plating_date) platDateEl.value = tpl.plating_date;
+            if (platShiftEl && tpl.plating_shift) platShiftEl.value = tpl.plating_shift;
+            lotInput.value = tpl.no_lot || lotInput.value;
+
+            applyIdentityLocks(true);
+
+            clearWarningState(lotInput, hint);
+            hint.textContent = 'Lanjutan #' + ctx.next_stage;
+            hint.classList.remove('d-none');
+            hint.classList.add('d-block', 'text-muted');
+
+            if (bannerEl) {
+                if (bannerTitleEl) {
+                    bannerTitleEl.textContent = 'Mode Lanjutan Lot ' + (tpl.no_lot || '-') + ' (#' + ctx.next_stage + ')';
+                }
+                if (bannerSummaryEl) {
+                    bannerSummaryEl.textContent = '• Sebelumnya: ' + (ctx.stage_count || 1) + 'x cek (' + (ctx.total_accumulated_qty || 0) + ' pcs)';
+                }
+                bannerEl.classList.remove('d-none');
+            }
+        }
+
+        function exitContinueMode(options) {
+            const opts = options || {};
+            activeContinueContext = null;
+            if (continuedInput) continuedInput.value = '';
+            applyIdentityLocks(false);
+            if (bannerEl) bannerEl.classList.add('d-none');
+            clearWarningState(lotInput, hint);
+
+            if (!opts.silent) {
+                lotInput.value = '';
+                if (!lotInput.disabled) {
+                    lotInput.focus();
+                }
+            }
+        }
+
+        function getCurrentLotKey() {
+            const itemEl = form ? form.querySelector(selectors.item) : document.querySelector(selectors.item);
+            const dateEl = form ? form.querySelector(selectors.date) : document.querySelector(selectors.date);
+            const shiftEl = form ? form.querySelector(selectors.shift) : document.querySelector(selectors.shift);
+
+            const itemId = itemEl ? String(itemEl.value || '').trim() : '';
+            const rawDate = dateEl ? String(dateEl.value || '').trim() : '';
+            const prodDate = rawDate ? rawDate.slice(0, 10) : '';
+            const prodShift = shiftEl ? String(shiftEl.value || '').trim() : '';
+            const noLot = lotInput.value.trim();
+
+            if (!itemId || !prodDate || !prodShift || !noLot || noLot === '-') {
+                return null;
+            }
+
+            return {
+                key: itemId + '|' + prodDate + '|' + prodShift + '|' + noLot,
+                itemId: itemId,
+                prodDate: prodDate,
+                prodShift: prodShift,
+                noLot: noLot
+            };
+        }
+
+        function invalidatePendingState() {
+            if (activeContinueContext && continuedInput && continuedInput.value) {
+                return;
+            }
+            checkSeq++;
+            conflictInfo = null;
+            lastCheckedKey = '';
+            clearWarningState(lotInput, hint);
+        }
+
+        async function runCheck() {
+            if (activeContinueContext && continuedInput && continuedInput.value) {
+                return;
+            }
+
+            const lotMeta = getCurrentLotKey();
+            const ignoreId = lotInput.dataset.ignoreId || '';
+
+            if (!lotMeta) {
+                conflictInfo = null;
+                lastCheckedKey = '';
+                clearWarningState(lotInput, hint);
+                return;
+            }
+
+            const mySeq = ++checkSeq;
+
+            try {
+                const params = new URLSearchParams({
+                    item_id: lotMeta.itemId,
+                    plating_date: lotMeta.prodDate,
+                    plating_shift: lotMeta.prodShift,
+                    no_lot: lotMeta.noLot
+                });
+                if (ignoreId) params.set('ignore_id', ignoreId);
+
+                const res = await fetch(checkUrl + '?' + params.toString(), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok || mySeq !== checkSeq) return;
+
+                const data = await res.json();
+                if (mySeq !== checkSeq || (activeContinueContext && continuedInput && continuedInput.value)) {
+                    return;
+                }
+
+                lastCheckedKey = lotMeta.key;
+                clearWarningState(lotInput, hint);
+
+                if (data && data.duplicate_same_part) {
+                    conflictInfo = data;
+                    lotInput.classList.add('border-danger');
+                    hint.classList.remove('d-none');
+                    hint.classList.add('d-block', 'text-danger');
+
+                    if (data.allow_continue && continuedInput) {
+                        hint.innerHTML =
+                            '<div>Lot sudah ada (' + escapeHtml(data.stage_count || 1) + 'x • ' + escapeHtml(data.total_accumulated_qty || 0) + ' pcs)</div>' +
+                            '<button type="button" class="lot-min-btn mt-1 btn-activate-continue-lot">' +
+                            'Lanjutkan Lot (#' + escapeHtml(data.next_stage || 2) + ')' +
+                            '</button>';
+                        const btnCont = hint.querySelector('.btn-activate-continue-lot');
+                        if (btnCont) {
+                            btnCont.addEventListener('click', function () {
+                                activateContinueMode(data);
+                            });
+                        }
+                    } else {
+                        hint.textContent = '⚠ Data untuk Part, Tanggal, Shift, dan No Lot ini sudah ada (hanya boleh 1 data).';
+                    }
+                } else if (data && data.conflict) {
+                    conflictInfo = data;
+                    const partLabel = data.part_number ? (data.part_name + ' (' + data.part_number + ')') : data.part_name;
+                    hint.textContent = '⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + partLabel + ' (tidak dapat digunakan).';
+                    hint.classList.remove('d-none');
+                    hint.classList.add('d-block', 'text-danger');
+                    lotInput.classList.add('border-danger');
+                } else {
+                    conflictInfo = null;
+                }
+            } catch (e) {
+                // Silent fail agar tidak mengganggu input operator
+            }
+        }
+
+        const debouncedCheck = debounce(runCheck, 300);
+
+        lotInput.addEventListener('input', function () {
+            invalidatePendingState();
+            debouncedCheck();
+        });
+        lotInput.addEventListener('change', runCheck);
+
+        const itemEl = form ? form.querySelector(selectors.item) : document.querySelector(selectors.item);
+        const dateEl = form ? form.querySelector(selectors.date) : document.querySelector(selectors.date);
+        const shiftEl = form ? form.querySelector(selectors.shift) : document.querySelector(selectors.shift);
+
+        function onContextFieldChange() {
+            invalidatePendingState();
+            runCheck();
+        }
+
+        if (itemEl) {
+            itemEl.addEventListener('change', onContextFieldChange);
+            if (window.jQuery) {
+                window.jQuery(itemEl).on('change.lotGuard', onContextFieldChange);
+            }
+        }
+        if (dateEl) dateEl.addEventListener('change', onContextFieldChange);
+        if (shiftEl) shiftEl.addEventListener('change', onContextFieldChange);
+
+        if (cancelContinueBtn && continuedInput) {
+            cancelContinueBtn.addEventListener('click', function () {
+                exitContinueMode({ silent: false });
+            });
+        }
+
+        if (form && continuedInput) {
+            // Pertahankan penguncian identitas lot saat tombol Start timer diklik
+            const startTimerBtn = document.getElementById('startTimerBtn');
+            if (startTimerBtn) {
+                startTimerBtn.addEventListener('click', function () {
+                    if (activeContinueContext && continuedInput.value) {
+                        setTimeout(function () {
+                            applyIdentityLocks(true);
+                            const lineEl = form.querySelector('#lineSelect');
+                            if (lineEl && !lineEl.disabled) {
+                                lineEl.focus();
+                            }
+                        }, 20);
+                    }
+                });
+            }
+
+            // Cek real-time jika operator mengganti Inisial QC / Shift QC saat Mode Lanjutan aktif
+            const qcInitEl = form.querySelector('#operatorInitialsInput, input[name="operator_initials"]');
+            const qcShiftEl = form.querySelector('select[name="shift"], #shiftInput');
+            const qcDateEl = form.querySelector('input[name="date"]');
+
+            function checkOperatorConflictWhileContinuing() {
+                if (!activeContinueContext || !continuedInput.value) return;
+                const sameMatch = findSameOperatorShiftMatch(activeContinueContext);
+                if (sameMatch) {
+                    showLeaderAlert(sameMatch.initials, sameMatch.shift);
+                }
+            }
+
+            if (qcInitEl) qcInitEl.addEventListener('change', checkOperatorConflictWhileContinuing);
+            if (qcShiftEl) qcShiftEl.addEventListener('change', checkOperatorConflictWhileContinuing);
+            if (qcDateEl) qcDateEl.addEventListener('change', checkOperatorConflictWhileContinuing);
+        }
+
+        function showConflictBlockAlert() {
+            if (conflictInfo && conflictInfo.duplicate_same_part) {
+                const dupMsg = (conflictInfo.allow_continue && continuedInput)
+                    ? 'Data Checksheet Plating untuk lot ini sudah ada. Klik tombol "Lanjutkan Lot" di bawah kolom No Lot jika ingin melanjutkan pengecekan lot yang belum selesai.'
+                    : ('Data ' + moduleLabel + ' untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).');
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Data Lot Sudah Ada', text: dupMsg });
+                } else {
+                    window.alert(dupMsg);
+                }
+                lotInput.focus();
+                return true;
+            }
+
+            if (conflictInfo) {
+                const partLabel = conflictInfo.part_number
+                    ? (conflictInfo.part_name + ' (' + conflictInfo.part_number + ')')
+                    : conflictInfo.part_name;
+                const msg = 'Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Tidak dapat menyimpan data dengan Tanggal/Shift/No Lot yang sama.';
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'No Lot Sudah Digunakan', text: msg });
+                } else {
+                    window.alert(msg);
+                }
+                lotInput.focus();
+                return true;
+            }
+
+            return false;
+        }
+
+        if (form) {
+            form.addEventListener('reset', function () {
+                conflictInfo = null;
+                lastCheckedKey = '';
+                if (activeContinueContext) {
+                    exitContinueMode({ silent: true });
+                } else {
+                    clearWarningState(lotInput, hint);
+                }
+            });
+
+            form.addEventListener('submit', function (e) {
+                // Abaikan pengecekan lot hanya jika benar-benar dalam mode Scan QR (is_scanned=1 DAN qrcode terisi)
+                const isScannedEl = form.querySelector('#isScannedInput, input[name="is_scanned"]');
+                const qrEl = form.querySelector('#qrcodeInput, input[name="qrcode"]');
+                const hasQr = qrEl && String(qrEl.value || '').trim() !== '';
+                if (isScannedEl && String(isScannedEl.value) === '1' && hasQr) {
+                    if (activeContinueContext) {
+                        exitContinueMode({ silent: true });
+                    }
+                    return;
+                }
+
+                // 0. Jika sedang Mode Lanjutan Lot: wajib beda Inisial atau beda Shift QC di tanggal yang sama
+                if (activeContinueContext && continuedInput && continuedInput.value) {
+                    const sameMatch = findSameOperatorShiftMatch(activeContinueContext);
+                    if (sameMatch) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        showLeaderAlert(sameMatch.initials, sameMatch.shift);
+                        const qcInitEl = form.querySelector('#operatorInitialsInput, input[name="operator_initials"]');
+                        if (qcInitEl) qcInitEl.focus();
+                        return;
+                    }
+                    return;
+                }
+
+                // 1. Jika ada konflik yang sudah terdeteksi, blokir langsung
+                if (showConflictBlockAlert()) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return;
+                }
+
+                // 2. Jika operator langsung klik Simpan sebelum debounce check selesai, tunggu hasil cek dulu agar timer tidak terhenti sia-sia
+                const currentLotMeta = getCurrentLotKey();
+                if (currentLotMeta && lastCheckedKey !== currentLotMeta.key) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    runCheck().then(function () {
+                        if (!showConflictBlockAlert()) {
+                            lastCheckedKey = currentLotMeta.key;
+                            if (typeof form.requestSubmit === 'function') {
+                                form.requestSubmit();
+                            } else if (window.jQuery) {
+                                window.jQuery(form).trigger('submit');
+                            } else {
+                                form.submit();
+                            }
+                        }
+                    });
+                }
+            }, true);
+        }
+    }
+
+    function bindEditModalInputs() {
+        // Checksheet Plating Edit Modal
+        bindConflictChecker('#editNoLotInput', {
+            item: 'select[name="item_id"]',
+            date: 'input[name="plating_date"]',
+            shift: 'select[name="plating_shift"]'
+        });
+
+        // Cross Cut Plating Edit Modal / Page
+        bindConflictChecker('#no_lot_edit', {
+            item: '#item_id_edit, select[name="item_id"]',
+            date: '#production_datetime_edit, input[name="production_datetime"]',
+            shift: '#production_shift_edit, select[name="production_shift"]'
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Checksheet Plating Create
+        bindConflictChecker('#noLotInput', {
+            item: '#itemSelect, select[name="item_id"]',
+            date: '#platingDateInput, input[name="plating_date"]',
+            shift: '#platingShiftInput, select[name="plating_shift"]'
+        });
+
+        // Cross Cut Plating Create
+        bindConflictChecker('#productionNoLotInput', {
+            item: '#item_id, select[name="item_id"]',
+            date: '#productionDateInput, input[name="production_date"]',
+            shift: '#productionShiftInput, select[name="production_shift"]'
+        });
+
+        // Cross Cut / Plating standalone Edit page
+        bindEditModalInputs();
+
+        const editModalBody = document.getElementById('editModalBody');
+        if (editModalBody && typeof MutationObserver !== 'undefined') {
+            const observer = new MutationObserver(function () {
+                bindEditModalInputs();
+            });
+            observer.observe(editModalBody, { childList: true, subtree: true });
+        }
+    });
+
+    if (window.jQuery) {
+        window.jQuery(document).on('shown.bs.modal', '#editModal', bindEditModalInputs);
+        window.jQuery(document).ajaxComplete(bindEditModalInputs);
+    }
+})();

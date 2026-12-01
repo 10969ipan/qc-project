@@ -25,18 +25,27 @@ class StorePlatingChecksheetRequest extends FormRequest
      */
     protected function prepareForValidation()
     {
+        $cleanQr = !empty($this->qrcode) ? trim((string) $this->qrcode) : null;
+        // Mode Scan QR hanya sah apabila flag is_scanned aktif DAN string qrcode benar-benar terisi
+        $isTrueScan = $this->boolean('is_scanned') && $cleanQr !== null && $cleanQr !== '';
+        $hasNoLot = filled(trim((string) $this->no_lot));
+
         $this->merge([
             'unique_code_id' => !empty($this->unique_code_id) ? $this->unique_code_id : null,
-            'qrcode' => !empty($this->qrcode) ? $this->qrcode : null,
+            'qrcode' => $cleanQr,
+            'is_scanned' => $isTrueScan ? 1 : 0,
             'part_code' => !empty($this->part_code) ? $this->part_code : null,
             'supplier_id' => !empty($this->supplier_id) ? $this->supplier_id : null,
             'sap_code' => !empty($this->sap_code) ? $this->sap_code : null,
             'qrcode_verifikasi' => !empty($this->qrcode_verifikasi) ? $this->qrcode_verifikasi : null,
+            'continued_from_id' => (!$isTrueScan && $hasNoLot && !empty($this->continued_from_id)) ? (int) $this->continued_from_id : null,
         ]);
     }
 
     public function rules(): array
     {
+        $isTrueScan = $this->boolean('is_scanned') && filled($this->qrcode);
+
         return [
             'item_id' => [
                 'required',
@@ -50,7 +59,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                     }
                 },
             ],
-            'qrcode' => 'nullable|string',
+            'qrcode' => $this->boolean('is_scanned') ? 'required|string' : 'nullable|string',
             'qrcode_verifikasi' => 'nullable|string',
             'part_code' => 'nullable|string',
             'supplier_id' => 'nullable|string',
@@ -69,12 +78,12 @@ class StorePlatingChecksheetRequest extends FormRequest
             'plant' => 'required',
             'date' => 'required|date',
             'shift' => 'required|string',
-            'injection_date' => $this->boolean('is_scanned') ? 'nullable|date' : 'required|date',
-            'injection_shift' => $this->boolean('is_scanned') ? 'nullable|string' : 'required|string',
-            'injection_initials' => $this->boolean('is_scanned') ? 'nullable|string' : 'required|string',
-            'plating_date' => $this->boolean('is_scanned') ? 'nullable|date' : 'required|date',
-            'plating_shift' => $this->boolean('is_scanned') ? 'nullable|string' : 'required|string',
-            'no_lot' => $this->boolean('is_scanned') ? 'nullable|regex:/^\d+$/' : 'required|regex:/^\d+$/',
+            'injection_date' => $isTrueScan ? 'nullable|date' : 'required|date',
+            'injection_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'injection_initials' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'plating_date' => $isTrueScan ? 'nullable|date' : 'required|date',
+            'plating_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'no_lot' => $isTrueScan ? 'nullable|regex:/^\d+$/' : 'required|regex:/^\d+$/',
             'line' => 'required|string',
             'total_qty' => 'required|integer|min:0',
             'sampling_qty' => 'nullable|integer|min:0',
@@ -94,6 +103,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                 'string'
             ],
             'is_scanned' => 'nullable|boolean',
+            'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
         ];
     }
 
@@ -116,20 +126,90 @@ class StorePlatingChecksheetRequest extends FormRequest
             $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
             $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
 
-            $exists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+            // 0. Blokir keras jika Tanggal + Shift + No Lot sudah digunakan oleh Part BERBEDA
+            $otherPartRow = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+                ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('plating_date', $normDate)
+                ->where('plating_shift', $platingShift)
+                ->where('no_lot', $noLot)
+                ->where('item_id', '!=', $itemId)
+                ->first(['id', 'item_id']);
+
+            if ($otherPartRow) {
+                $otherLabel = $otherPartRow->item
+                    ? ($otherPartRow->item->name . ($otherPartRow->item->part_number ? " ({$otherPartRow->item->part_number})" : ''))
+                    : 'part lain';
+                $validator->errors()->add(
+                    'no_lot',
+                    "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain ({$otherLabel})."
+                );
+                return;
+            }
+
+            $existingStages = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
                 ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)
                 ->where('no_lot', $noLot)
-                ->exists();
+                ->orderBy('id', 'asc')
+                ->get(['id', 'date', 'shift', 'operator_initials']);
 
-            if ($exists) {
+            if ($existingStages->isEmpty()) {
+                // Jika tidak ada data sebelumnya namun continued_from_id dikirim, reset agar bersih
+                if ($this->filled('continued_from_id')) {
+                    $this->merge(['continued_from_id' => null]);
+                }
+                return;
+            }
+
+            // 1. Tanpa Mode Lanjutan: blokir keras untuk mencegah salah ketik No Lot
+            if (!$this->filled('continued_from_id')) {
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada. Gunakan tombol "Lanjutkan Lot" jika pengecekan lot belum selesai.'
                 );
+                return;
             }
+
+            // 2. Mode Lanjutan: pastikan referensi ID memang berasal dari lot yang sama
+            $continuedId = (int) $this->input('continued_from_id');
+            if (!$existingStages->contains('id', $continuedId)) {
+                $validator->errors()->add(
+                    'no_lot',
+                    'Referensi lanjutan lot tidak sesuai dengan identitas Part / Tanggal / Shift / No Lot yang dipilih.'
+                );
+                return;
+            }
+
+            // 3. Cegah inspector dengan Inisial dan Shift QC yang sama di tanggal yang sama melanjutkan datanya sendiri
+            $incomingQcDate = \Carbon\Carbon::parse($this->input('date'))->format('Y-m-d');
+            $incomingQcShift = trim((string) $this->input('shift', ''));
+            $rawInitials = $this->input('operator_initials') ?: (auth()->user()->initials ?? '');
+            $incomingInitials = strtoupper(trim((string) \App\Helpers\ChecksheetHelper::formatInitials($rawInitials)));
+
+            $sameInspectorAndShift = $existingStages->first(function ($row) use ($incomingQcDate, $incomingQcShift, $incomingInitials) {
+                $rowDate = $row->date ? $row->date->format('Y-m-d') : '';
+                $rowShift = trim((string) ($row->shift ?? ''));
+                $rowInit = strtoupper(trim((string) ($row->operator_initials ?? '')));
+
+                return $rowDate === $incomingQcDate
+                    && $rowShift === $incomingQcShift
+                    && $incomingInitials !== ''
+                    && $rowInit === $incomingInitials;
+            });
+
+            if ($sameInspectorAndShift) {
+                $validator->errors()->add(
+                    'operator_initials',
+                    "Inspector dengan Inisial ({$incomingInitials}) dan Shift {$incomingQcShift} pada tanggal yang sama tidak dapat melanjutkan data lot ini. Silakan informasikan kembali ke Leader / Karu QC masing-masing."
+                );
+                return;
+            }
+
+            // Selalu tautkan ke baris induk (Tahap 1) agar rantai tahap rapi
+            $this->merge(['continued_from_id' => (int) $existingStages->first()->id]);
         });
     }
 

@@ -462,14 +462,14 @@ class LotTraceabilityService
         $karawangPlantId = Plant::resolveId('karawang');
 
         // SARGable query pada composite index idx_plating_lot_trace (plating_date, plating_shift, no_lot)
+        // Diurutkan id ASC agar lot bertahap tampil urut Tahap 1 -> Tahap 2 -> dst.
         $rawPlating = PlatingChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plating_checksheets.plant_id', $karawangPlantId))
             ->where('plating_checksheets.plating_date', $normDate)
             ->where('plating_checksheets.plating_shift', $normShift)
             ->where('plating_checksheets.no_lot', $normLot)
-            ->orderBy('plating_checksheets.date', 'desc')
-            ->orderBy('plating_checksheets.id', 'desc')
+            ->orderBy('plating_checksheets.id', 'asc')
             ->get()
             ->filter(fn (PlatingChecksheet $row) =>
                 $this->isPartNameCompatible($partName, $row->item?->name)
@@ -482,8 +482,9 @@ class LotTraceabilityService
         $canOpenDurabilityAktual = $this->canAccessDurabilityMenu($user, false);
         $canOpenDurabilityTrial = $this->canAccessDurabilityMenu($user, true);
 
+        $totalPlatingStages = $rawPlating->count();
         $platingChecksheets = $rawPlating
-            ->map(fn (PlatingChecksheet $row) => $this->formatPlatingRow($row, $canOpenPlating))
+            ->map(fn (PlatingChecksheet $row, int $idx) => $this->formatPlatingRow($row, $canOpenPlating, $idx + 1, $totalPlatingStages))
             ->values();
 
         // SARGable query pada composite index idx_cross_cut_lot_trace (no_lot, production_shift, production_datetime)
@@ -984,15 +985,22 @@ class LotTraceabilityService
         });
     }
 
-    private function formatPlatingRow(PlatingChecksheet $row, bool $canOpenMenu = true): array
-    {
+    private function formatPlatingRow(
+        PlatingChecksheet $row,
+        bool $canOpenMenu = true,
+        int $stage = 1,
+        int $totalStages = 1
+    ): array {
         return [
             'id' => $row->id,
+            'stage' => $stage,
+            'total_stages' => $totalStages,
             'check_date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : '-',
             'qc_shift' => $row->shift ?? '-',
-            'total_qty' => $row->total_qty,
-            'total_ok' => $row->total_ok,
-            'total_ng' => $row->total_ng,
+            'operator_initials' => strtoupper(trim((string) ($row->operator_initials ?? ''))),
+            'total_qty' => (int) ($row->total_qty ?? 0),
+            'total_ok' => (int) ($row->total_ok ?? 0),
+            'total_ng' => (int) ($row->total_ng ?? 0),
             'judgment' => $row->judgment ?? '-',
             'next_proses' => $row->next_proses ?? '-',
             'defects' => is_array($row->defects) ? $row->defects : [],

@@ -173,6 +173,7 @@ class PlatingChecksheetService extends BaseService
                 'next_proses' => $data['next_proses'] ?? null,
                 'cycle_time' => $data['cycle_time'] ?? null,
                 'no_lot' => $data['no_lot'] ?? null,
+                'continued_from_id' => $data['continued_from_id'] ?? null,
                 'defects' => $defects,
                 'standard_cycle_time' => $data['standard_cycle_time'] ?? Item::find($data['item_id'])->standard_cycle_time,
             ]);

@@ -22,6 +22,8 @@ class UpdatePlatingChecksheetRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isTrueScan = $this->boolean('is_scanned') && filled($this->qrcode);
+
         return [
             'item_id' => 'required|exists:items,id',
             'qrcode' => 'nullable|string',
@@ -44,12 +46,12 @@ class UpdatePlatingChecksheetRequest extends FormRequest
             'sap_code' => 'nullable|string',
             'date' => 'required|date',
             'shift' => 'required|string',
-            'injection_date' => 'nullable|date',
-            'injection_shift' => 'nullable|string',
-            'injection_initials' => 'nullable|string',
-            'plating_date' => 'nullable|date',
-            'plating_shift' => 'nullable|string',
-            'no_lot' => $this->boolean('is_scanned') ? 'nullable|regex:/^\d+$/' : 'required|regex:/^\d+$/',
+            'injection_date' => $isTrueScan ? 'nullable|date' : 'required|date',
+            'injection_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'injection_initials' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'plating_date' => $isTrueScan ? 'nullable|date' : 'required|date',
+            'plating_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
+            'no_lot' => $isTrueScan ? 'nullable|regex:/^\d+$/' : 'required|regex:/^\d+$/',
             'line' => 'required|string',
             'total_qty' => 'required|integer|min:0',
             'sampling_qty' => 'nullable|integer|min:0',
@@ -94,9 +96,22 @@ class UpdatePlatingChecksheetRequest extends FormRequest
             $plantId = \App\Models\Plant::resolveId('karawang');
             $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
 
+            if ($ignoreId) {
+                $currentRow = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')->find($ignoreId);
+                if (
+                    $currentRow
+                    && (string) $currentRow->item_id === (string) $itemId
+                    && ($currentRow->plating_date ? $currentRow->plating_date->format('Y-m-d') : '') === $normDate
+                    && trim((string) $currentRow->plating_shift) === $platingShift
+                    && trim((string) $currentRow->no_lot) === $noLot
+                ) {
+                    // Mengedit data pada baris lot yang sama (termasuk lot multi-tahap) tetap diizinkan
+                    return;
+                }
+            }
+
             $exists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
-                ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)
                 ->where('no_lot', $noLot)
@@ -106,7 +121,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
             if ($exists) {
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).'
+                    'Data Checksheet Plating untuk Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah digunakan.'
                 );
             }
         });

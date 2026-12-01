@@ -50,6 +50,7 @@ class PlatingChecksheet extends Model
         'plating_date',
         'plating_shift',
         'no_lot',
+        'continued_from_id',
         'standard_cycle_time',
         'qrcode_verifikasi',
     ];

@@ -187,6 +187,7 @@ class PlatingChecksheetController extends Controller
         // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
         if ($request->get('view_mode') !== 'verifikasi') {
             $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating($checksheets);
+
             foreach ($checksheets as $cs) {
                 $item = $cs->item;
                 $key = $item
@@ -229,7 +230,6 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $user = auth()->user();
         $items = Item::approved()->whereHas('category', function ($q) {
             $q->where('name', 'Plating');
         })->whereHas('plant', function ($q) {
@@ -519,21 +519,40 @@ class PlatingChecksheetController extends Controller
 
         $karawangPlantId = Plant::resolveId('karawang');
 
-        // 1. Cek duplikat pada Part yang SAMA (wajib ditolak: hanya boleh 1 data)
-        $samePartExists = PlatingChecksheet::withoutGlobalScope('plant')
+        // Saat Edit: jika identitas lot tidak berubah dari baris yang sedang diedit, izinkan (termasuk lot multi-tahap)
+        if ($ignoreId) {
+            $currentRow = PlatingChecksheet::withoutGlobalScope('plant')->find($ignoreId);
+            if (
+                $currentRow
+                && (string) $currentRow->item_id === (string) $itemId
+                && ($currentRow->plating_date ? $currentRow->plating_date->format('Y-m-d') : '') === $normDate
+                && trim((string) $currentRow->plating_shift) === $platingShift
+                && trim((string) $currentRow->no_lot) === $noLot
+            ) {
+                return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+            }
+        }
+
+        // 1. Cek pada Part yang SAMA (kembalikan metadata tahap untuk fitur Lanjutkan Lot pada Create)
+        $samePartStages = PlatingChecksheet::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
             ->where('plating_date', $normDate)
             ->where('plating_shift', $platingShift)
             ->where('no_lot', $noLot)
             ->where('item_id', $itemId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->exists();
+            ->orderBy('id', 'asc')
+            ->get();
 
-        if ($samePartExists) {
-            return response()->json([
+        if ($samePartStages->isNotEmpty()) {
+            $payload = $this->buildContinueLotPayload($samePartStages, $samePartStages->first()->item);
+
+            return response()->json(array_merge([
                 'conflict' => true,
                 'duplicate_same_part' => true,
-            ]);
+                'allow_continue' => empty($ignoreId),
+            ], $payload));
         }
 
         // 2. Cek pemakaian pada Part BERBEDA (peringatan konfirmasi)
@@ -557,6 +576,46 @@ class PlatingChecksheetController extends Controller
             'part_name' => $existing->item->name,
             'part_number' => $existing->item->part_number,
         ]);
+    }
+
+    /**
+     * Susun metadata riwayat tahap & template penguncian identitas lot untuk Mode Lanjutan Lot.
+     */
+    private function buildContinueLotPayload($stages, $item = null): array
+    {
+        $first = $stages->first();
+        $latest = $stages->last();
+        $partLabel = $item
+            ? ($item->name . ($item->part_number ? " ({$item->part_number})" : ''))
+            : '-';
+
+        return [
+            'root_id' => (int) $first->id,
+            'latest_id' => (int) $latest->id,
+            'stage_count' => $stages->count(),
+            'next_stage' => $stages->count() + 1,
+            'total_accumulated_qty' => (int) $stages->sum('total_qty'),
+            'part_label' => $partLabel,
+            'existing_operators' => $stages->values()->map(fn ($r, $idx) => [
+                'id' => (int) $r->id,
+                'stage' => $idx + 1,
+                'date' => $r->date ? $r->date->format('Y-m-d') : '',
+                'display_date' => $r->date ? $r->date->format('d/m/Y') : '-',
+                'shift' => trim((string) ($r->shift ?? '')),
+                'initials' => strtoupper(trim((string) ($r->operator_initials ?? ''))),
+                'total_qty' => (int) ($r->total_qty ?? 0),
+            ])->all(),
+            'lot_template' => [
+                'item_id' => (string) $latest->item_id,
+                'injection_date' => $latest->injection_date ? $latest->injection_date->format('Y-m-d') : '',
+                'injection_shift' => (string) ($latest->injection_shift ?? ''),
+                'injection_initials' => (string) ($latest->injection_initials ?? ''),
+                'plating_date' => $latest->plating_date ? $latest->plating_date->format('Y-m-d') : '',
+                'plating_shift' => (string) ($latest->plating_shift ?? ''),
+                'no_lot' => (string) ($latest->no_lot ?? ''),
+                'display_plating_date' => $latest->plating_date ? $latest->plating_date->format('d/m/Y') : '-',
+            ],
+        ];
     }
 
     /**

@@ -13,6 +13,10 @@
         .form-control-sm.text-center { font-weight: bold; border-color: #d1d3e2; }
         .form-control-sm.text-center:focus { border-color: #4e73df; box-shadow: 0 0 0 0.2rem rgba(78, 115, 223, 0.25); }
         #judgmentBadge { min-width: 80px; min-height: 80px; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .lot-min-btn { display: inline-flex; align-items: center; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 9px; font-size: 0.7rem; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+        .lot-min-btn:hover { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
+        .lot-min-btn:focus { outline: none; border-color: #64748b; }
+        .lot-continue-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; font-size: 0.76rem; color: #334155; }
     </style>
     @endpush
 
@@ -144,9 +148,19 @@
                     </tr>
                 </table>
             </div>
+            {{-- Bar minimalis Mode Lanjutan Lot (di luar <form> agar tombol Batal tetap aktif sebelum tombol Start diklik) --}}
+            <div id="continueLotBanner" class="lot-continue-bar d-none">
+                <div>
+                    <strong id="continueBannerTitle">Mode Lanjutan</strong>
+                    <span class="text-muted ml-1" id="continueBannerSummary"></span>
+                </div>
+                <button type="button" id="btnCancelContinueMode" class="lot-min-btn">Batal</button>
+            </div>
+
             <form action="{{ route('plating.store') }}" method="POST" id="checksheetForm" class="ajax-form" novalidate>
                 @csrf
                 <input type="hidden" name="plant" value="karawang">
+                <input type="hidden" name="continued_from_id" id="continuedFromIdInput" value="">
                 <input type="hidden" name="qrcode" id="qrcodeInput">
                 <input type="hidden" name="part_code" id="partCodeInput">
                 <input type="hidden" name="supplier_id" id="supplierIdInput">
@@ -611,6 +625,10 @@
             }
 
             function fetchLastData() {
+                // Jangan timpa data Injection yang sudah dikunci saat Mode Lanjutan Lot aktif
+                const continuedEl = document.getElementById('continuedFromIdInput');
+                if (continuedEl && continuedEl.value) return;
+
                 const itemId = itemSelect ? itemSelect.value : '';
                 const initials = initialsInput ? initialsInput.value : '';
 
