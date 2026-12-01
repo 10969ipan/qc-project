@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 class LotTraceabilityService
 {
+    private array $connectedIdsCache = [];
+
     private const SPV_UP_ROLES = [
         'admin',
         'supervisor',
@@ -706,56 +708,22 @@ class LotTraceabilityService
     /**
      * Filter query DurabilityThicknessReport berdasarkan status koneksi traceability (Checksheet Plating ATAU Cross Cut).
      */
+    /**
+     * Filter query DurabilityThicknessReport berdasarkan status koneksi traceability (Checksheet Plating ATAU Cross Cut).
+     * Menggunakan pre-resolve ID terindeks 1x per request (menggantikan correlated OR EXISTS) agar kloning query tetap < 1 ms.
+     */
     public function applyDurabilityTraceStatusFilter(Builder $query, string $traceStatus): void
     {
         if (!in_array($traceStatus, ['connected', 'unconnected'], true)) {
             return;
         }
 
-        $karawangPlantId = Plant::resolveId('karawang');
-
-        $platingSub = function ($sub) use ($karawangPlantId) {
-            $sub->select(DB::raw(1))
-                ->from('plating_checksheets as pc')
-                ->join('items as i', 'i.id', '=', 'pc.item_id')
-                ->join('standard_performance_tests as spt_match', 'spt_match.id', '=', 'durability_thickness_reports.standard_performance_test_id')
-                ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
-                ->whereColumn('pc.plating_date', 'durability_thickness_reports.production_date')
-                ->whereColumn('pc.plating_shift', 'durability_thickness_reports.shift')
-                ->whereColumn('pc.no_lot', 'durability_thickness_reports.lot_no')
-                ->whereNotNull('pc.no_lot')
-                ->where('pc.no_lot', '!=', '')
-                ->whereRaw($this->buildSqlPartNameMatchClause('i.name', 'spt_match.part_name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i.part_number', 'spt_match.part_number'));
-        };
-
-        $crossCutSub = function ($sub) use ($karawangPlantId) {
-            $sub->select(DB::raw(1))
-                ->from('cross_cut_checksheets as cc')
-                ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
-                ->join('standard_performance_tests as spt_cc', 'spt_cc.id', '=', 'durability_thickness_reports.standard_performance_test_id')
-                ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
-                ->whereColumn('cc.no_lot', 'durability_thickness_reports.lot_no')
-                ->whereColumn('cc.production_shift', 'durability_thickness_reports.shift')
-                ->whereRaw('cc.production_datetime >= CONCAT(durability_thickness_reports.production_date, " 00:00:00")')
-                ->whereRaw('cc.production_datetime <= CONCAT(durability_thickness_reports.production_date, " 23:59:59")')
-                ->whereNotNull('cc.no_lot')
-                ->where('cc.no_lot', '!=', '')
-                ->whereRaw($this->buildSqlPartNameMatchClause('i_cc.name', 'spt_cc.part_name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'spt_cc.part_number'));
-        };
-
-        if ($traceStatus === 'connected') {
-            $query->where(function (Builder $w) use ($platingSub, $crossCutSub) {
-                $w->whereExists($platingSub)->orWhereExists($crossCutSub);
-            });
-        } else {
-            $query->whereNotExists($platingSub)->whereNotExists($crossCutSub);
-        }
+        $connectedIds = $this->resolveConnectedDurabilityIds();
+        $this->applyIdStatusConstraint($query, 'durability_thickness_reports.id', $connectedIds, $traceStatus);
     }
 
     /**
-     * Filter query PlatingChecksheet berdasarkan status koneksi traceability (Performance Test ATAU Cross Cut).
+     * Filter query PlatingChecksheet berdasarkan status koneksi traceability (Performance Test Aktual ATAU Cross Cut).
      */
     public function applyPlatingTraceStatusFilter(Builder $query, string $traceStatus): void
     {
@@ -763,52 +731,12 @@ class LotTraceabilityService
             return;
         }
 
-        $karawangPlantId = Plant::resolveId('karawang');
-
-        $durabilitySub = function ($sub) {
-            $sub->select(DB::raw(1))
-                ->from('durability_thickness_reports as dtr')
-                ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
-                ->join('items as i_match', 'i_match.id', '=', 'plating_checksheets.item_id')
-                ->whereColumn('dtr.production_date', 'plating_checksheets.plating_date')
-                ->whereColumn('dtr.shift', 'plating_checksheets.plating_shift')
-                ->whereColumn('dtr.lot_no', 'plating_checksheets.no_lot')
-                ->whereNotNull('dtr.lot_no')
-                ->where('dtr.lot_no', '!=', '')
-                ->where('dtr.is_trial', false)
-                ->whereRaw($this->buildSqlPartNameMatchClause('spt.part_name', 'i_match.name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_match.part_number', 'spt.part_number'));
-
-            $this->applyHasAnyMeasurementConstraint($sub, 'dtr.');
-        };
-
-        $crossCutSub = function ($sub) use ($karawangPlantId) {
-            $sub->select(DB::raw(1))
-                ->from('cross_cut_checksheets as cc')
-                ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
-                ->join('items as i_pc', 'i_pc.id', '=', 'plating_checksheets.item_id')
-                ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
-                ->whereColumn('cc.no_lot', 'plating_checksheets.no_lot')
-                ->whereColumn('cc.production_shift', 'plating_checksheets.plating_shift')
-                ->whereRaw('cc.production_datetime >= CONCAT(plating_checksheets.plating_date, " 00:00:00")')
-                ->whereRaw('cc.production_datetime <= CONCAT(plating_checksheets.plating_date, " 23:59:59")')
-                ->whereNotNull('cc.no_lot')
-                ->where('cc.no_lot', '!=', '')
-                ->whereRaw($this->buildSqlPartNameMatchClause('i_cc.name', 'i_pc.name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'i_pc.part_number'));
-        };
-
-        if ($traceStatus === 'connected') {
-            $query->where(function (Builder $w) use ($durabilitySub, $crossCutSub) {
-                $w->whereExists($durabilitySub)->orWhereExists($crossCutSub);
-            });
-        } else {
-            $query->whereNotExists($durabilitySub)->whereNotExists($crossCutSub);
-        }
+        $connectedIds = $this->resolveConnectedPlatingIds();
+        $this->applyIdStatusConstraint($query, 'plating_checksheets.id', $connectedIds, $traceStatus);
     }
 
     /**
-     * Filter query CrossCutChecksheet berdasarkan status koneksi traceability (Checksheet Plating ATAU Performance Test).
+     * Filter query CrossCutChecksheet berdasarkan status koneksi traceability (Checksheet Plating ATAU Performance Test Aktual).
      */
     public function applyCrossCutTraceStatusFilter(Builder $query, string $traceStatus): void
     {
@@ -816,69 +744,211 @@ class LotTraceabilityService
             return;
         }
 
-        $karawangPlantId = Plant::resolveId('karawang');
+        $connectedIds = $this->resolveConnectedCrossCutIds();
+        $this->applyIdStatusConstraint($query, 'cross_cut_checksheets.id', $connectedIds, $traceStatus);
+    }
 
-        $platingSub = function ($sub) use ($karawangPlantId) {
-            $sub->select(DB::raw(1))
-                ->from('plating_checksheets as pc')
-                ->join('items as i_pc', 'i_pc.id', '=', 'pc.item_id')
-                ->join('items as i_cc', 'i_cc.id', '=', 'cross_cut_checksheets.item_id')
-                ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
-                ->whereRaw('pc.plating_date = DATE(cross_cut_checksheets.production_datetime)')
-                ->whereColumn('pc.plating_shift', 'cross_cut_checksheets.production_shift')
-                ->whereColumn('pc.no_lot', 'cross_cut_checksheets.no_lot')
-                ->whereNotNull('pc.no_lot')
-                ->where('pc.no_lot', '!=', '')
-                ->whereRaw($this->buildSqlPartNameMatchClause('i_pc.name', 'i_cc.name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_pc.part_number', 'i_cc.part_number'));
-        };
-
-        $durabilitySub = function ($sub) {
-            $sub->select(DB::raw(1))
-                ->from('durability_thickness_reports as dtr')
-                ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
-                ->join('items as i_cc', 'i_cc.id', '=', 'cross_cut_checksheets.item_id')
-                ->whereRaw('dtr.production_date = DATE(cross_cut_checksheets.production_datetime)')
-                ->whereColumn('dtr.shift', 'cross_cut_checksheets.production_shift')
-                ->whereColumn('dtr.lot_no', 'cross_cut_checksheets.no_lot')
-                ->whereNotNull('dtr.lot_no')
-                ->where('dtr.lot_no', '!=', '')
-                ->where('dtr.is_trial', false)
-                ->whereRaw($this->buildSqlPartNameMatchClause('spt.part_name', 'i_cc.name'))
-                ->whereRaw($this->buildSqlPartNumberMatchClause('i_cc.part_number', 'spt.part_number'));
-
-            $this->applyHasAnyMeasurementConstraint($sub, 'dtr.');
-        };
-
+    /**
+     * Terapkan klausa WHERE id IN / NOT IN berbasis integer aman tanpa batas placeholder PDO.
+     */
+    private function applyIdStatusConstraint(Builder $query, string $column, array $connectedIds, string $traceStatus): void
+    {
         if ($traceStatus === 'connected') {
-            $query->where(function (Builder $w) use ($platingSub, $durabilitySub) {
-                $w->whereExists($platingSub)->orWhereExists($durabilitySub);
-            });
-        } else {
-            $query->whereNotExists($platingSub)->whereNotExists($durabilitySub);
+            if (empty($connectedIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIntegerInRaw($column, $connectedIds);
+            }
+        } elseif (!empty($connectedIds)) {
+            $query->whereIntegerNotInRaw($column, $connectedIds);
         }
     }
 
     /**
-     * Ekspresi SQL pencocokan nama part berbasis kata/prefix (misal "CAP" cocok ke "CAP BEJ").
+     * Kumpulkan ID unik dari kumpulan kandidat INNER JOIN setelah divalidasi kesesuaian nama & nomor part.
      */
-    private function buildSqlPartNameMatchClause(string $colA, string $colB): string
+    private function collectMatchedTargetIds(iterable $candidates, array &$idSet): void
     {
-        $normA = "UPPER(TRIM(COALESCE({$colA}, ''))) COLLATE utf8mb4_unicode_ci";
-        $normB = "UPPER(TRIM(COALESCE({$colB}, ''))) COLLATE utf8mb4_unicode_ci";
-
-        return "({$normA} != '' AND {$normB} != '' AND ({$normA} = {$normB} OR {$normA} LIKE CONCAT({$normB}, ' %') OR {$normB} LIKE CONCAT({$normA}, ' %')))";
+        foreach ($candidates as $row) {
+            if (
+                $this->isPartNameCompatible($row->name_a ?? null, $row->name_b ?? null)
+                && $this->isPartNumberMatch($row->pn_a ?? null, $row->pn_b ?? null)
+            ) {
+                $idSet[(int) $row->target_id] = true;
+            }
+        }
     }
 
-    /**
-     * Ekspresi SQL pencocokan part_number (exact atau prefix >= 6 char setelah hapus tanda '-' & spasi).
-     */
-    private function buildSqlPartNumberMatchClause(string $colA, string $colB): string
+    private function resolveConnectedDurabilityIds(): array
     {
-        $normA = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colA}, ''))), '-', ''), ' ', '') COLLATE utf8mb4_unicode_ci";
-        $normB = "REPLACE(REPLACE(UPPER(TRIM(COALESCE({$colB}, ''))), '-', ''), ' ', '') COLLATE utf8mb4_unicode_ci";
+        if (isset($this->connectedIdsCache['durability'])) {
+            return $this->connectedIdsCache['durability'];
+        }
 
-        return "({$normA} != '' AND {$normB} != '' AND ({$normA} = {$normB} OR (CHAR_LENGTH({$normA}) >= 6 AND CHAR_LENGTH({$normB}) >= 6 AND ({$normA} LIKE CONCAT({$normB}, '%') OR {$normB} LIKE CONCAT({$normA}, '%')))))";
+        $karawangPlantId = Plant::resolveId('karawang');
+        $idSet = [];
+
+        $pcCandidates = DB::table('plating_checksheets as pc')
+            ->join('durability_thickness_reports as dtr', function ($j) {
+                $j->on('dtr.production_date', '=', 'pc.plating_date')
+                  ->on('dtr.shift', '=', 'pc.plating_shift')
+                  ->on('dtr.lot_no', '=', 'pc.no_lot');
+            })
+            ->join('items as i', 'i.id', '=', 'pc.item_id')
+            ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
+            ->whereNotNull('pc.no_lot')
+            ->where('pc.no_lot', '!=', '')
+            ->select([
+                'dtr.id as target_id',
+                'i.name as name_a',
+                'i.part_number as pn_a',
+                'spt.part_name as name_b',
+                'spt.part_number as pn_b',
+            ])
+            ->get();
+        $this->collectMatchedTargetIds($pcCandidates, $idSet);
+
+        $ccCandidates = DB::table('cross_cut_checksheets as cc')
+            ->join('durability_thickness_reports as dtr', function ($j) {
+                $j->on('dtr.production_date', '=', DB::raw('DATE(cc.production_datetime)'))
+                  ->on('dtr.shift', '=', 'cc.production_shift')
+                  ->on('dtr.lot_no', '=', 'cc.no_lot');
+            })
+            ->join('items as i', 'i.id', '=', 'cc.item_id')
+            ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
+            ->whereNotNull('cc.no_lot')
+            ->where('cc.no_lot', '!=', '')
+            ->select([
+                'dtr.id as target_id',
+                'i.name as name_a',
+                'i.part_number as pn_a',
+                'spt.part_name as name_b',
+                'spt.part_number as pn_b',
+            ])
+            ->get();
+        $this->collectMatchedTargetIds($ccCandidates, $idSet);
+
+        return $this->connectedIdsCache['durability'] = array_keys($idSet);
+    }
+
+    private function resolveConnectedPlatingIds(): array
+    {
+        if (isset($this->connectedIdsCache['plating'])) {
+            return $this->connectedIdsCache['plating'];
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+        $idSet = [];
+
+        $dtrQuery = DB::table('plating_checksheets as pc')
+            ->join('durability_thickness_reports as dtr', function ($j) {
+                $j->on('dtr.production_date', '=', 'pc.plating_date')
+                  ->on('dtr.shift', '=', 'pc.plating_shift')
+                  ->on('dtr.lot_no', '=', 'pc.no_lot');
+            })
+            ->join('items as i', 'i.id', '=', 'pc.item_id')
+            ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
+            ->whereNotNull('pc.no_lot')
+            ->where('pc.no_lot', '!=', '')
+            ->where('dtr.is_trial', false);
+        $this->applyHasAnyMeasurementConstraint($dtrQuery, 'dtr.');
+
+        $dtrCandidates = $dtrQuery->select([
+            'pc.id as target_id',
+            'i.name as name_a',
+            'i.part_number as pn_a',
+            'spt.part_name as name_b',
+            'spt.part_number as pn_b',
+        ])->get();
+        $this->collectMatchedTargetIds($dtrCandidates, $idSet);
+
+        $ccCandidates = DB::table('cross_cut_checksheets as cc')
+            ->join('plating_checksheets as pc', function ($j) {
+                $j->on('pc.plating_date', '=', DB::raw('DATE(cc.production_datetime)'))
+                  ->on('pc.plating_shift', '=', 'cc.production_shift')
+                  ->on('pc.no_lot', '=', 'cc.no_lot');
+            })
+            ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
+            ->join('items as i_pc', 'i_pc.id', '=', 'pc.item_id')
+            ->when($karawangPlantId, function ($q) use ($karawangPlantId) {
+                $q->where('cc.plant_id', $karawangPlantId)
+                  ->where('pc.plant_id', $karawangPlantId);
+            })
+            ->whereNotNull('cc.no_lot')
+            ->where('cc.no_lot', '!=', '')
+            ->select([
+                'pc.id as target_id',
+                'i_pc.name as name_a',
+                'i_pc.part_number as pn_a',
+                'i_cc.name as name_b',
+                'i_cc.part_number as pn_b',
+            ])
+            ->get();
+        $this->collectMatchedTargetIds($ccCandidates, $idSet);
+
+        return $this->connectedIdsCache['plating'] = array_keys($idSet);
+    }
+
+    private function resolveConnectedCrossCutIds(): array
+    {
+        if (isset($this->connectedIdsCache['cross_cut'])) {
+            return $this->connectedIdsCache['cross_cut'];
+        }
+
+        $karawangPlantId = Plant::resolveId('karawang');
+        $idSet = [];
+
+        $pcCandidates = DB::table('cross_cut_checksheets as cc')
+            ->join('plating_checksheets as pc', function ($j) {
+                $j->on('pc.plating_date', '=', DB::raw('DATE(cc.production_datetime)'))
+                  ->on('pc.plating_shift', '=', 'cc.production_shift')
+                  ->on('pc.no_lot', '=', 'cc.no_lot');
+            })
+            ->join('items as i_cc', 'i_cc.id', '=', 'cc.item_id')
+            ->join('items as i_pc', 'i_pc.id', '=', 'pc.item_id')
+            ->when($karawangPlantId, function ($q) use ($karawangPlantId) {
+                $q->where('cc.plant_id', $karawangPlantId)
+                  ->where('pc.plant_id', $karawangPlantId);
+            })
+            ->whereNotNull('cc.no_lot')
+            ->where('cc.no_lot', '!=', '')
+            ->select([
+                'cc.id as target_id',
+                'i_cc.name as name_a',
+                'i_cc.part_number as pn_a',
+                'i_pc.name as name_b',
+                'i_pc.part_number as pn_b',
+            ])
+            ->get();
+        $this->collectMatchedTargetIds($pcCandidates, $idSet);
+
+        $dtrQuery = DB::table('cross_cut_checksheets as cc')
+            ->join('durability_thickness_reports as dtr', function ($j) {
+                $j->on('dtr.production_date', '=', DB::raw('DATE(cc.production_datetime)'))
+                  ->on('dtr.shift', '=', 'cc.production_shift')
+                  ->on('dtr.lot_no', '=', 'cc.no_lot');
+            })
+            ->join('items as i', 'i.id', '=', 'cc.item_id')
+            ->join('standard_performance_tests as spt', 'spt.id', '=', 'dtr.standard_performance_test_id')
+            ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
+            ->whereNotNull('cc.no_lot')
+            ->where('cc.no_lot', '!=', '')
+            ->where('dtr.is_trial', false);
+        $this->applyHasAnyMeasurementConstraint($dtrQuery, 'dtr.');
+
+        $dtrCandidates = $dtrQuery->select([
+            'cc.id as target_id',
+            'i.name as name_a',
+            'i.part_number as pn_a',
+            'spt.part_name as name_b',
+            'spt.part_number as pn_b',
+        ])->get();
+        $this->collectMatchedTargetIds($dtrCandidates, $idSet);
+
+        return $this->connectedIdsCache['cross_cut'] = array_keys($idSet);
     }
 
     /**
