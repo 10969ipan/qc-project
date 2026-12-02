@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CrossCutPaintingChecksheet;
 use App\Models\Item;
+use App\Models\Plant;
 use App\Services\CrossCutPaintingChecksheetService;
 use App\Http\Requests\StoreCrossCutPaintingChecksheetRequest;
 use App\Http\Requests\UpdateCrossCutPaintingChecksheetRequest;
@@ -242,7 +243,14 @@ class CrossCutPaintingChecksheetController extends Controller
             return response()->json(['success' => false]);
         }
 
+        $plantInput = $request->input('plant') ?: auth()->user()?->plant_id;
+        $plantId = Plant::resolveId($plantInput);
+        if ($plantId && Plant::resolveCode($plantId) === 'total') {
+            $plantId = null;
+        }
+
         $lastUserActivity = CrossCutPaintingChecksheet::withoutGlobalScope('plant')
+            ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
             ->where('operator_initials', $operatorInitials)
             ->latest('id')
             ->first();

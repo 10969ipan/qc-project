@@ -15,13 +15,18 @@ use App\Models\CustomerClaimRecord;
 use App\Models\DoubleTapeChecksheet;
 use App\Models\PlatingChecksheet;
 use App\Models\Plant;
+use App\Models\User;
 use App\Helpers\ShiftHelper;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService extends BaseService
 {
+    private const OPERATOR_MAP_CACHE_KEY = 'dashboard_operator_map_v2';
+    private const FIELD_OPERATOR_ROLES = ['inspector', 'operator', 'leader', 'kashift', 'kashift_qc', 'karu_qc'];
+
     protected static array $tableColumnsCache = [];
 
     private function getTableColumns(string $table): array
@@ -60,16 +65,19 @@ class DashboardService extends BaseService
      */
     public function getLiveDashboardData(): array
     {
+        $karawangPlantId = $this->resolvePlantId('karawang');
         $productionMonitoring = $this->getProductionMonitoring('karawang');
+        $operatorMaps = $this->getOperatorMaps();
 
         // Build a compact, serializable structure for the station cards
-        $serializeStation = function ($item) {
+        $serializeStation = function ($item) use ($operatorMaps, $karawangPlantId) {
             if (!$item) return null;
             return [
                 'item_name'         => optional($item->item)->name,
                 'part_number'       => optional($item->item)->part_number,
                 'judgment'          => $item->judgment,
                 'operator_initials' => $item->operator_initials,
+                'operator_name'     => $this->resolveOperatorName($item->operator_initials, $item->plant_id ?: $karawangPlantId, $operatorMaps),
                 'created_at'        => $item->created_at?->format('H:i'),
             ];
         };
@@ -81,18 +89,7 @@ class DashboardService extends BaseService
         $lineStatuses    = $productionMonitoring['lineStatuses']->map($serializeStatus);
         $machineStatuses = $productionMonitoring['machineStatuses']->map($serializeStatus);
 
-        // Operator map (initials -> name)
-        $users = \App\Models\User::all();
-        $operatorMap = [];
-        foreach ($users as $u) {
-            $init = $u->initials;
-            if ($init) {
-                $operatorMap[$init] = $u->name;
-                $operatorMap[strtoupper($init)] = $u->name;
-                $operatorMap[strtolower($init)] = $u->name;
-                $operatorMap[ucfirst(strtolower($init))] = $u->name;
-            }
-        }
+        $operatorMap = $this->buildFlatOperatorMapForPlant($karawangPlantId, $operatorMaps);
 
         return [
             'timestamp'      => now()->toIso8601String(),
@@ -205,35 +202,186 @@ class DashboardService extends BaseService
         });
 
         $currentPlant = auth()->user()->plant?->name ?? 'unknown';
+        $monitoringPlantName = Plant::resolveName($resolvedMonitoringPlantId) ?: 'Karawang';
 
-        $operatorMap = Cache::remember('dashboard_operator_map', now()->addHours(1), function () {
-            $users = \App\Models\User::all();
-            $map = [];
-            foreach ($users as $u) {
-                $init = $u->initials;
-                if ($init) {
-                    $map[$init] = $u->name;
-                    $map[strtoupper($init)] = $u->name;
-                    $map[strtolower($init)] = $u->name;
-                    $map[ucfirst(strtolower($init))] = $u->name;
-                }
-                if ($u->name) {
-                    $map[$u->name] = $u->name;
-                    $nameParts = explode(' ', $u->name);
-                    if (count($nameParts) > 1) {
-                        $shortName = $nameParts[0] . ' ' . strtoupper(substr(end($nameParts), 0, 1));
-                        $map[$shortName] = $u->name;
-                    }
-                }
-            }
-            return $map;
-        });
+        $operatorMaps = $this->getOperatorMaps();
+        $monitoringData = $this->attachResolvedOperatorNames($monitoringData, $operatorMaps, $resolvedMonitoringPlantId);
+        $operatorMap = $this->buildFlatOperatorMapForPlant($resolvedMonitoringPlantId, $operatorMaps);
 
         return array_merge(
             $cachedStats,
             $monitoringData,
-            compact('currentPlant', 'operatorMap', 'isDualView')
+            compact('currentPlant', 'monitoringPlantName', 'operatorMap', 'isDualView')
         );
+    }
+
+    /**
+     * Build plant-scoped operator lookup maps so identical initials across different plants never collide.
+     */
+    private function getOperatorMaps(): array
+    {
+        self::trackDashboardCacheKey(self::OPERATOR_MAP_CACHE_KEY);
+
+        return Cache::remember(self::OPERATOR_MAP_CACHE_KEY, now()->addHours(1), function () {
+            $totalPlantId = Plant::resolveId('total');
+            $users = User::select(['id', 'name', 'initials', 'plant_id', 'role', 'is_active'])
+                ->orderBy('id')
+                ->get();
+
+            $byPlant = [];
+            $byPlantScores = [];
+            $shared = [];
+            $sharedScores = [];
+            $global = [];
+            $globalScores = [];
+
+            $putWithPriority = function (array &$bucket, array &$scores, string $key, string $name, int $priority): void {
+                if (!isset($scores[$key]) || $priority >= $scores[$key]) {
+                    $bucket[$key] = $name;
+                    $scores[$key] = $priority;
+                }
+            };
+
+            foreach ($users as $u) {
+                $name = trim((string) ($u->name ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+
+                $rawInitials = trim((string) ($u->getRawOriginal('initials') ?? ''));
+                $hasExplicitInitials = $rawInitials !== '';
+                $effectiveInitials = trim((string) ($u->initials ?? ''));
+
+                $basePriority = ($u->is_active ? 100 : 0)
+                    + (in_array($u->role, self::FIELD_OPERATOR_ROLES, true) ? 20 : 0);
+
+                $entries = [];
+                if ($effectiveInitials !== '') {
+                    $entries[strtoupper($effectiveInitials)] = $basePriority + ($hasExplicitInitials ? 50 : 10);
+                }
+
+                $upperName = strtoupper($name);
+                if (!isset($entries[$upperName])) {
+                    $entries[$upperName] = $basePriority + 5;
+                }
+
+                $nameParts = preg_split('/\s+/', $name);
+                if ($nameParts && count($nameParts) > 1) {
+                    $shortName = strtoupper($nameParts[0] . ' ' . substr(end($nameParts), 0, 1));
+                    if (!isset($entries[$shortName])) {
+                        $entries[$shortName] = $basePriority + 5;
+                    }
+                }
+
+                $isSharedPlant = empty($u->plant_id) || ($totalPlantId && $u->plant_id === $totalPlantId);
+
+                foreach ($entries as $key => $priority) {
+                    if ($isSharedPlant) {
+                        $putWithPriority($shared, $sharedScores, $key, $name, $priority);
+                    } else {
+                        $plantKey = (string) $u->plant_id;
+                        if (!isset($byPlant[$plantKey])) {
+                            $byPlant[$plantKey] = [];
+                            $byPlantScores[$plantKey] = [];
+                        }
+                        $putWithPriority($byPlant[$plantKey], $byPlantScores[$plantKey], $key, $name, $priority);
+                    }
+
+                    $putWithPriority($global, $globalScores, $key, $name, $priority);
+                }
+            }
+
+            return [
+                'by_plant' => $byPlant,
+                'shared'   => $shared,
+                'global'   => $global,
+            ];
+        });
+    }
+
+    private function resolveOperatorName(?string $initials, ?string $plantId, array $operatorMaps): string
+    {
+        $raw = trim((string) ($initials ?? ''));
+        if ($raw === '') {
+            return '-';
+        }
+
+        $key = strtoupper($raw);
+
+        if (!empty($plantId)) {
+            $plantKey = (string) $plantId;
+            if (isset($operatorMaps['by_plant'][$plantKey][$key])) {
+                return $operatorMaps['by_plant'][$plantKey][$key];
+            }
+            if (isset($operatorMaps['shared'][$key])) {
+                return $operatorMaps['shared'][$key];
+            }
+            return $raw;
+        }
+
+        return $operatorMaps['global'][$key] ?? $raw;
+    }
+
+    private function buildFlatOperatorMapForPlant(?string $plantId, array $operatorMaps): array
+    {
+        $source = !empty($plantId)
+            ? array_merge($operatorMaps['shared'] ?? [], $operatorMaps['by_plant'][(string) $plantId] ?? [])
+            : ($operatorMaps['global'] ?? []);
+
+        $flat = [];
+        foreach ($source as $upperKey => $name) {
+            $flat[$upperKey] = $name;
+            $flat[strtolower($upperKey)] = $name;
+            $flat[ucfirst(strtolower($upperKey))] = $name;
+        }
+
+        return $flat;
+    }
+
+    private function attachResolvedOperatorNames(array $monitoringData, array $operatorMaps, ?string $defaultPlantId): array
+    {
+        $applyToCollection = function ($items, ?string $fallbackPlantId) use ($operatorMaps): void {
+            if (!$items instanceof Collection) {
+                return;
+            }
+            foreach ($items as $record) {
+                if (is_object($record)) {
+                    $record->resolved_operator_name = $this->resolveOperatorName(
+                        $record->operator_initials ?? null,
+                        $record->plant_id ?? $fallbackPlantId,
+                        $operatorMaps
+                    );
+                }
+            }
+        };
+
+        $jakartaPlantId = $this->resolvePlantId('jakarta');
+        $karawangPlantId = $this->resolvePlantId('karawang');
+
+        if (!empty($monitoringData['productionJakarta'])) {
+            $applyToCollection($monitoringData['productionJakarta']['activeLines'] ?? null, $jakartaPlantId);
+            $applyToCollection($monitoringData['productionJakarta']['activeMachines'] ?? null, $jakartaPlantId);
+        }
+
+        if (!empty($monitoringData['productionKarawang'])) {
+            $applyToCollection($monitoringData['productionKarawang']['activeLines'] ?? null, $karawangPlantId);
+            $applyToCollection($monitoringData['productionKarawang']['activeMachines'] ?? null, $karawangPlantId);
+        }
+
+        foreach (['activeLines', 'activeMachines', 'activePlating', 'activePainting', 'activeCrossCutPlating', 'activeCrossCutPainting'] as $key) {
+            $applyToCollection($monitoringData[$key] ?? null, $defaultPlantId);
+        }
+
+        if (!empty($monitoringData['latestDoubleTape']) && is_object($monitoringData['latestDoubleTape'])) {
+            $record = $monitoringData['latestDoubleTape'];
+            $record->resolved_operator_name = $this->resolveOperatorName(
+                $record->operator_initials ?? null,
+                $record->plant_id ?? $defaultPlantId,
+                $operatorMaps
+            );
+        }
+
+        return $monitoringData;
     }
 
     /**
@@ -641,12 +789,19 @@ class DashboardService extends BaseService
         } catch (\Throwable $e) {}
     }
 
+    public static function clearOperatorMapCache(): void
+    {
+        Cache::forget('dashboard_operator_map');
+        Cache::forget(self::OPERATOR_MAP_CACHE_KEY);
+    }
+
     /**
      * Clear all cached dashboard statistics and monitoring data on-demand.
      */
     public static function clearDashboardCache(): void
     {
         Cache::forget('dashboard_ng_rate_data_30d');
+        self::clearOperatorMapCache();
         
         try {
             $activeKeys = Cache::get('active_dashboard_cache_keys', []);

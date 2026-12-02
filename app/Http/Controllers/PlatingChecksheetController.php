@@ -647,7 +647,14 @@ class PlatingChecksheetController extends Controller
             return response()->json(['success' => false]);
         }
 
+        $plantInput = $request->input('plant') ?: auth()->user()?->plant_id;
+        $plantId = Plant::resolveId($plantInput);
+        if ($plantId && Plant::resolveCode($plantId) === 'total') {
+            $plantId = null;
+        }
+
         $lastUserActivity = PlatingChecksheet::withoutGlobalScope('plant')
+            ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
             ->where('operator_initials', $operatorInitials)
             ->latest('id')
             ->first();
@@ -657,6 +664,7 @@ class PlatingChecksheetController extends Controller
         $lastItemActivity = null;
         if ($itemId) {
             $lastItemActivity = PlatingChecksheet::withoutGlobalScope('plant')
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
                 ->where('item_id', $itemId)
                 ->where('operator_initials', $operatorInitials)
                 ->latest('id')

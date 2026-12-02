@@ -277,7 +277,7 @@
                                     // Meja is ONLY active if running and NOT in alarm state
                                     $isActive = ($data && !$isTrouble && !$isMaintenance && !$isStopped);
                                     
-                                    $qcName = ($isActive && isset($operatorMap[$data->operator_initials])) ? $operatorMap[$data->operator_initials] : ($data->operator_initials ?? '-');
+                                    $qcName = $isActive ? ($data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-') : '-';
                                     
                                     $statusText = 'IDLE';
                                     if ($isTrouble) $statusText = 'TROUBLE';
@@ -374,7 +374,7 @@
                                     $isMaintenance = ($isManualActive && $manualStatus->status === 'maintenance');
                                     $isStopped = ($isManualActive && $manualStatus->status === 'stopped');
                                     $isActive = ($data && !$isManualActive);
-                                    $qcName = ($isActive && isset($operatorMap[$data->operator_initials])) ? $operatorMap[$data->operator_initials] : ($data->operator_initials ?? '-');
+                                    $qcName = $isActive ? ($data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-') : '-';
                                 @endphp
                                 <div class="station-card flex flex-col p-3 bg-white border-2 border-slate-100 rounded-2xl shadow-sm h-full min-h-0 overflow-hidden" data-station-type="mesin" data-station-id="{{ $i }}">
                                     <div class="flex justify-between items-center mb-1 border-b border-slate-50 pb-1">
@@ -486,7 +486,7 @@
                                     $isMaintenance = ($manualStatus && $manualStatus->status === 'maintenance');
                                     $isStopped = ($manualStatus && $manualStatus->status === 'stopped');
                                     $isActive = ($data && !$isTrouble && !$isMaintenance && !$isStopped);
-                                    $qcName = ($isActive && isset($operatorMap[$data->operator_initials])) ? $operatorMap[$data->operator_initials] : ($data->operator_initials ?? '-');
+                                    $qcName = $isActive ? ($data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-') : '-';
                                 @endphp
                                 <div class="station-card flex flex-col p-3.5 bg-white border-2 border-slate-100 rounded-2xl shadow-sm h-full min-h-0 overflow-hidden" data-station-type="meja" data-station-id="{{ $i }}">
                                     <div class="flex justify-between items-center mb-1.5 border-b border-slate-50 pb-1.5">
@@ -919,7 +919,7 @@
                     const isActive = (item && !isManualActive);
                     
                     if (isActive) {
-                        const qcName = operatorMap[item.operator_initials?.toUpperCase()] || item.operator_initials || '-';
+                        const qcName = item.operator_name || operatorMap[item.operator_initials?.toUpperCase()] || item.operator_initials || '-';
                         const judgmentColor = item.judgment === 'OK' ? 'text-green-600' : 'text-red-600';
                         const progressColor = item.judgment === 'OK' ? 'bg-green-500' : 'bg-red-500';
                         

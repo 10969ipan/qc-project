@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CrossCutChecksheet;
 use App\Models\Item;
+use App\Models\Plant;
 use App\Services\CrossCutChecksheetService;
 use App\Http\Requests\StoreCrossCutChecksheetRequest;
 use App\Http\Requests\UpdateCrossCutChecksheetRequest;
@@ -277,7 +278,14 @@ class CrossCutChecksheetController extends Controller
             return response()->json(['success' => false]);
         }
 
+        $plantInput = $request->input('plant') ?: auth()->user()?->plant_id;
+        $plantId = Plant::resolveId($plantInput);
+        if ($plantId && Plant::resolveCode($plantId) === 'total') {
+            $plantId = null;
+        }
+
         $lastUserActivity = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
             ->where('operator_initials', $operatorInitials)
             ->latest('id')
             ->first();

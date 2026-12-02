@@ -14,6 +14,7 @@ use App\Helpers\ActivityLogger;
 use App\Models\GeneralSetting;
 use App\Models\NextProcess;
 use App\Models\MeasuringTool;
+use App\Services\DashboardService;
 
 class SettingsController extends Controller
 {
@@ -159,6 +160,7 @@ class SettingsController extends Controller
             'initials' => $request->initials,
         ]);
 
+        DashboardService::clearOperatorMapCache();
         ActivityLogger::log('created', $user, "Menambahkan user baru: {$user->name} ({$user->role})");
 
         return response()->json([
@@ -193,6 +195,7 @@ class SettingsController extends Controller
         }
 
         $user->update($data);
+        DashboardService::clearOperatorMapCache();
 
         // ponytail: track only actually changed fields
         $changes = [];
@@ -247,6 +250,7 @@ class SettingsController extends Controller
         $user = User::findOrFail($id);
         ActivityLogger::log('deleted', $user, "Menghapus user: {$user->name}");
         $user->delete();
+        DashboardService::clearOperatorMapCache();
 
         return response()->json([
             'status' => 'success',
@@ -263,6 +267,7 @@ class SettingsController extends Controller
         $oldStatus = $user->is_active ? 'aktif' : 'non-aktif';
         $user->is_active = $request->input('is_active');
         $user->save();
+        DashboardService::clearOperatorMapCache();
 
         $newStatus = $user->is_active ? 'aktif' : 'non-aktif';
         ActivityLogger::log('status_toggle', $user, "Mengubah status user {$user->name} menjadi {$newStatus}", [
@@ -372,6 +377,7 @@ class SettingsController extends Controller
             }
             DB::commit();
             fclose($handle);
+            DashboardService::clearOperatorMapCache();
 
             ActivityLogger::log('updated', null, "Melakukan import/update user secara massal ({$importCount} baru, {$updateCount} diperbarui)");
 

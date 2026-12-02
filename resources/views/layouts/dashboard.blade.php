@@ -641,7 +641,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                         data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}" @endif
@@ -718,7 +718,7 @@
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
                                                     <span class="text-slate-500 dark:text-slate-400">QC</span>
                                                     <span
-                                                        class="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                        class="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                 </div>
                                                 <div>
                                                     <div class="flex justify-between text-[0.5rem] mb-1 font-medium">
@@ -798,7 +798,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                         data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}" @endif
@@ -878,7 +878,7 @@
                                                         class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                         <span class="material-icons-round text-[0.45rem]">person</span>
                                                         <span
-                                                            class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                            class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -959,7 +959,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                             data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}"
@@ -1043,7 +1043,7 @@
                                                         class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                         <span class="material-icons-round text-[0.65rem]">person</span>
                                                         <span
-                                                            class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                            class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -1125,7 +1125,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                             data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}"
@@ -1209,7 +1209,7 @@
                                                         class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                         <span class="material-icons-round text-[0.65rem]">person</span>
                                                         <span
-                                                            class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                            class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -1303,7 +1303,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                         data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}" @endif
@@ -1383,7 +1383,7 @@
                                                         class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                         <span class="material-icons-round text-[0.65rem]">person</span>
                                                         <span
-                                                            class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                            class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -1474,7 +1474,7 @@
                                             data-total-qty="{{ $data->total_qty ?? '-' }}"
                                             data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                             data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                            data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                            data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                             data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                             data-shift="{{ $data->shift ?? '-' }}"
                                             data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}"
@@ -1558,7 +1558,7 @@
                                                         class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                         <span class="material-icons-round text-[0.65rem]">person</span>
                                                         <span
-                                                            class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                            class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -1606,7 +1606,7 @@
                                             style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-layer-group"></i></div>
                                         <div>
                                             <h6 class="modern-card-title">PRODUKSI PLATING, PAINTING & DOUBLE TAPE</h6><small
-                                                class="text-muted">Monitoring {{ ucfirst($currentPlant ?? 'Karawang') }}</small>
+                                                class="text-muted">Monitoring {{ ucfirst($monitoringPlantName ?? $currentPlant ?? 'Karawang') }}</small>
                                         </div>
                                     </div>
                                     @php
@@ -1678,7 +1678,7 @@
                                                         data-total-qty="{{ $latestData->total_qty ?? '-' }}"
                                                         data-sampling-qty="{{ $latestData->sampling_qty ?? '-' }}"
                                                         data-ok-count="{{ $latestData->total_ok ?? '-' }}" data-ng-count="{{ $latestData->total_ng ?? '-' }}"
-                                                        data-operator="{{ $operatorMap[$latestData->operator_initials] ?? $latestData->operator_initials ?? '-' }}"
+                                                        data-operator="{{ $latestData->resolved_operator_name ?? $operatorMap[$latestData->operator_initials] ?? $latestData->operator_initials ?? '-' }}"
                                                         data-date="{{ $latestData->date ?? ($latestData->production_datetime ? \Carbon\Carbon::parse($latestData->production_datetime)->format('Y-m-d') : null) ? \Carbon\Carbon::parse($latestData->date ?? $latestData->production_datetime)->format('d/m/Y') : '-' }}"
                                                         data-shift="{{ $latestData->shift ?? $latestData->production_shift ?? '-' }}"
                                                     data-time="{{ $latestData->created_at ? $latestData->created_at->format('H:i') : '-' }}" @endif
@@ -1725,7 +1725,7 @@
                                                                 <span class="text-slate-500 dark:text-slate-400">QC</span>
                                                                 <div class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                                     <span class="material-icons-round text-[0.45rem]">person</span>
-                                                                    <span class="truncate max-w-[120px]">{{ $operatorMap[$latestData->operator_initials] ?? $latestData->operator_initials ?? '-' }}</span>
+                                                                    <span class="truncate max-w-[120px]">{{ $latestData->resolved_operator_name ?? $operatorMap[$latestData->operator_initials] ?? $latestData->operator_initials ?? '-' }}</span>
                                                                 </div>
                                                             </div>
                                                             <div>
@@ -1768,7 +1768,7 @@
                                                     data-total-qty="{{ $data->total_qty ?? '-' }}"
                                                     data-sampling-qty="{{ $data->sampling_qty ?? '-' }}"
                                                     data-ok-count="{{ $data->total_ok ?? '-' }}" data-ng-count="{{ $data->total_ng ?? '-' }}"
-                                                    data-operator="{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
+                                                    data-operator="{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}"
                                                     data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                                     data-shift="{{ $data->shift ?? '-' }}"
                                                 data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}" @endif
@@ -1813,7 +1813,7 @@
                                                             <span class="text-slate-500 dark:text-slate-400">QC</span>
                                                             <div class="flex items-center gap-1 bg-gray-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-medium text-slate-700 dark:text-slate-300">
                                                                 <span class="material-icons-round text-[0.45rem]">person</span>
-                                                                <span class="truncate max-w-[120px]">{{ $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
+                                                                <span class="truncate max-w-[120px]">{{ $data->resolved_operator_name ?? $operatorMap[$data->operator_initials] ?? $data->operator_initials ?? '-' }}</span>
                                                             </div>
                                                         </div>
                                                         <div>
