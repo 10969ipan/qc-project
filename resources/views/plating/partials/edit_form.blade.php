@@ -19,7 +19,7 @@
         <div class="row align-items-center">
             <div class="col-md-9">
                 <div class="small text-muted font-weight-bold text-uppercase mb-1">
-                    <i class="fas fa-barcode mr-1"></i> Informasi Traceability (QR Code)
+                    <i class="fas fa-barcode mr-1"></i> Traceability Information (QR Code)
                 </div>
                 <div class="small text-dark font-italic text-truncate mb-1" title="{{ $checksheet->qrcode }}">
                     <strong>Raw QR:</strong> {{ \Illuminate\Support\Str::limit($checksheet->qrcode, 80) }}
@@ -56,14 +56,14 @@
             <div class="card shadow-sm h-100 border-0 border-top-primary" style="border-top-width: 3px !important;">
                 <div class="card-header bg-white py-2">
                     <h6 class="m-0 font-weight-bold text-primary small">
-                        <i class="fas fa-info-circle mr-1"></i> Data Identitas & Produksi
+                        <i class="fas fa-info-circle mr-1"></i> Identity &amp; Production Data
                     </h6>
                 </div>
                 <div class="card-body py-3">
                     <div class="form-group mb-3">
                         <label class="small font-weight-bold text-gray-700">Item Part <span class="text-danger">*</span></label>
                         <select name="item_id" id="item_id_edit" class="form-control form-control-sm select2-standard" data-field-name="Item Part" required>
-                            <option value="" disabled>Pilih Item Part</option>
+                            <option value="" disabled>Select Item Part</option>
                             @foreach($items as $item)
                                 <option value="{{ $item->id }}" {{ $checksheet->item_id == $item->id ? 'selected' : '' }}
                                     data-part-number="{{ $item->part_number }}"
@@ -80,11 +80,11 @@
                         <div class="col-md-6 border-right">
                             <label class="x-small font-weight-bold text-primary text-uppercase mb-1">Injection <span class="text-danger">*</span></label>
                             <div class="form-group mb-2">
-                                <input type="date" name="injection_date" class="form-control form-control-sm" data-field-name="Tanggal Injection"
+                                <input type="date" name="injection_date" class="form-control form-control-sm" data-field-name="Injection Date"
                                     value="{{ $checksheet->injection_date ? $checksheet->injection_date->format('Y-m-d') : '' }}" required>
                             </div>
                             <div class="form-group mb-2">
-                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Shift Injection" required>
+                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Injection Shift" required>
                                     <option value="">Shift</option>
                                     <option value="1" {{ $checksheet->injection_shift == '1' ? 'selected' : '' }}>1</option>
                                     <option value="2" {{ $checksheet->injection_shift == '2' ? 'selected' : '' }}>2</option>
@@ -92,20 +92,20 @@
                                 </select>
                             </div>
                             <div class="form-group mb-0">
-                                <input type="text" name="injection_initials" class="form-control form-control-sm text-center" data-field-name="Inisial Injection"
-                                    value="{{ $checksheet->injection_initials ?? '' }}" placeholder="Inisial Injection"
+                                <input type="text" name="injection_initials" class="form-control form-control-sm text-center" data-field-name="Injection Initials"
+                                    value="{{ $checksheet->injection_initials ?? '' }}" placeholder="Injection Initials"
                                     style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <label class="x-small font-weight-bold text-info text-uppercase mb-1">Plating <span class="text-danger">*</span></label>
                             <div class="form-group mb-2">
-                                <input type="date" name="plating_date" class="form-control form-control-sm" data-field-name="Tanggal Plating"
+                                <input type="date" name="plating_date" class="form-control form-control-sm" data-field-name="Plating Date"
                                     value="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}" required>
                             </div>
                             <div class="row no-gutters">
                                 <div class="col-4 pr-1">
-                                    <select name="plating_shift" class="form-control form-control-sm" data-field-name="Shift Plating" required>
+                                    <select name="plating_shift" class="form-control form-control-sm" data-field-name="Plating Shift" required>
                                         <option value="">Shf</option>
                                         <option value="1" {{ $checksheet->plating_shift == '1' ? 'selected' : '' }}>1</option>
                                         <option value="2" {{ $checksheet->plating_shift == '2' ? 'selected' : '' }}>2</option>
@@ -114,10 +114,10 @@
                                 </div>
                                 <div class="col-8">
                                     <input type="text" name="no_lot" id="editNoLotInput" class="form-control form-control-sm font-weight-bold"
-                                        data-field-name="No Lot" inputmode="numeric" pattern="[0-9]*"
+                                        data-field-name="Lot No" inputmode="numeric" pattern="[0-9]*"
                                         data-check-lot-url="{{ route('plating.check_lot_conflict') }}"
                                         data-ignore-id="{{ $checksheet->id }}"
-                                        placeholder="No Lot (Angka)" value="{{ $checksheet->no_lot }}" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
+                                        placeholder="Lot No (Numeric)" value="{{ $checksheet->no_lot }}" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                                 </div>
                             </div>
                         </div>
@@ -126,15 +126,15 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label class="small font-weight-bold text-gray-700">Tanggal Quality <span class="text-danger">*</span></label>
-                                <input type="date" name="date" id="date_edit" class="form-control form-control-sm" data-field-name="Tanggal Quality"
+                                <label class="small font-weight-bold text-gray-700">Quality Date <span class="text-danger">*</span></label>
+                                <input type="date" name="date" id="date_edit" class="form-control form-control-sm" data-field-name="Quality Date"
                                     value="{{ \Carbon\Carbon::parse($checksheet->date)->format('Y-m-d') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label class="small font-weight-bold text-gray-700">Shift Quality <span class="text-danger">*</span></label>
-                                <select name="shift" id="shift_edit" class="form-control form-control-sm" data-field-name="Shift Quality" required>
+                                <label class="small font-weight-bold text-gray-700">Quality Shift <span class="text-danger">*</span></label>
+                                <select name="shift" id="shift_edit" class="form-control form-control-sm" data-field-name="Quality Shift" required>
                                     <option value="1" {{ $checksheet->shift == '1' ? 'selected' : '' }}>Shift 1</option>
                                     <option value="2" {{ $checksheet->shift == '2' ? 'selected' : '' }}>Shift 2</option>
                                     <option value="3" {{ $checksheet->shift == '3' ? 'selected' : '' }}>Shift 3</option>
@@ -146,20 +146,20 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label class="small font-weight-bold text-gray-700">Meja <span class="text-danger">*</span></label>
-                                <select name="line" id="line_edit" class="form-control form-control-sm" data-field-name="Meja" required>
-                                    <option value="">Pilih Meja</option>
+                                <label class="small font-weight-bold text-gray-700">Line <span class="text-danger">*</span></label>
+                                <select name="line" id="line_edit" class="form-control form-control-sm" data-field-name="Line" required>
+                                    <option value="">Select Line</option>
                                     @foreach (range(1, 15) as $num)
-                                        <option value="{{ $num }}" {{ $checksheet->line == $num ? 'selected' : '' }}>Meja {{ $num }}</option>
+                                        <option value="{{ $num }}" {{ $checksheet->line == $num ? 'selected' : '' }}>Line {{ $num }}</option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label class="small font-weight-bold text-gray-700">Inisial Operator QC <span class="text-danger">*</span></label>
-                                <input type="text" name="operator_initials" id="operator_initials_edit" class="form-control form-control-sm text-uppercase" data-field-name="Inisial Operator QC"
-                                    value="{{ $checksheet->operator_initials }}" placeholder="Inisial..." required>
+                                <label class="small font-weight-bold text-gray-700">QC Operator Initials <span class="text-danger">*</span></label>
+                                <input type="text" name="operator_initials" id="operator_initials_edit" class="form-control form-control-sm text-uppercase" data-field-name="QC Operator Initials"
+                                    value="{{ $checksheet->operator_initials }}" placeholder="Initials..." required>
                             </div>
                         </div>
                     </div>
@@ -168,7 +168,7 @@
                     <div class="form-group mb-3 text-primary">
                         <label class="small font-weight-bold">Inspector (System User)</label>
                         <select name="user_id" id="user_id_edit" class="form-control form-control-sm border-primary">
-                            <option value="">-- Pertahankan User Saat Ini --</option>
+                            <option value="">-- Keep Current User --</option>
                             @foreach($users as $user)
                                 <option value="{{ $user->id }}" {{ $checksheet->user_id == $user->id ? 'selected' : '' }}>
                                     {{ $user->name }} ({{ $user->initials }})
@@ -179,9 +179,9 @@
                     @endif
 
                     <div class="form-group mb-0">
-                        <label class="small font-weight-bold text-gray-700">Keterangan / Remarks</label>
+                        <label class="small font-weight-bold text-gray-700">Description / Remarks</label>
                         <textarea name="remarks" id="remarks_edit" class="form-control form-control-sm" rows="2" 
-                            placeholder="Catatan tambahan...">{{ $checksheet->remarks }}</textarea>
+                            placeholder="Additional remarks...">{{ $checksheet->remarks }}</textarea>
                     </div>
                 </div>
             </div>
@@ -192,7 +192,7 @@
             <div class="card shadow-sm h-100 border-0 border-top-success" style="border-top-width: 3px !important;">
                 <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
                     <h6 class="m-0 font-weight-bold text-success small">
-                        <i class="fas fa-check-double mr-1"></i> Hasil Pemeriksaan (AQL 0.65)
+                        <i class="fas fa-check-double mr-1"></i> Inspection Result (AQL 0.65)
                     </h6>
                     <div id="editJudgmentBadge" class="badge badge-{{ $checksheet->judgment == 'OK' ? 'success' : 'danger' }} px-3 py-1">
                         {{ $checksheet->judgment }}
@@ -212,10 +212,11 @@
                         </div>
                     </div>
 
-                    <div class="row mb-4">
+                    <div class="row mb-3">
                         <div class="col-6 border-right">
                             <label class="small font-weight-bold text-success">Total OK</label>
                             <input type="number" name="total_ok" id="total_ok_edit" class="form-control form-control-sm font-weight-bold text-success border-success"
+                                data-qty-from-balance="{{ (int) ($checksheet->qty_from_balance ?? 0) }}"
                                 value="{{ $checksheet->total_ok }}" readonly>
                         </div>
                         <div class="col-6">
@@ -225,12 +226,33 @@
                         </div>
                     </div>
 
+                    @if(empty($checksheet->qrcode))
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <label class="small font-weight-bold text-dark">Balance Part (pcs)</label>
+                            <input type="number" name="qty_leftover_out" id="qty_leftover_out_edit" class="form-control form-control-sm font-weight-bold"
+                                min="0" value="{{ $checksheet->qty_leftover_out ?? 0 }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="small font-weight-bold text-dark">Merged Balance Part</label>
+                            <div class="form-control form-control-sm bg-light font-weight-bold text-dark">
+                                +{{ (int) ($checksheet->qty_from_balance ?? 0) }} pcs
+                            </div>
+                            @if($checksheet->balanceUsages->isNotEmpty())
+                                <small class="text-muted d-block mt-1">
+                                    Source Lot: {{ $checksheet->balanceUsages->map(fn($u) => $u->source_no_lot . ' (' . $u->qty_used . ')')->implode(', ') }}
+                                </small>
+                            @endif
+                        </div>
+                    </div>
+                    @endif
+
                     <!-- Defect List -->
                     <div class="bg-gray-100 p-3 rounded border mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="small font-weight-bold text-dark mb-0">Daftar Defect (NG)</label>
+                            <label class="small font-weight-bold text-dark mb-0">Defect List (NG)</label>
                             <button type="button" id="editAddDefectBtn" class="btn btn-primary btn-xs">
-                                <i class="fas fa-plus"></i> Tambah
+                                <i class="fas fa-plus"></i> Add
                             </button>
                         </div>
                         <div id="editDefectContainer">
@@ -239,7 +261,7 @@
                                     <div class="row no-gutters mb-2 defect-row align-items-center shadow-sm bg-white p-1 rounded">
                                         <div class="col-7 pr-1">
                                             <select class="form-control form-control-sm defect-select font-weight-bold" name="defect_types[]">
-                                                <option value="">-- Pilih Defect --</option>
+                                                <option value="">-- Select Defect --</option>
                                                 @php
                                                     $itemDefects = $checksheet->item->defects ?? [];
                                                 @endphp
@@ -259,7 +281,7 @@
                                 @endforeach
                             @else
                                 <div id="noDefectMsg" class="text-center py-2 small text-muted font-italic">
-                                    Belum ada defect yang ditambahkan
+                                    No defects added yet
                                 </div>
                             @endif
                         </div>
@@ -268,9 +290,9 @@
                     <!-- Judgment & Next Process -->
                     <div id="editNextProsesGroup" style="{{ $checksheet->judgment == 'NG' ? '' : 'display: none;' }}">
                         <div class="form-group mb-0 p-2 border border-danger rounded bg-white">
-                            <label class="small font-weight-bold text-danger">Next Proses <span class="text-danger">*</span></label>
-                            <select name="next_proses" id="next_proses_edit" class="form-control form-control-sm border-danger" data-field-name="Next Proses">
-                                <option value="">-- Pilih Next Proses --</option>
+                            <label class="small font-weight-bold text-danger">Next Process <span class="text-danger">*</span></label>
+                            <select name="next_proses" id="next_proses_edit" class="form-control form-control-sm border-danger" data-field-name="Next Process">
+                                <option value="">-- Select Next Process --</option>
                                 @foreach($nextProcesses as $opt)
                                     <option value="{{ $opt->name }}" {{ $checksheet->next_proses == $opt->name ? 'selected' : '' }}>{{ $opt->name }}</option>
                                 @endforeach
@@ -288,9 +310,9 @@
     </div>
 
     <div class="modal-footer px-0 pb-0">
-        <button type="button" class="btn btn-secondary btn-sm px-4 shadow-sm" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-secondary btn-sm px-4 shadow-sm" data-dismiss="modal">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm font-weight-bold">
-            <i class="fas fa-save mr-1"></i> Simpan Perubahan
+            <i class="fas fa-save mr-1"></i> Save Changes
         </button>
     </div>
 </form>
@@ -300,13 +322,14 @@
         if (typeof jQuery === 'undefined') return;
         
         (function($) {
-            // Plating uses 100% check (Sampling = Total Qty)
+            // Plating uses 100% check (Sampling = Total Qty; Total OK includes merged Balance Part)
             function updateJudgment() {
                 const totalQty = parseInt($('#total_qty_edit').val()) || 0;
                 const totalNg = parseInt($('#total_ng_edit').val()) || 0;
+                const qtyFromBalance = parseInt($('#total_ok_edit').data('qty-from-balance')) || 0;
                 
                 $('#sampling_qty_edit').val(totalQty);
-                $('#total_ok_edit').val(Math.max(0, totalQty - totalNg));
+                $('#total_ok_edit').val(Math.max(0, totalQty + qtyFromBalance - totalNg));
 
                 // Standard and Autojudgment logic
                 const judgment = totalNg === 0 ? 'OK' : 'NG';
@@ -347,7 +370,7 @@
 
                 $('.defect-select').each(function() {
                     const currentVal = $(this).val();
-                    let html = '<option value="">-- Pilih Defect --</option>';
+                    let html = '<option value="">-- Select Defect --</option>';
                     defects.forEach(d => {
                         html += `<option value="${d}" ${d === currentVal ? 'selected' : ''}>${d}</option>`;
                     });
@@ -363,7 +386,7 @@
                 const row = $('<div class="row no-gutters mb-2 defect-row align-items-center shadow-sm bg-white p-1 rounded">' +
                     '<div class="col-7 pr-1">' +
                     '<select class="form-control form-control-sm defect-select font-weight-bold" name="defect_types[]">' +
-                    '<option value="">-- Pilih Defect --</option>' +
+                    '<option value="">-- Select Defect --</option>' +
                     '</select>' +
                     '</div>' +
                     '<div class="col-4 pr-1">' +

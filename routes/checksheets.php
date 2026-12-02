@@ -13,6 +13,7 @@ use App\Http\Controllers\IncomingSubPartController;
 use App\Http\Controllers\IncomingExportController;
 use App\Http\Controllers\IncomingChemicalController;
 use App\Http\Controllers\PlatingChecksheetController;
+use App\Http\Controllers\PlatingBalanceController;
 use App\Http\Controllers\PaintingChecksheetController;
 use App\Http\Controllers\DoubleTapeChecksheetController;
 use App\Http\Controllers\PlatingScanController;
@@ -198,6 +199,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/plating/next-no-lot', [PlatingChecksheetController::class, 'getAutoNoLot'])->name('plating.next_no_lot');
     Route::get('/api/plating/last-data', [PlatingChecksheetController::class, 'getLastData'])->name('plating.last_data');
     Route::get('/api/plating/check-lot-conflict', [PlatingChecksheetController::class, 'checkLotConflict'])->name('plating.check_lot_conflict');
+    Route::get('/api/plating/balances/open', [PlatingBalanceController::class, 'getOpenByItem'])->name('plating.balances.open');
+    Route::get('/report/plating-checksheets/balances', [PlatingBalanceController::class, 'indexOpen'])->name('plating.balances.index');
+    Route::get('/report/plating-checksheets/balances/print', [PlatingBalanceController::class, 'printView'])->name('plating.balances.print');
+    Route::put('/report/plating-checksheets/balances/{id}', [PlatingBalanceController::class, 'updateOrVoid'])->name('plating.balances.update');
+    Route::get('/report/plating-checksheets/balance-logs', [PlatingBalanceController::class, 'logs'])->name('plating.balances.logs');
 
     // Special routes for Painting
     Route::get('/api/painting/next-no-lot', [PaintingChecksheetController::class, 'getAutoNoLot'])->name('painting.next_no_lot');

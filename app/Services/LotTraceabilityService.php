@@ -6,7 +6,9 @@ use App\Helpers\AppMenu;
 use App\Models\CrossCutChecksheet;
 use App\Models\DurabilityThicknessReport;
 use App\Models\Plant;
+use App\Models\PlatingBalanceUsage;
 use App\Models\PlatingChecksheet;
+use App\Models\PlatingPartBalance;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -530,6 +532,66 @@ class LotTraceabilityService
             ->filter(fn (array $formatted) => !empty($formatted['tests']))
             ->values();
 
+        $upstreamBalances = [];
+        $platingIds = $rawPlating->pluck('id')->all();
+        if (!empty($platingIds)) {
+            $upstreamBalances = PlatingBalanceUsage::whereIn('target_checksheet_id', $platingIds)
+                ->orderBy('id', 'asc')
+                ->get()
+                ->map(fn (PlatingBalanceUsage $u) => [
+                    'source_no_lot' => (string) $u->source_no_lot,
+                    'source_plating_date' => $u->source_plating_date ? $u->source_plating_date->format('d/m/Y') : '-',
+                    'source_plating_date_iso' => $u->source_plating_date ? $u->source_plating_date->format('Y-m-d') : '',
+                    'source_plating_shift' => (string) $u->source_plating_shift,
+                    'qty_used' => (int) $u->qty_used,
+                    'detail_url' => ($canOpenPlating && $u->source_checksheet_id)
+                        ? route('plating.index', ['plant' => 'karawang', 'id' => $u->source_checksheet_id])
+                        : null,
+                ])
+                ->values()
+                ->all();
+        }
+
+        $downstreamBalances = PlatingPartBalance::withoutGlobalScope('plant')
+            ->with([
+                'item' => fn ($q) => $q->withoutGlobalScope('plant'),
+                'usages.targetChecksheet:id,date,plating_date,plating_shift,no_lot,operator_initials,judgment',
+            ])
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('plating_date', $normDate)
+            ->where('plating_shift', $normShift)
+            ->where('no_lot', $normLot)
+            ->get()
+            ->filter(fn (PlatingPartBalance $b) =>
+                $this->isPartNameCompatible($partName, $b->item?->name)
+                && $this->isPartNumberMatch($partNumber, $b->item?->part_number)
+            )
+            ->map(function (PlatingPartBalance $b) use ($canOpenPlating) {
+                return [
+                    'qty_awal_sisa' => (int) $b->qty_awal_sisa,
+                    'qty_sisa' => (int) $b->qty_sisa,
+                    'status' => (string) $b->status,
+                    'usages' => $b->usages->map(function (PlatingBalanceUsage $u) use ($canOpenPlating) {
+                        $tc = $u->targetChecksheet;
+                        return [
+                            'target_no_lot' => (string) ($tc?->no_lot ?? '-'),
+                            'target_plating_date' => $tc?->plating_date ? $tc->plating_date->format('d/m/Y') : '-',
+                            'target_plating_date_iso' => $tc?->plating_date ? $tc->plating_date->format('Y-m-d') : '',
+                            'target_plating_shift' => (string) ($tc?->plating_shift ?? '-'),
+                            'check_date' => $tc?->date ? $tc->date->format('d/m/Y') : '-',
+                            'operator_initials' => (string) ($tc?->operator_initials ?? '-'),
+                            'qty_used' => (int) $u->qty_used,
+                            'judgment' => (string) ($tc?->judgment ?? '-'),
+                            'detail_url' => ($canOpenPlating && $tc)
+                                ? route('plating.index', ['plant' => 'karawang', 'id' => $tc->id])
+                                : null,
+                        ];
+                    })->values()->all(),
+                ];
+            })
+            ->values()
+            ->all();
+
         return [
             'meta' => [
                 'date' => $normDate,
@@ -542,6 +604,8 @@ class LotTraceabilityService
             'plating_checksheets' => $platingChecksheets,
             'cross_cut_checksheets' => $crossCutChecksheets,
             'durability_reports' => $durabilityReports,
+            'upstream_balances' => $upstreamBalances,
+            'downstream_usages' => $downstreamBalances,
         ];
     }
 

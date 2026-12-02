@@ -74,6 +74,11 @@ class UpdatePlatingChecksheetRequest extends FormRequest
             'jam_after' => 'nullable|string',
             'defect_types' => 'nullable|array',
             'defect_quantities' => 'nullable|array',
+            'qty_leftover_out' => 'nullable|integer|min:0|lte:total_ok',
+            'sync_balance_usages' => 'nullable|boolean',
+            'balance_usages' => 'nullable|array',
+            'balance_usages.*.balance_id' => 'required|integer|distinct',
+            'balance_usages.*.qty_used' => 'required|integer|min:1',
         ];
     }
 

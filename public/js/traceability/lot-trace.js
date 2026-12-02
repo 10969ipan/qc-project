@@ -185,6 +185,87 @@
         $('#traceCrossCutList').html(html);
     }
 
+    function jumpTraceLink(dateIso, shift, lotNo, label) {
+        if (!dateIso || !shift || !lotNo) return '';
+        return '<button type="button" class="btn btn-link btn-sm p-0 font-weight-bold text-primary btn-jump-trace-lot ml-2" ' +
+            'data-date="' + escapeHtml(dateIso) + '" ' +
+            'data-shift="' + escapeHtml(shift) + '" ' +
+            'data-lot="' + escapeHtml(lotNo) + '" ' +
+            'style="font-size: 0.72rem; text-decoration: underline;">' + escapeHtml(label) + '</button>';
+    }
+
+    function renderUpstreamBalances(rows) {
+        const $col = $('#traceUpstreamBalanceCol');
+        if (!Array.isArray(rows) || !rows.length) {
+            $col.addClass('d-none');
+            $('#traceUpstreamBalanceList').html('');
+            return;
+        }
+
+        const totalUsed = rows.reduce((sum, r) => sum + Number(r.qty_used || 0), 0);
+        const summary =
+            '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex justify-content-between align-items-center" style="font-size: 0.75rem;">' +
+            '<span class="font-weight-bold text-gray-700">Total Gabungan dari ' + rows.length + ' Lot Balance</span>' +
+            '<strong class="text-dark">+' + escapeHtml(totalUsed) + ' pcs</strong>' +
+            '</div>';
+
+        const html = rows.map(function (row, idx) {
+            const lotHtml = '<strong>' + escapeHtml(row.source_no_lot) + '</strong>' +
+                jumpTraceLink(row.source_plating_date_iso, row.source_plating_shift, row.source_no_lot, 'Trace Lot Asal');
+
+            const pairs = [
+                ['No Lot Asal', lotHtml],
+                ['Tgl / Shift Plating', escapeHtml(row.source_plating_date) + ' (Shift ' + escapeHtml(row.source_plating_shift) + ')'],
+                ['Qty Digabungkan', '<strong class="text-primary">+' + escapeHtml(row.qty_used) + ' pcs</strong>']
+            ];
+
+            return recordBlock(idx, kvTable(pairs, row.detail_url));
+        }).join('');
+
+        $('#traceUpstreamBalanceList').html(summary + html);
+        $col.removeClass('d-none');
+    }
+
+    function renderDownstreamBalances(balances) {
+        const $col = $('#traceDownstreamBalanceCol');
+        if (!Array.isArray(balances) || !balances.length) {
+            $col.addClass('d-none');
+            $('#traceDownstreamBalanceList').html('');
+            return;
+        }
+
+        const blocks = [];
+        balances.forEach(function (bal) {
+            const statusCls = bal.status === 'COMPLETED' ? 'badge-success' : (bal.status === 'OPEN' ? 'badge-primary' : 'badge-secondary');
+            const summaryHtml =
+                '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem;">' +
+                '<span>Awal Sisa: <strong>' + escapeHtml(bal.qty_awal_sisa) + ' pcs</strong> &bull; Sisa Aktif: <strong>' + escapeHtml(bal.qty_sisa) + ' pcs</strong></span>' +
+                '<span class="badge ' + statusCls + '">' + escapeHtml(bal.status) + '</span>' +
+                '</div>';
+            blocks.push(summaryHtml);
+
+            const usages = bal.usages || [];
+            if (!usages.length) {
+                blocks.push(emptyState('Balance Part ini belum digabungkan ke Lot Baru.'));
+            } else {
+                usages.forEach(function (u, idx) {
+                    const targetLotHtml = '<strong>' + escapeHtml(u.target_no_lot) + '</strong>' +
+                        jumpTraceLink(u.target_plating_date_iso, u.target_plating_shift, u.target_no_lot, 'Trace Lot Baru');
+                    const table = kvTable([
+                        ['Lot Baru Pemakai', targetLotHtml],
+                        ['Tgl / Shift Plating', escapeHtml(u.target_plating_date) + ' (Shift ' + escapeHtml(u.target_plating_shift) + ')'],
+                        ['Qty Terpakai', '<strong class="text-success">' + escapeHtml(u.qty_used) + ' pcs</strong>'],
+                        ['Judgment Lot Baru', judgmentBadge(u.judgment)]
+                    ], u.detail_url);
+                    blocks.push(recordBlock(idx, table));
+                });
+            }
+        });
+
+        $('#traceDownstreamBalanceList').html(blocks.join(''));
+        $col.removeClass('d-none');
+    }
+
     function fetchTraceability() {
         const $modal = $('#modalLotTraceability');
         const url = $modal.data('trace-url');
@@ -220,6 +301,8 @@
                 renderPlatingList(payload.plating_checksheets || []);
                 renderDurabilityList(payload.durability_reports || []);
                 renderCrossCutList(payload.cross_cut_checksheets || []);
+                renderUpstreamBalances(payload.upstream_balances || []);
+                renderDownstreamBalances(payload.downstream_usages || []);
                 $('#traceContentContainer').removeClass('d-none');
             })
             .fail(function (xhr, textStatus) {
@@ -258,6 +341,21 @@
         $('#traceMetaSubtitle').text(state.partName + ' (' + state.partNumber + ') — Lot ' + state.lotNo);
 
         $modal.modal('show');
+        fetchTraceability();
+    });
+
+    $(document).on('click', '.btn-jump-trace-lot', function (e) {
+        e.preventDefault();
+        const $btn = $(this);
+        state.date = String($btn.data('date') || '').trim();
+        state.shift = String($btn.data('shift') || '').trim();
+        state.lotNo = String($btn.data('lot') || '').trim();
+
+        $('#traceProdDate').text(formatDisplayDate(state.date));
+        $('#traceProdShift').text(state.shift ? ('Shift ' + state.shift) : '-');
+        $('#traceLotNo').text(state.lotNo || '-');
+        $('#traceMetaSubtitle').text(state.partName + ' (' + state.partNumber + ') — Lot ' + state.lotNo);
+
         fetchTraceability();
     });
 

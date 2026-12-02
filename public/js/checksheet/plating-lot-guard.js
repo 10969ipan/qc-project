@@ -66,7 +66,7 @@
         if (!checkUrl) return;
 
         lotInput.dataset.lotGuardBound = '1';
-        const moduleLabel = lotInput.dataset.moduleLabel || 'Checksheet Plating';
+        const moduleLabel = lotInput.dataset.moduleLabel || 'Plating Checksheet';
         const form = lotInput.closest('form');
         const hint = ensureHintEl(lotInput);
         const continuedInput = form ? form.querySelector('#continuedFromIdInput') : null;
@@ -218,18 +218,19 @@
             lotInput.value = tpl.no_lot || lotInput.value;
 
             applyIdentityLocks(true);
+            lotInput.dispatchEvent(new Event('change', { bubbles: true }));
 
             clearWarningState(lotInput, hint);
-            hint.textContent = 'Lanjutan #' + ctx.next_stage;
+            hint.textContent = 'Continuation #' + ctx.next_stage;
             hint.classList.remove('d-none');
             hint.classList.add('d-block', 'text-muted');
 
             if (bannerEl) {
                 if (bannerTitleEl) {
-                    bannerTitleEl.textContent = 'Mode Lanjutan Lot ' + (tpl.no_lot || '-') + ' (#' + ctx.next_stage + ')';
+                    bannerTitleEl.textContent = 'Continuation Mode Lot ' + (tpl.no_lot || '-') + ' (#' + ctx.next_stage + ')';
                 }
                 if (bannerSummaryEl) {
-                    bannerSummaryEl.textContent = '• Sebelumnya: ' + (ctx.stage_count || 1) + 'x cek (' + (ctx.total_accumulated_qty || 0) + ' pcs)';
+                    bannerSummaryEl.textContent = '• Previous: ' + (ctx.stage_count || 1) + 'x check (' + (ctx.total_accumulated_qty || 0) + ' pcs)';
                 }
                 bannerEl.classList.remove('d-none');
             }
@@ -336,7 +337,7 @@
                         hint.innerHTML =
                             '<div>Lot sudah ada (' + escapeHtml(data.stage_count || 1) + 'x • ' + escapeHtml(data.total_accumulated_qty || 0) + ' pcs)</div>' +
                             '<button type="button" class="lot-min-btn mt-1 btn-activate-continue-lot">' +
-                            'Lanjutkan Lot (#' + escapeHtml(data.next_stage || 2) + ')' +
+                            'Continue Lot (#' + escapeHtml(data.next_stage || 2) + ')' +
                             '</button>';
                         const btnCont = hint.querySelector('.btn-activate-continue-lot');
                         if (btnCont) {
@@ -358,7 +359,7 @@
                         hint.innerHTML =
                             '<div>⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + escapeHtml(partLabel) + '.</div>' +
                             '<button type="button" class="lot-min-btn mt-1 btn-confirm-shared-lot">' +
-                            'Lanjutkan (Satu Set / Lot Sama)' +
+                            'Continue (Same Set / Lot)' +
                             '</button>';
                         const btnShared = hint.querySelector('.btn-confirm-shared-lot');
                         if (btnShared) {
@@ -453,7 +454,7 @@
         function showConflictBlockAlert() {
             if (conflictInfo && conflictInfo.duplicate_same_part) {
                 const dupMsg = (conflictInfo.allow_continue && continuedInput)
-                    ? 'Data Checksheet Plating untuk lot ini sudah ada. Klik tombol "Lanjutkan Lot" di bawah kolom No Lot jika ingin melanjutkan pengecekan lot yang belum selesai.'
+                    ? 'Data Checksheet Plating untuk lot ini sudah ada. Klik tombol "Continue Lot" di bawah kolom Lot No jika ingin melanjutkan pengecekan lot yang belum selesai.'
                     : ('Data ' + moduleLabel + ' untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).');
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'Data Lot Sudah Ada', text: dupMsg });
@@ -469,7 +470,7 @@
                     ? (conflictInfo.part_name + ' (' + conflictInfo.part_number + ')')
                     : conflictInfo.part_name;
                 const msg = conflictInfo.allow_shared_lot_override
-                    ? ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Klik tombol "Lanjutkan (Satu Set / Lot Sama)" di bawah kolom No Lot jika part ini masih satu set/lot yang sama.')
+                    ? ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Klik tombol "Continue (Same Set / Lot)" di bawah kolom Lot No jika part ini masih satu set/lot yang sama.')
                     : ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Tidak dapat menyimpan data dengan Tanggal/Shift/No Lot yang sama.');
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'No Lot Sudah Digunakan', text: msg });

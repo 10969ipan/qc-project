@@ -147,7 +147,7 @@ class PlatingIndex {
 
             $submitBtn
                 .prop("disabled", true)
-                .html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
+                .html('<i class="fas fa-spinner fa-spin"></i> Saving...');
 
             $.ajax({
                 url: $form.attr("action"),
@@ -840,7 +840,7 @@ class PlatingCreate {
             $("#qr-reader-results")
                 .removeClass("d-none")
                 .find("p")
-                .text("Memproses QR dari file...");
+                .text("Processing QR from file...");
 
             try {
                 const result = await QrScanner.scanImage(imageFile, {
@@ -1463,7 +1463,7 @@ class PlatingCreate {
                 .addClass("d-flex")
                 .show()
                 .find("p")
-                .text("Standard PDF tidak tersedia");
+                .text("Standard PDF not available");
             $(".standard-nav-controls").hide();
             $("#fullStandardBtn").hide();
             $("#downloadStandardBtn").hide();
@@ -1482,7 +1482,7 @@ class PlatingCreate {
                 .addClass("d-flex")
                 .show()
                 .find("p")
-                .text("Similar Part tidak tersedia");
+                .text("Similar Part not available");
             $(".similar-nav-controls").hide();
             $("#fullSimilarBtn").hide();
             $("#downloadSimilarBtn").hide();
@@ -1539,7 +1539,7 @@ class PlatingCreate {
                         .addClass("d-flex")
                         .show()
                         .find("p")
-                        .text("Gagal memuat PDF");
+                        .text("Failed to load PDF");
                 });
         }
     }
@@ -1651,7 +1651,7 @@ class PlatingCreate {
         $container.empty();
 
         if (sorted.length === 0) {
-            $container.html('<span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>');
+            $container.html('<span class="text-muted small">Select Item Part to load defect list</span>');
             return;
         }
 
@@ -1671,7 +1671,7 @@ class PlatingCreate {
                         <span class="badge ${badgeClass} ml-1" style="font-size: 0.85rem;">${item.count}</span>
                     </button>
                     ${hasCount ? `
-                        <button type="button" class="btn btn-sm btn-outline-danger defect-btn-minus py-1 px-2 ml-1" data-key="${item.key}" title="Kurangi 1">
+                        <button type="button" class="btn btn-sm btn-outline-danger defect-btn-minus py-1 px-2 ml-1" data-key="${item.key}" title="Decrease by 1">
                             <i class="fas fa-minus"></i>
                         </button>
                     ` : ''}
@@ -1757,7 +1757,7 @@ class PlatingCreate {
     }
 
     initJudgmentLogic() {
-        $("#totalQty, #totalNG").on("input", () => this.updateJudgment());
+        $("#totalQty, #totalNG, #qtyFromBalanceInput").on("input", () => this.updateJudgment());
 
         $("#judgmentSelect").change((e) => {
             const val = $(e.target).val();
@@ -1851,7 +1851,8 @@ class PlatingCreate {
         $("#rej_val").text(limits.rej);
         $("#aql_info").toggle(totalQty > 0);
 
-        const ok = Math.max(0, totalQty - ng);
+        const balanceIn = parseInt($("#qtyFromBalanceInput").val()) || 0;
+        const ok = Math.max(0, totalQty + balanceIn - ng);
         $('input[name="total_ok"]').val(ok);
 
         const isScanned = $("#isScannedInput").val() === "1";
@@ -2082,7 +2083,7 @@ class PlatingCreate {
             const originalHtml = saveBtn.html();
             saveBtn
                 .prop("disabled", true)
-                .html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
+                .html('<i class="fas fa-spinner fa-spin"></i> Saving...');
 
             $.ajax({
                 url: $(e.target).attr("action"),
@@ -2175,11 +2176,11 @@ class PlatingCreate {
         $("#standardPdfPlaceholder")
             .show()
             .find("p")
-            .text("Pilih Item untuk menampilkan Standard PDF");
+            .text("Select Item to display Standard PDF");
         $("#similarPdfPlaceholder")
             .show()
             .find("p")
-            .text("Pilih Item untuk menampilkan Similar Part");
+            .text("Select Item to display Similar Part");
         $("#fullStandardBtn, #fullSimilarBtn").hide();
         $(".standard-nav-controls, .similar-nav-controls").hide();
 

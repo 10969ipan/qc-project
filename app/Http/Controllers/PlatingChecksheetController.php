@@ -298,7 +298,7 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $checksheet = PlatingChecksheet::findOrFail($id);
+        $checksheet = PlatingChecksheet::with(['balanceUsages', 'producedBalances'])->findOrFail($id);
         $items = Item::byCategory('Plating')
             ->where('plant_id', $checksheet->plant_id)
             ->orderBy('name')
@@ -361,19 +361,30 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $checksheet = \App\Models\PlatingChecksheet::find($id);
-        $itemName = $checksheet ? $checksheet->item->name : 'Unknown';
-        $this->checksheetService->deleteChecksheet($id);
-        \App\Helpers\ActivityLogger::log('deleted', null, "Menghapus checksheet Plating: {$itemName}");
+        try {
+            $checksheet = \App\Models\PlatingChecksheet::findOrFail($id);
+            $itemName = $checksheet->item ? $checksheet->item->name : 'Unknown';
+            $this->checksheetService->deleteChecksheet($id);
+            \App\Helpers\ActivityLogger::log('deleted', null, "Menghapus checksheet Plating: {$itemName}");
 
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Data Checksheet Plating berhasil dihapus.'
-            ]);
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Data Checksheet Plating berhasil dihapus.'
+                ]);
+            }
+
+            return redirect()->route('plating.index', $request->query())->with('success', 'Data Checksheet Plating berhasil dihapus.');
+        } catch (\Exception $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage()
+                ], 422);
+            }
+
+            return redirect()->route('plating.index', $request->query())->with('error', $e->getMessage());
         }
-
-        return redirect()->route('plating.index', $request->query())->with('success', 'Data Checksheet Plating berhasil dihapus.');
     }
 
     public function bulkDestroy(Request $request)
@@ -387,8 +398,14 @@ class PlatingChecksheetController extends Controller
 
         try {
             \DB::beginTransaction();
-            foreach ($ids as $id) {
-                $this->checksheetService->deleteChecksheet($id);
+            $orderedIds = PlatingChecksheet::withoutGlobalScope('plant')
+                ->whereIn('id', $ids)
+                ->orderByDesc('plating_date')
+                ->orderByDesc('id')
+                ->pluck('id');
+
+            foreach ($orderedIds as $id) {
+                $this->checksheetService->deleteChecksheet((int) $id);
             }
             \DB::commit();
 

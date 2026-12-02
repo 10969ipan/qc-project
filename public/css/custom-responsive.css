@@ -625,9 +625,9 @@ footer.sticky-footer {
 }
 
 /* Guarantee Column 1 (Item Part) in main checksheet form table never gets squished in desktop or mobile mode */
-#checksheetForm > .table-responsive > #checksheetTable > thead > tr > th:first-child,
+#checksheetForm > .table-responsive > #checksheetTable > thead > tr:first-child > th:first-child,
 #checksheetForm > .table-responsive > #checksheetTable > tbody > tr > td:first-child,
-#checksheetForm > #checksheetTable > thead > tr > th:first-child,
+#checksheetForm > #checksheetTable > thead > tr:first-child > th:first-child,
 #checksheetForm > #checksheetTable > tbody > tr > td:first-child {
     min-width: 300px !important;
 }

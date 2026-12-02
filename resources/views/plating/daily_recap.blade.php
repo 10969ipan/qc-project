@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Rekap Harian Verification Plating')
+@section('title', 'Plating Daily Verification Recap')
 
 @section('content')
 <style>
@@ -147,7 +147,7 @@
     <div class="d-flex align-items-center justify-content-between mb-3 no-print">
         <div>
             <h1 class="h4 mb-0 text-gray-800 font-weight-bold">
-                REKAP HARIAN PLATING
+                PLATING DAILY RECAP
             </h1>
         </div>
         <div class="d-flex" style="gap: 10px;">
@@ -155,7 +155,7 @@
                 <i class="fas fa-print fa-sm mr-1"></i> Print Recap
             </button>
             <a href="{{ route('plating.index') }}" class="btn btn-sm btn-secondary shadow-sm rounded-pill px-3">
-                <i class="fas fa-arrow-left fa-sm mr-1"></i> Kembali
+                <i class="fas fa-arrow-left fa-sm mr-1"></i> Back
             </a>
         </div>
     </div>
@@ -168,12 +168,12 @@
                     <img src="{{ asset('master item/ipp.jpg') }}" style="max-width: 100px; max-height: 60px; object-fit: contain;">
                 </td>
                 <td class="title" style="border-left: none !important; text-align: center;">
-                    <div style="font-size: 16px;" id="printDocTitle">REKAP HARIAN VERIFICATION PLATING</div>
+                    <div style="font-size: 16px;" id="printDocTitle">PLATING DAILY VERIFICATION RECAP</div>
                 </td>
             </tr>
         </table>
         <div class="sub-header">
-            <strong>Periode:</strong> {{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} @if($startDate != $endDate) - {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }} @endif
+            <strong>Period:</strong> {{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} @if($startDate != $endDate) - {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }} @endif
             &nbsp;&nbsp;|&nbsp;&nbsp;
             <strong>Plant:</strong> {{ strtoupper($plantName) }}
             @if(request('shift'))
@@ -189,19 +189,19 @@
             <form action="{{ route('plating.daily_recap') }}" method="GET" class="row align-items-center">
                 
                 <div class="col-md-auto mb-2 mb-md-0 d-flex align-items-center">
-                    <label class="mb-0 mr-2 small font-weight-bold text-gray-700">Mulai:</label>
+                    <label class="mb-0 mr-2 small font-weight-bold text-gray-700">From:</label>
                     <input type="date" name="start_date" class="form-control form-control-sm shadow-sm" value="{{ $startDate }}" style="width: 140px;">
                 </div>
 
                 <div class="col-md-auto mb-2 mb-md-0 d-flex align-items-center ml-md-2">
-                    <label class="mb-0 mr-2 small font-weight-bold text-gray-700">Sampai:</label>
+                    <label class="mb-0 mr-2 small font-weight-bold text-gray-700">To:</label>
                     <input type="date" name="end_date" class="form-control form-control-sm shadow-sm" value="{{ $endDate }}" style="width: 140px;">
                 </div>
 
                 <div class="col-md-auto mb-2 mb-md-0 d-flex align-items-center ml-md-3">
                     <label class="mb-0 mr-2 small font-weight-bold text-gray-700">Shift:</label>
                     <select name="shift" class="form-control form-control-sm shadow-sm" style="width: 110px;">
-                        <option value="">Semua</option>
+                        <option value="">All</option>
                         <option value="1" {{ request('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
                         <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
                         <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
@@ -236,9 +236,9 @@
     <!-- ITEM RECAP CARD -->
     <div class="card shadow mb-4 border-0 rounded-lg overflow-hidden recap-card" id="cardVerifikasiItem">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-dark">Rekap Verifikasi per Item</h6>
-            <button type="button" onclick="printCardSection('cardVerifikasiItem')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Cetak Rekap Ini Saja">
-                <i class="fas fa-print fa-sm mr-1"></i> Print Rekap Ini
+            <h6 class="m-0 font-weight-bold text-dark">Verification Recap by Item</h6>
+            <button type="button" onclick="printCardSection('cardVerifikasiItem')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Print This Recap Only">
+                <i class="fas fa-print fa-sm mr-1"></i> Print This Recap
             </button>
         </div>
         <div class="card-body p-0">
@@ -247,12 +247,12 @@
                     <thead>
                         <tr>
                             <th class="text-center">No</th>
-                            <th>Nama Barang</th>
+                            <th>Item Name</th>
                             <th>Part Number</th>
                             <th>Customer</th>
                             <th class="text-center">Shift</th>
                             <th class="text-center">Packing</th>
-                            <th class="text-center">Total Packing</th>
+                            <th class="text-center">Total Packs</th>
                             <th class="text-center text-success">Total OK</th>
                             <th class="text-center text-danger">Total NG</th>
                         </tr>
@@ -268,7 +268,7 @@
                                     Shift {{ $row->shift }}
                                 </td>
                                 <td class="text-center font-weight">{{ number_format($row->packing_size) }} pcs</td>
-                                <td class="text-center font-weight">{{ number_format($row->total_packing) }} box/bucket/plastik</td>
+                                <td class="text-center font-weight">{{ number_format($row->total_packing) }} box/bucket/plastic</td>
                                 <td class="text-center font-weight">{{ number_format($row->total_ok_sum) }}</td>
                                 <td class="text-center font-weight">{{ number_format($row->total_ng_sum) }}</td>
                             </tr>
@@ -277,7 +277,7 @@
                                 <td colspan="9" class="text-center py-5">
                                     <div class="py-5">
                                         <i class="fas fa-folder-open fa-3x text-gray-300 mb-3"></i>
-                                        <p class="text-muted">Tidak ada data verification pada kriteria ini.</p>
+                                        <p class="text-muted">No verification data found for this criteria.</p>
                                     </div>
                                 </td>
                             </tr>
@@ -291,9 +291,9 @@
     <!-- INSPECTOR PERFORMANCE CARD -->
     <div class="card shadow mb-4 border-0 rounded-lg overflow-hidden recap-card" id="cardPerformanceInspector">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-dark">Rekap Performance Inspector</h6>
-            <button type="button" onclick="printCardSection('cardPerformanceInspector')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Cetak Rekap Ini Saja">
-                <i class="fas fa-print fa-sm mr-1"></i> Print Rekap Ini
+            <h6 class="m-0 font-weight-bold text-dark">Inspector Performance Recap</h6>
+            <button type="button" onclick="printCardSection('cardPerformanceInspector')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Print This Recap Only">
+                <i class="fas fa-print fa-sm mr-1"></i> Print This Recap
             </button>
         </div>
         <div class="card-body p-0">
@@ -302,13 +302,13 @@
                     <thead>
                         <tr>
                             <th class="text-center">No</th>
-                            <th>Inisial Inspector</th>
-                            <th>Nama Barang</th>
+                            <th>Inspector Initials</th>
+                            <th>Item Name</th>
                             <th>Part Number</th>
                             <th class="text-center">Total Qty</th>
-                            <th class="text-center" style="background-color: #28a745; color: white;">AKTUAL</th>
-                            <th class="text-center">STANDARD CYCLETIME</th>
-                            <th class="text-center">Target Pencapaian (pcs)</th>
+                            <th class="text-center" style="background-color: #28a745; color: white;">ACTUAL</th>
+                            <th class="text-center">STANDARD CYCLE TIME</th>
+                            <th class="text-center">Target Achievement (pcs)</th>
                             <th class="text-center">Plus / Minus</th>
                         </tr>
                     </thead>
@@ -374,7 +374,7 @@
                                 <td colspan="8" class="text-center py-5">
                                     <div class="py-5">
                                         <i class="fas fa-user-clock fa-3x text-gray-300 mb-3"></i>
-                                        <p class="text-muted">Tidak ada data performa pada kriteria ini.</p>
+                                        <p class="text-muted">No performance data found for this criteria.</p>
                                     </div>
                                 </td>
                             </tr>
@@ -388,9 +388,9 @@
     <!-- NG DATA RECAP CARD -->
     <div class="card shadow mb-4 border-0 rounded-lg overflow-hidden recap-card" id="cardNgDefect">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h6 class="m-0 font-weight-bold text-dark">Rekap Data NG Per Defect</h6>
-            <button type="button" onclick="printCardSection('cardNgDefect')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Cetak Rekap Ini Saja">
-                <i class="fas fa-print fa-sm mr-1"></i> Print Rekap Ini
+            <h6 class="m-0 font-weight-bold text-dark">NG Data Recap by Defect</h6>
+            <button type="button" onclick="printCardSection('cardNgDefect')" class="btn btn-sm btn-outline-dark rounded-pill px-3 no-print" title="Print This Recap Only">
+                <i class="fas fa-print fa-sm mr-1"></i> Print This Recap
             </button>
         </div>
         <div class="card-body p-3">
@@ -399,7 +399,7 @@
                     <thead>
                         <tr>
                             <th class="text-center">No</th>
-                            <th>Nama Barang</th>
+                            <th>Item Name</th>
                             <th>Part Number</th>
                             <th>Customer</th>
                             <th class="text-center">Total Checked</th>
@@ -446,7 +446,7 @@
                                 <td colspan="8" class="text-center py-5">
                                     <div class="py-5">
                                         <i class="fas fa-check-circle fa-3x text-gray-300 mb-3"></i>
-                                        <p class="text-muted">Tidak ada temuan defect NG pada kriteria ini.</p>
+                                        <p class="text-muted">No NG defect findings for this criteria.</p>
                                     </div>
                                 </td>
                             </tr>
@@ -484,48 +484,48 @@
         if ($.fn.DataTable) {
             $('#recapTable').DataTable({
                 pageLength: 10,
-                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "Semua"]],
+                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
                 language: {
-                    search: "Cari:",
-                    lengthMenu: "Tampilkan _MENU_ data",
-                    info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+                    search: "Search:",
+                    lengthMenu: "Show _MENU_ entries",
+                    info: "Showing _START_ to _END_ of _TOTAL_ entries",
                     paginate: {
-                        first: "Pertama",
-                        last: "Terakhir",
-                        next: "Lanjut",
-                        previous: "Kembali"
+                        first: "First",
+                        last: "Last",
+                        next: "Next",
+                        previous: "Previous"
                     }
                 }
             });
 
             $('#performanceTable').DataTable({
                 pageLength: 10,
-                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "Semua"]],
+                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
                 language: {
-                    search: "Cari:",
-                    lengthMenu: "Tampilkan _MENU_ data",
-                    info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+                    search: "Search:",
+                    lengthMenu: "Show _MENU_ entries",
+                    info: "Showing _START_ to _END_ of _TOTAL_ entries",
                     paginate: {
-                        first: "Pertama",
-                        last: "Terakhir",
-                        next: "Lanjut",
-                        previous: "Kembali"
+                        first: "First",
+                        last: "Last",
+                        next: "Next",
+                        previous: "Previous"
                     }
                 }
             });
 
             $('#ngRecapTable').DataTable({
                 pageLength: 10,
-                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "Semua"]],
+                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
                 language: {
-                    search: "Cari:",
-                    lengthMenu: "Tampilkan _MENU_ data",
-                    info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+                    search: "Search:",
+                    lengthMenu: "Show _MENU_ entries",
+                    info: "Showing _START_ to _END_ of _TOTAL_ entries",
                     paginate: {
-                        first: "Pertama",
-                        last: "Terakhir",
-                        next: "Lanjut",
-                        previous: "Kembali"
+                        first: "First",
+                        last: "Last",
+                        next: "Next",
+                        previous: "Previous"
                     }
                 },
                 drawCallback: function(settings) {
@@ -598,7 +598,7 @@
 
                         var pct = totalChecked > 0 ? ((totalNg / totalChecked) * 100).toFixed(2) : '0.00';
 
-                        $('#ngFooterLabel').html('Total NG Pencarian: <strong>' + $('<div>').text(searchTerm).html() + '</strong>');
+                        $('#ngFooterLabel').html('Total NG Search: <strong>' + $('<div>').text(searchTerm).html() + '</strong>');
                         $('#ngFooterQty').text(new Intl.NumberFormat().format(totalNg) + ' pcs');
                         $('#ngFooterPct').text(pct + '%');
                         footer.show();
@@ -618,11 +618,11 @@
         var originalPageLen = dt ? dt.page.len() : null;
 
         if (cardId === 'cardNgDefect') {
-            printTitleEl.text('REKAP DATA NG PER DEFECT - PLATING');
+            printTitleEl.text('NG DATA RECAP BY DEFECT - PLATING');
         } else if (cardId === 'cardPerformanceInspector') {
-            printTitleEl.text('REKAP PERFORMANCE INSPECTOR - PLATING');
+            printTitleEl.text('INSPECTOR PERFORMANCE RECAP - PLATING');
         } else if (cardId === 'cardVerifikasiItem') {
-            printTitleEl.text('REKAP VERIFIKASI PER ITEM - PLATING');
+            printTitleEl.text('VERIFICATION RECAP BY ITEM - PLATING');
         }
 
         // Tampilkan semua baris saat dicetak agar tidak terpotong paginasi

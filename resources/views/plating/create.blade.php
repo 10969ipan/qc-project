@@ -1,12 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'Input Data Plating Checksheet')
+@section('title', 'Plating Checksheet Input')
 
 @section('content')
 
     @push('styles')
     <style>
         #checksheetTable th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; background-color: #f8f9fc; }
+        #checksheetTable > thead > tr:nth-child(2) > th { min-width: 0 !important; }
         #checksheetTable td { font-size: 0.85rem; }
         .ok-label { background-color: #28a745; color: white; padding: 4px 8px; font-weight: bold; font-size: 0.7rem; border-radius: 4px 0 0 4px; min-width: 35px; text-align: center; display: inline-block; }
         .ng-label { background-color: #dc3545; color: white; padding: 4px 8px; font-weight: bold; font-size: 0.7rem; border-radius: 4px 0 0 4px; min-width: 35px; text-align: center; display: inline-block; }
@@ -56,24 +57,24 @@
                                     <td style="border:none; padding:4px 6px 4px 4px; vertical-align:top; height:100%; white-space:nowrap;">
                                         <table style="border-collapse:collapse; border:1px solid #dee2e6; font-size:0.65rem; background:#fff; height:100%; width:100%;">
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">No. Dokumen</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Document No.</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:700; color:#212529; white-space:nowrap;">
                                                     {{ $docHeader['no_dokumen'] }}
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Tgl. Terbit</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Issue Date</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['tgl_terbit'] }}</td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revisi / Tgl</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revision / Date</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['revisi'] }}</td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Halaman</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Page</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['halaman'] }}</td>
                                             </tr>
@@ -85,10 +86,10 @@
                                         <table style="border-collapse:collapse; border:1px solid #dee2e6; text-align:center; font-size:0.65rem; line-height:1.1; background:#fff; height:100%; table-layout:fixed; width:388px;">
                                             <thead>
                                                 <tr>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 2px; font-weight:600; color:#495057; background:#fff; width:28px;">Tgl.</th>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Dibuat</th>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Diperiksa</th>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Diketahui</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 2px; font-weight:600; color:#495057; background:#fff; width:28px;">Date</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Prepared</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Checked</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Approved</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -151,10 +152,10 @@
             {{-- Bar minimalis Mode Lanjutan Lot (di luar <form> agar tombol Batal tetap aktif sebelum tombol Start diklik) --}}
             <div id="continueLotBanner" class="lot-continue-bar d-none">
                 <div>
-                    <strong id="continueBannerTitle">Mode Lanjutan</strong>
+                    <strong id="continueBannerTitle">Continuation Mode</strong>
                     <span class="text-muted ml-1" id="continueBannerSummary"></span>
                 </div>
-                <button type="button" id="btnCancelContinueMode" class="lot-min-btn">Batal</button>
+                <button type="button" id="btnCancelContinueMode" class="lot-min-btn">Cancel</button>
             </div>
 
             <form action="{{ route('plating.store') }}" method="POST" id="checksheetForm" class="ajax-form" novalidate>
@@ -174,20 +175,16 @@
                     <table class="table table-bordered" id="checksheetTable" width="100%" cellspacing="0">
                         <thead>
                             <tr class="text-center">
-                                <th rowspan="2" style="vertical-align: middle;">Item Part</th>
-                                <th rowspan="2" style="vertical-align: middle;" id="thInjection">Injection<br>(Tgl / Shift / Inisial)</th>
-                                <th rowspan="2" style="vertical-align: middle;" id="thPlating">Plating<br>(Tgl / Shift / Lot)</th>
-                                <th style="vertical-align: middle;">Quality</th>
-                                <th rowspan="2" style="vertical-align: middle;">Total Qty (Lot)</th>
-                                <th rowspan="2" style="vertical-align: middle; min-width: 150px;">Jenis (OK/NG) &amp; Detail NG
-                                </th>
-                                <th rowspan="2" style="vertical-align: middle;">Total (OK/NG)</th>
-                                <th rowspan="2" class="judgment-column" style="vertical-align: middle;">Judgment</th>
-                                <th rowspan="2" style="vertical-align: middle;">Inisial QC</th>
-                                <th rowspan="2" style="vertical-align: middle;">DESCRIPTION</th>
-                            </tr>
-                            <tr class="text-center">
-                                <th class="small py-1" style="vertical-align: middle;">Tanggal / Shift / Meja</th>
+                                <th style="vertical-align: middle;">Item Part</th>
+                                <th style="vertical-align: middle;" id="thInjection">Injection<br>(Date / Shift / Initials)</th>
+                                <th style="vertical-align: middle;" id="thPlating">Plating<br>(Date / Shift / Lot No)</th>
+                                <th style="vertical-align: middle; width: 1%; white-space: nowrap;">Quality<br>(Date / Shift / Line)</th>
+                                <th style="vertical-align: middle; width: 1%; white-space: nowrap;">Total Qty (Lot)</th>
+                                <th style="vertical-align: middle; width: 100%; min-width: 540px;">Type (OK/NG) &amp; NG Detail</th>
+                                <th style="vertical-align: middle;">Total (OK/NG)</th>
+                                <th class="judgment-column" style="vertical-align: middle;">Judgment</th>
+                                <th style="vertical-align: middle;">QC Initials</th>
+                                <th style="vertical-align: middle;">Description</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -196,26 +193,26 @@
                                 <td class="align-middle" style="min-width: 450px;">
                                     <div class="form-group mb-2">
                                         <label class="font-weight-bold small font-weight-bold mb-1">
-                                            Scan Verifikasi Quality
+                                            Quality Verification Scan
                                         </label>
                                         <div class="input-group input-group-sm">
                                             <input type="text" class="form-control" id="sapCodeInput"
-                                                placeholder="Tap kolom ini, lalu scan barcode label" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                                                placeholder="Tap here, then scan label barcode" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
                                             <div class="input-group-append">
                                                 <button type="button" class="btn btn-primary" id="btnScanQR"
-                                                    title="Buka QR Scanner">
+                                                    title="Open QR Scanner">
                                                     <i class="fas fa-qrcode"></i>
                                                     <span class="d-none d-md-inline ml-1"></span>
                                                 </button>
                                             </div>
                                         </div>
-                                        <small class="text-muted"><i class="fas fa-info-circle mr-1"></i>Arahkan kursor ke sini sebelum menembak QR</small>
+                                        <small class="text-muted"><i class="fas fa-info-circle mr-1"></i>Focus cursor here before scanning QR</small>
                                     </div>
                                     <div class="form-group mb-0">
                                         <label class="font-weight-bold small">Item Part</label>
                                         <select class="form-control form-control-sm" name="item_id" id="itemSelect" required
                                             style="min-width: 400px;">
-                                            <option value="" disabled selected>Pilih Item Part</option>
+                                            <option value="" disabled selected>Select Item Part</option>
                                             @foreach($items as $item)
                                                 <option value="{{ $item->id }}"
                                                     data-image="{{ $item->image_path ? asset($item->image_path) : '' }}"
@@ -246,7 +243,7 @@
                                         <option value="3" {{ $defaultShift == 3 ? 'selected' : '' }}>Shift 3</option>
                                     </select>
                                     <input type="text" class="form-control form-control-sm text-left font-weight-normal" name="injection_initials" id="injectionInitialsInput"
-                                        style="min-width: 80px; font-weight: normal !important;" placeholder="Inisial" data-scan-optional="1">
+                                        style="min-width: 80px; font-weight: normal !important;" placeholder="Initials" data-scan-optional="1">
                                 </td>
 
                                 <!-- Plating -->
@@ -259,13 +256,13 @@
                                         <option value="3" {{ $defaultShift == 3 ? 'selected' : '' }}>Shift 3</option>
                                     </select>
                                     <input type="text" class="form-control form-control-sm" name="no_lot" id="noLotInput"
-                                        placeholder="No Lot (Angka)..." inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+                                        placeholder="Lot No (Numeric)..." inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                                         data-scan-optional="1" data-check-lot-url="{{ route('plating.check_lot_conflict') }}">
                                 </td>
 
-                                <!-- Kualitas (Tanggal / Shift / Meja) -->
-                                <td class="align-middle">
-                                    <input type="date" class="form-control form-control-sm mb-1" style="min-width: 110px;"
+                                <!-- Quality (Date / Shift / Line) -->
+                                <td class="align-middle" style="width: 1%; white-space: nowrap;">
+                                    <input type="date" class="form-control form-control-sm mb-1" style="min-width: 120px;"
                                         name="date" value="{{ $defaultDate }}" required>
                                     <select class="form-control form-control-sm mb-1" name="shift" id="shiftInput" required>
                                         <option value="1" {{ $defaultShift == 1 ? 'selected' : '' }}>Shift 1</option>
@@ -274,7 +271,7 @@
                                     </select>
                                     <select name="line" id="lineSelect" class="form-control form-control-sm" style="min-width: 85px;"
                                         required>
-                                        <option value="">Meja</option>
+                                        <option value="">Line</option>
                                         @foreach (range(1, 15) as $i)
                                             <option value="{{ $i }}">{{ $i }}</option>
                                         @endforeach
@@ -282,20 +279,43 @@
                                 </td>
 
                                 <!-- Total Qty -->
-                                <td class="align-middle">
-                                    <input type="number" class="form-control text-center" style="min-width: 80px;"
+                                <td class="align-middle" style="width: 1%; white-space: nowrap;">
+                                    <input type="number" class="form-control text-center" style="width: 100%; min-width: 135px;"
                                         name="total_qty" id="totalQty" placeholder="0" min="0" required>
+
+                                    {{-- Keterangan Balance Part dari Lot Sebelumnya (otomatis, tidak perlu diinput manual) --}}
+                                    <div id="balanceIncomingBox" class="mt-2 mb-3 text-left d-none">
+                                        <div id="balanceIncomingHint" class="text-dark" style="font-size: 0.72rem; line-height: 1.4; white-space: nowrap;"></div>
+                                        <input type="hidden" id="qtyFromBalanceInput" value="0">
+                                        <div id="balanceHiddenInputs"></div>
+                                    </div>
+
+                                    {{-- Balance Part yang Disimpan dari Lot Ini (muncul saat teks diklik) --}}
+                                    <div class="mt-3 text-left" id="leftoverSection">
+                                        <a href="#" id="btnShowLeftoverInput" class="text-dark font-weight-bold" style="font-size: 0.72rem; text-decoration: underline;">
+                                            + Balance Part
+                                        </a>
+                                        <div id="leftoverInputWrapper" class="d-none">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <label class="mb-0 text-dark font-weight-bold" style="font-size: 0.68rem;" for="qtyLeftoverOutInput">Balance Part</label>
+                                                <a href="#" id="btnHideLeftoverInput" class="text-muted" style="font-size: 0.78rem; text-decoration: none; line-height: 1;" title="Cancel">&times;</a>
+                                            </div>
+                                            <input type="number" class="form-control form-control-sm text-center mt-1" style="width: 100%; min-width: 135px;"
+                                                name="qty_leftover_out" id="qtyLeftoverOutInput" placeholder="0" min="0" data-scan-optional="1">
+                                            <small id="leftoverErrorHint" class="text-danger font-weight-bold d-none" style="font-size: 0.65rem;"></small>
+                                        </div>
+                                    </div>
                                 </td>
 
-                                <td class="align-middle" style="min-width: 280px;">
+                                <td class="align-middle" style="width: 100%; min-width: 540px;">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <label class="font-weight-bold text-dark mb-0">Defect List (NG):</label>
-                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset Semua Defect" style="display: none;">
+                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset All Defects" style="display: none;">
                                             <i class="fas fa-undo"></i> Reset
                                         </button>
                                     </div>
                                     <div id="defectContainer">
-                                        <span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>
+                                        <span class="text-muted small">Select Item Part to load defect list</span>
                                     </div>
                                 </td>
 
@@ -329,21 +349,21 @@
                                     </select>
                                 </td>
 
-                                <!-- Inisial QC -->
+                                <!-- QC Initials -->
                                 <td class="align-middle">
                                     <input type="text" class="form-control text-center" id="operatorInitialsInput"
                                         style="min-width: 80px; text-transform: uppercase;"
                                         name="operator_initials" value="{{ auth()->user()->initials ?? '' }}"
-                                        oninput="this.value = this.value.toUpperCase()" placeholder="Inisial" required>
+                                        oninput="this.value = this.value.toUpperCase()" placeholder="Initials" required>
                                 </td>
 
-                                <!-- Keterangan -->
+                                <!-- Description -->
                                 <td class="align-middle" style="min-width: 320px;">
                                     <div class="form-group mb-2" id="nextProsesContainer" style="display: none;">
                                         <label for="nextProses" class="font-weight-bold text-danger small">Next
-                                            Proses:</label>
+                                            Process:</label>
                                         <select class="form-control form-control-sm" id="nextProses" name="next_proses">
-                                            <option value="">-- Pilih --</option>
+                                            <option value="">-- Select --</option>
                                             @foreach($nextProcesses as $opt)
                                                 <option value="{{ $opt->name }}">{{ $opt->name }}</option>
                                             @endforeach
@@ -351,7 +371,7 @@
                                     </div>
                                     <textarea class="form-control" name="remarks" rows="6"
                                         style="min-height:140px; min-width:300px; width:100%; resize:both;"
-                                        placeholder="Catatan..."></textarea>
+                                        placeholder="Remarks..."></textarea>
                                 </td>
                             </tr>
                         </tbody>
@@ -367,7 +387,7 @@
                             <i class="fas fa-play"></i> Start
                         </button>
                         <button type="submit" class="btn btn-primary" id="saveBtn" disabled>
-                            <i class="fas fa-save fa-sm"></i> Simpan Data
+                            <i class="fas fa-save fa-sm"></i> Save Data
                         </button>
                     </div>
                 </div>
@@ -424,7 +444,7 @@
                         <div id="standardPdfPlaceholder"
                             class="h-100 d-flex flex-column align-items-center justify-content-center text-muted p-4 text-center">
                             <i class="fas fa-file-pdf fa-3x mb-3"></i>
-                            <p class="mb-0">Pilih Item untuk menampilkan Standard PDF</p>
+                            <p class="mb-0">Select Item to display Standard PDF</p>
                         </div>
                         <canvas id="standardPdfCanvas" class="d-none" style="margin: 0 auto;"></canvas>
                         <div id="standardPdfLoading" class="h-100 d-none align-items-center justify-content-center">
@@ -463,7 +483,7 @@
                         <div id="similarPdfPlaceholder"
                             class="h-100 d-flex flex-column align-items-center justify-content-center text-muted p-4 text-center">
                             <i class="fas fa-file-alt fa-3x mb-3"></i>
-                            <p class="mb-0">Pilih Item untuk menampilkan Similar Part</p>
+                            <p class="mb-0">Select Item to display Similar Part</p>
                             <p class="small mt-2" id="similarStatusText"></p>
                         </div>
                         <canvas id="similarPdfCanvas" class="d-none" style="margin: 0 auto;"></canvas>
@@ -560,7 +580,7 @@
                     </div>
                     <div id="qr-reader-results" class="p-3 d-none">
                          <div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div>
-                         <p class="mt-2 mb-0">Sedang memproses data QR...</p>
+                         <p class="mt-2 mb-0">Processing QR data...</p>
                     </div>
                 </div>
             </div>
@@ -671,5 +691,11 @@
             }, 500);
         });
     </script>
+    <script>
+        window.platingBalanceConfig = {
+            openBalancesUrl: "{{ route('plating.balances.open') }}"
+        };
+    </script>
     <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
+    <script src="{{ asset('js/checksheet/plating-balance.js') }}?v={{ filemtime(public_path('js/checksheet/plating-balance.js')) }}"></script>
 @endpush

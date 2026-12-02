@@ -100,7 +100,7 @@
                     </div>
 
                     {{-- Panel Bawah: Cross Cut Plating --}}
-                    <div class="col-12">
+                    <div class="col-12 mb-3">
                         <div class="bg-white border rounded d-flex flex-column">
                             <div class="bg-white border-bottom py-2 px-3">
                                 <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Cross Cut Plating</span>
@@ -108,6 +108,26 @@
                             <div class="p-3" id="traceCrossCutList">
                                 <div class="text-muted small text-center py-3">Tidak ada data.</div>
                             </div>
+                        </div>
+                    </div>
+
+                    {{-- Panel Hulu: Sumber Balance Part (Upstream Balance) --}}
+                    <div class="col-lg-6 mb-3 d-none" id="traceUpstreamBalanceCol">
+                        <div class="bg-white border rounded h-100 d-flex flex-column">
+                            <div class="bg-white border-bottom py-2 px-3">
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Sumber Balance Part (Gabungan dari Lot Lama)</span>
+                            </div>
+                            <div class="p-3 flex-grow-1" id="traceUpstreamBalanceList"></div>
+                        </div>
+                    </div>
+
+                    {{-- Panel Hilir: Penyaluran Balance Part (Downstream Balance) --}}
+                    <div class="col-lg-6 mb-3 d-none" id="traceDownstreamBalanceCol">
+                        <div class="bg-white border rounded h-100 d-flex flex-column">
+                            <div class="bg-white border-bottom py-2 px-3">
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Penyaluran Balance Part (Dipakai oleh Lot Baru)</span>
+                            </div>
+                            <div class="p-3 flex-grow-1" id="traceDownstreamBalanceList"></div>
                         </div>
                     </div>
                 </div>

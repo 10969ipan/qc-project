@@ -13,11 +13,16 @@ class PlatingChecksheetService extends BaseService
     use \App\Traits\ChecksheetServiceTrait;
     protected $googleSheetService;
     protected $notificationService;
+    protected $balanceService;
 
-    public function __construct(GoogleSheetService $googleSheetService, NotificationService $notificationService)
-    {
+    public function __construct(
+        GoogleSheetService $googleSheetService,
+        NotificationService $notificationService,
+        PlatingBalanceService $balanceService
+    ) {
         $this->googleSheetService = $googleSheetService;
         $this->notificationService = $notificationService;
+        $this->balanceService = $balanceService;
     }
 
     public function getQuery(array $filters)
@@ -28,7 +33,10 @@ class PlatingChecksheetService extends BaseService
     public function buildFilteredQuery(array $filters)
     {
         /** @var \Illuminate\Database\Eloquent\Builder $query */
-        $query = PlatingChecksheet::with(['item', 'platingCabutSplit.cabutRecord.pasangRecord'])->orderBy('date', 'desc')->orderBy('created_at', 'desc');
+        $query = PlatingChecksheet::with([
+            'item',
+            'platingCabutSplit.cabutRecord.pasangRecord',
+        ])->orderBy('date', 'desc')->orderBy('created_at', 'desc');
 
         if (isset($filters['plant'])) {
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
@@ -145,8 +153,12 @@ class PlatingChecksheetService extends BaseService
         try {
             $defects = $this->processDefects($data);
 
+            $plantId = (string) $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id);
+            $isTrueScan = !empty($data['is_scanned']) && !empty($data['qrcode']);
+            $qtyLeftoverOut = $isTrueScan ? 0 : max(0, (int) ($data['qty_leftover_out'] ?? 0));
+
             $checksheet = PlatingChecksheet::create([
-                'plant_id' => $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id),
+                'plant_id' => $plantId,
                 'item_id' => $data['item_id'],
                 'qrcode' => $data['qrcode'] ?? null,
                 'part_code' => $data['part_code'] ?? null,
@@ -167,6 +179,8 @@ class PlatingChecksheetService extends BaseService
                 'sampling_qty' => $data['sampling_qty'] ?? $data['total_qty'],
                 'total_ok' => $data['total_ok'],
                 'total_ng' => $data['total_ng'],
+                'qty_from_balance' => 0,
+                'qty_leftover_out' => $qtyLeftoverOut,
                 'judgment' => $data['judgment'],
                 'operator_initials' => $data['operator_initials'] ?? null,
                 'remarks' => $data['remarks'] ?? null,
@@ -177,6 +191,22 @@ class PlatingChecksheetService extends BaseService
                 'defects' => $defects,
                 'standard_cycle_time' => $data['standard_cycle_time'] ?? Item::find($data['item_id'])->standard_cycle_time,
             ]);
+
+            if (!$isTrueScan) {
+                $qtyFromBalance = $this->balanceService->consumeBalances(
+                    $checksheet,
+                    $data['balance_usages'] ?? [],
+                    $plantId
+                );
+                if ($qtyFromBalance > 0) {
+                    $checksheet->qty_from_balance = $qtyFromBalance;
+                    $checksheet->save();
+                }
+
+                if ($qtyLeftoverOut > 0) {
+                    $this->balanceService->recordLeftoverOutput($checksheet, $qtyLeftoverOut, $plantId);
+                }
+            }
 
             DB::commit();
 
@@ -241,7 +271,29 @@ class PlatingChecksheetService extends BaseService
                 'defects' => $defects,
             ];
             
+            $oldItemId = (string) $checksheet->item_id;
+            $oldLeftoverOut = (int) ($checksheet->qty_leftover_out ?? 0);
+            $isTrueScan = !empty($checksheet->qrcode);
+            $newLeftoverOut = $isTrueScan
+                ? 0
+                : (array_key_exists('qty_leftover_out', $data) ? max(0, (int) ($data['qty_leftover_out'] ?? 0)) : $oldLeftoverOut);
+            $newUsages = (!$isTrueScan && !empty($data['sync_balance_usages'])) ? ($data['balance_usages'] ?? []) : null;
+
+            if (!$isTrueScan && (string) $data['item_id'] !== $oldItemId && $checksheet->balanceUsages()->exists()) {
+                throw new \RuntimeException('Item Part tidak dapat diubah karena checksheet ini sudah menggabungkan Balance Part dari lot sebelumnya.');
+            }
+
             $checksheet->update($updateData);
+
+            if (!$isTrueScan) {
+                $this->balanceService->syncOnUpdate(
+                    $checksheet,
+                    $oldLeftoverOut,
+                    $newLeftoverOut,
+                    $newUsages,
+                    (string) $checksheet->plant_id
+                );
+            }
 
             DB::commit();
             $this->clearFilterCache($checksheet->plant_id);
@@ -254,17 +306,18 @@ class PlatingChecksheetService extends BaseService
 
     public function deleteChecksheet(int $id): bool
     {
-        try {
+        return DB::transaction(function () use ($id) {
             $checksheet = PlatingChecksheet::findOrFail($id);
             $plantId = $checksheet->plant_id;
+
+            $this->balanceService->handleChecksheetDelete($checksheet);
+
             $res = $checksheet->delete();
             if ($res) {
                 $this->clearFilterCache($plantId);
             }
-            return $res;
-        } catch (\Exception $e) {
-            return false;
-        }
+            return (bool) $res;
+        });
     }
 
     protected function clearFilterCache($plantId)

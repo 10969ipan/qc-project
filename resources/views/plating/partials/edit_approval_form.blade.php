@@ -2,7 +2,7 @@
     @csrf
     @method('PUT')
     <div class="modal-header bg-info">
-        <h5 class="modal-title font-weight-bold text-white">Approval Checksheet Plating #{{ $checksheet->id }}</h5>
+        <h5 class="modal-title font-weight-bold text-white">Plating Checksheet Approval #{{ $checksheet->id }}</h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
             <span aria-hidden="true">&times;</span>
         </button>
@@ -12,7 +12,7 @@
             <div class="row">
                 <div class="col-md-6">
                     <strong>Item:</strong> {{ $checksheet->item->name ?? '-' }}<br>
-                    <strong>Tanggal:</strong> {{ $checksheet->date->format('d/m/Y') }}<br>
+                    <strong>Date:</strong> {{ $checksheet->date->format('d/m/Y') }}<br>
                     <strong>Shift:</strong> {{ $checksheet->shift }}
                 </div>
                 <div class="col-md-6 border-left">
@@ -26,7 +26,7 @@
 
         @php
             $rolesMapping = [
-                'kashift_qc' => 'Ka Shift',
+                'kashift_qc' => 'Leader QC',
                 'supervisor_qc' => 'Supervisor',
                 'asst_manager_qc' => 'Asst Manager',
                 'manager_qc' => 'Manager'
@@ -57,7 +57,7 @@
                         </label>
                     </div>
                     @if($currentVal && $currentVal !== 'REJECTED')
-                        <small class="text-success mt-1 d-block"><i class="fas fa-check-double"></i> Oleh:
+                        <small class="text-success mt-1 d-block"><i class="fas fa-check-double"></i> By:
                             {{ $currentVal }}</small>
                     @endif
                 </div>
@@ -65,7 +65,7 @@
         @endforeach
     </div>
     <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
-        <button type="submit" class="btn btn-primary">Simpan Status Approval</button>
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+        <button type="submit" class="btn btn-primary">Save Approval Status</button>
     </div>
 </form>

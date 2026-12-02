@@ -2,7 +2,7 @@
 @php
     $headerPlantCode = isset($plantCode) ? $plantCode : (isset($plant) && is_string($plant) ? strtolower($plant) : 'karawang');
     $docHeader = isset($docHeader) ? $docHeader : \App\Models\GeneralSetting::getDocHeader('plating', $headerPlantCode, [
-        'judul'      => 'LAPORAN DATA OUTGOING PLATING',
+        'judul'      => 'OUTGOING PLATING DATA REPORT',
         'no_dokumen' => $headerPlantCode === 'jakarta' ? 'QC-JKT-F-034/0' : 'QC-KRW-F-0183',
         'tgl_terbit' => $headerPlantCode === 'jakarta' ? '18.02.2022' : '25/03/2015',
         'revisi'     => $headerPlantCode === 'jakarta' ? '0 / 30-Dec-99' : '3 / 22/12/2025',
@@ -10,11 +10,11 @@
     ]);
     $isVerification = request('view_mode') === 'verifikasi';
 @endphp
-<html lang="id">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Checksheet Plating</title>
+    <title>Plating Checksheet Report</title>
     <style>
         @page {
             size: A4 landscape;
@@ -161,7 +161,7 @@
                                 <img src="{{ asset('master item/ipp.jpg') }}" style="max-width:58px; max-height:44px; object-fit:contain;">
                             </td>
                             <td class="title" style="border:1px solid #000; padding:5px 8px; text-align:center; vertical-align:middle; font-weight:bold; font-size:10pt; color:#000; text-transform:uppercase;">
-                                {{ $docHeader['judul'] ?? 'LAPORAN DATA OUTGOING PLATING' }}
+                                {{ $docHeader['judul'] ?? 'OUTGOING PLATING DATA REPORT' }}
                             </td>
                             <td style="width:1px; border:1px solid #000; padding:0 !important; vertical-align:top; white-space:nowrap;">
                                 <table style="border-collapse:collapse; width:100%; height:100%; border:none; margin:0;">
@@ -171,22 +171,22 @@
                                         <td style="border:none; padding:4px 6px 4px 4px; vertical-align:top; height:100%; white-space:nowrap;">
                                             <table style="border-collapse:collapse; border:1px solid #000; font-size:7.5pt; line-height:1.2; background:#fff; height:100%; width:100%;">
                                                 <tr>
-                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">No. Dokumen</td>
+                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Document No.</td>
                                                     <td style="border:1px solid #000; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                     <td style="border:1px solid #000; padding:2px 6px; font-weight:700; color:#212529; white-space:nowrap;">{{ $docHeader['no_dokumen'] ?? '-' }}</td>
                                                 </tr>
                                                 <tr>
-                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Tgl. Terbit</td>
+                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Issue Date</td>
                                                     <td style="border:1px solid #000; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                     <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['tgl_terbit'] ?? '-' }}</td>
                                                 </tr>
                                                 <tr>
-                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revisi / Tgl</td>
+                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revision / Date</td>
                                                     <td style="border:1px solid #000; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                     <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['revisi'] ?? '-' }}</td>
                                                 </tr>
                                                 <tr>
-                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Halaman</td>
+                                                    <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Page</td>
                                                     <td style="border:1px solid #000; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                     <td style="border:1px solid #000; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['halaman'] ?? '1/1' }}</td>
                                                 </tr>
@@ -198,10 +198,10 @@
                                             <table style="border-collapse:collapse; border:1px solid #000; text-align:center; font-size:7pt; line-height:1.1; background:#fff; height:100%; table-layout:fixed; width:322px;">
                                                 <thead>
                                                     <tr>
-                                                        <th style="border:1px solid #000; padding:2px 2px; font-weight:600; color:#495057; background:#fff; width:22px;">Tgl.</th>
-                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Dibuat</th>
-                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Diperiksa</th>
-                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Diketahui</th>
+                                                        <th style="border:1px solid #000; padding:2px 2px; font-weight:600; color:#495057; background:#fff; width:22px;">Date</th>
+                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Prepared</th>
+                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Checked</th>
+                                                        <th style="border:1px solid #000; padding:2px 4px; font-weight:600; color:#495057; background:#fff; width:100px;">Approved</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -245,9 +245,9 @@
                         </tr>
                     </table>
 
-                    {{-- Sub-header: Periode --}}
+                    {{-- Sub-header: Period --}}
                     <div class="sub-header" style="margin-bottom:6px;">
-                        <strong>Periode:</strong> {{ $startDate }} s/d {{ $endDate }}
+                        <strong>Period:</strong> {{ $startDate }} to {{ $endDate }}
                         &nbsp;&nbsp;|&nbsp;&nbsp;<strong>Plant:</strong> {{ strtoupper($plantName ?? $headerPlantCode) }}
                         @if(isset($selectedItem) && $selectedItem)
                             &nbsp;&nbsp;|&nbsp;&nbsp;<strong>Item Part / Part No:</strong> {{ $selectedItem->name }} ({{ $selectedItem->part_number ?? '-' }})
@@ -258,28 +258,28 @@
             </tr>
             <tr>
                 <th rowspan="2">No</th>
-                <th rowspan="2">Injection<br>(Tgl / Shift / Inisial)</th>
-                <th rowspan="2">Plating<br>(Tgl / Shift / Lot)</th>
-                <th rowspan="2">Checked<br>(Tgl / Shift / Inisial)</th>
-                <th rowspan="2">Waktu Check<br>(Start - Finish / CT)</th>
-                <th rowspan="2" style="min-width: 140px;">ITEM PART / PART NO / CUSTOMER</th>
+                <th rowspan="2">Injection<br>(Date / Shift / Initials)</th>
+                <th rowspan="2">Plating<br>(Date / Shift / Lot No)</th>
+                <th rowspan="2">Checked<br>(Date / Shift / Initials)</th>
+                <th rowspan="2">Check Time<br>(Start - Finish / CT)</th>
+                <th rowspan="2" style="min-width: 140px;">Item Part / Part No / Customer</th>
                 <th rowspan="2">Qty<br>(Total / Sampling)</th>
                 <th rowspan="2">OK</th>
                 <th rowspan="2">NG</th>
                 @if(!$isVerification)
-                    <th colspan="2">Detail NG</th>
+                    <th colspan="2">NG Detail</th>
                 @endif
                 {{-- <th rowspan="2">Judgment</th> --}}
                 @if(!$isVerification)
                     <th colspan="4">Approval Status</th>
                 @endif
-                <th rowspan="2">Keterangan</th>
+                <th rowspan="2">Description</th>
             </tr>
             <tr>
                 @if(!$isVerification)
                     <th>Pcs</th>
-                    <th>Jenis</th>
-                    <th style="font-size: 5.5px;">{{ $headerPlantCode === 'jakarta' ? 'Kepala Regu' : 'Kashift QC' }}</th>
+                    <th>Type</th>
+                    <th style="font-size: 5.5px;">{{ $headerPlantCode === 'jakarta' ? 'Team Leader' : 'Shift Leader QC' }}</th>
                     <th style="font-size: 5.5px;">Supervisor QC</th>
                     <th style="font-size: 5.5px;">Asst Mgr QC</th>
                     <th style="font-size: 5.5px;">Manager QC</th>
@@ -403,7 +403,7 @@
             var pad = function(n){ return n < 10 ? '0' + n : n; };
             var dateStr = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear()
                         + '  ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
-            document.getElementById('footerDateTime').textContent = 'Dicetak: ' + dateStr;
+            document.getElementById('footerDateTime').textContent = 'Printed: ' + dateStr;
         })();
 
         window.onload = function () {

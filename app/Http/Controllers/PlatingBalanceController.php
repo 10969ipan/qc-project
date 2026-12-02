@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Helpers\ActivityLogger;
+use App\Models\Plant;
+use App\Services\PlatingBalanceService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class PlatingBalanceController extends Controller
+{
+    public function __construct(
+        private readonly PlatingBalanceService $balanceService
+    ) {
+    }
+
+    private function resolveKarawangPlantId(): string
+    {
+        $user = auth()->user();
+        if ($user->role !== 'admin') {
+            $plant = $user->plant;
+            if (!$plant || strtolower($plant->code) !== 'karawang') {
+                abort(403, 'Akses terbatas untuk Plant Karawang saja.');
+            }
+        }
+
+        return (string) Plant::resolveId('karawang');
+    }
+
+    private function canManageBalance(): bool
+    {
+        $role = strtolower(trim((string) (auth()->user()->role ?? '')));
+        return in_array($role, [
+            'admin',
+            'karu_qc',
+            'kashift',
+            'kashift_qc',
+            'kashift_plating',
+            'supervisor',
+            'supervisor_qc',
+            'supervisor_plating',
+            'asst_manager',
+            'asst_manager_qc',
+            'asst_manager_plating',
+            'manager',
+            'manager_qc',
+            'manager_plating',
+            'oshef',
+        ], true);
+    }
+
+    public function getOpenByItem(Request $request): JsonResponse
+    {
+        $plantId = $this->resolveKarawangPlantId();
+        $itemId = trim((string) $request->query('item_id', ''));
+
+        if ($itemId === '') {
+            return response()->json(['balances' => []]);
+        }
+
+        $balances = $this->balanceService->getOpenBalancesForItem($plantId, $itemId)
+            ->map(fn ($b) => [
+                'id' => (int) $b->id,
+                'item_id' => (string) $b->item_id,
+                'source_checksheet_id' => $b->source_checksheet_id ? (int) $b->source_checksheet_id : null,
+                'plating_date' => $b->plating_date ? $b->plating_date->format('Y-m-d') : '',
+                'display_date' => $b->plating_date ? $b->plating_date->format('d/m/Y') : '-',
+                'plating_shift' => (string) $b->plating_shift,
+                'no_lot' => (string) $b->no_lot,
+                'qty_awal_sisa' => (int) $b->qty_awal_sisa,
+                'qty_sisa' => (int) $b->qty_sisa,
+            ])
+            ->values();
+
+        return response()->json([
+            'balances' => $balances,
+        ]);
+    }
+
+    public function indexOpen(): JsonResponse
+    {
+        $plantId = $this->resolveKarawangPlantId();
+        $balances = $this->balanceService->getAllOpenBalances($plantId)
+            ->map(fn ($b) => [
+                'id' => (int) $b->id,
+                'item_id' => (string) $b->item_id,
+                'item_name' => $b->item?->name ?? '-',
+                'part_number' => $b->item?->part_number ?? '-',
+                'customer' => $b->item?->customer ?? '-',
+                'plating_date' => $b->plating_date ? $b->plating_date->format('d/m/Y') : '-',
+                'plating_shift' => (string) $b->plating_shift,
+                'no_lot' => (string) $b->no_lot,
+                'qty_awal_sisa' => (int) $b->qty_awal_sisa,
+                'qty_sisa' => (int) $b->qty_sisa,
+                'updated_at' => $b->updated_at ? $b->updated_at->format('d/m/Y H:i') : '-',
+                'remarks' => $b->remarks ?? '-',
+            ])
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'balances' => $balances,
+            'can_manage' => $this->canManageBalance(),
+        ]);
+    }
+
+    public function updateOrVoid(Request $request, int $id): JsonResponse
+    {
+        $plantId = $this->resolveKarawangPlantId();
+        abort_unless($this->canManageBalance(), 403, 'Hanya Karu/Kashift QC ke atas yang dapat mengubah saldo part sisa.');
+
+        $validated = $request->validate([
+            'action' => 'required|in:adjust,void',
+            'qty_sisa' => 'required_if:action,adjust|nullable|integer|min:0|max:1000000',
+            'remarks' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            $result = $this->balanceService->adjustOrVoidBalance($id, $validated, $plantId);
+            $noLot = $result['no_lot'] ?? '-';
+            ActivityLogger::log(
+                $result['deleted'] ? 'deleted' : 'updated',
+                $result['balance'],
+                $result['deleted']
+                    ? "Menghapus saldo Balance Part Plating Lot {$noLot} (qty 0)"
+                    : "Koreksi saldo Balance Part Plating Lot {$noLot}"
+            );
+
+            $message = $result['deleted']
+                ? "Saldo Balance Part Lot {$noLot} berhasil dihapus."
+                : ($validated['action'] === 'void'
+                    ? 'Saldo Balance Part berhasil di-void.'
+                    : 'Saldo Balance Part berhasil diperbarui.');
+
+            return response()->json([
+                'success' => true,
+                'deleted' => (bool) $result['deleted'],
+                'message' => $message,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    public function printView()
+    {
+        $plantId = $this->resolveKarawangPlantId();
+        $balances = $this->balanceService->getAllOpenBalances($plantId);
+        $totalSisa = (int) $balances->sum('qty_sisa');
+
+        return view('plating.balance_print', compact('balances', 'totalSisa'));
+    }
+
+    public function logs(Request $request): JsonResponse
+    {
+        $plantId = $this->resolveKarawangPlantId();
+        $paginated = $this->balanceService->getBalanceLogs($plantId, $request->only(['action_type', 'search', 'per_page']));
+
+        $logs = collect($paginated->items())->map(fn ($log) => [
+            'id' => $log->id,
+            'created_at' => $log->created_at ? $log->created_at->format('d/m/Y H:i:s') : '-',
+            'user_name' => $log->user_name ?? 'System',
+            'item_name' => $log->item_name ?? '-',
+            'part_number' => $log->part_number ?? '-',
+            'plating_date' => $log->plating_date ? $log->plating_date->format('d/m/Y') : '-',
+            'plating_shift' => $log->plating_shift ?? '-',
+            'no_lot' => $log->no_lot ?? '-',
+            'action_type' => $log->action_type,
+            'qty_before' => number_format($log->qty_before),
+            'qty_change_raw' => $log->qty_change,
+            'qty_change' => ($log->qty_change > 0 ? '+' : '') . number_format($log->qty_change),
+            'qty_after' => number_format($log->qty_after),
+            'description' => $log->description ?? '-',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'logs' => $logs,
+            'current_page' => $paginated->currentPage(),
+            'last_page' => $paginated->lastPage(),
+            'from' => $paginated->firstItem() ?? 0,
+            'to' => $paginated->lastItem() ?? 0,
+            'total' => $paginated->total(),
+        ]);
+    }
+}

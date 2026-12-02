@@ -28,6 +28,8 @@ class PlatingChecksheet extends Model
         'sampling_qty',
         'total_ok',
         'total_ng',
+        'qty_from_balance',
+        'qty_leftover_out',
         'judgment',
         'operator_initials',
         'remarks',
@@ -60,6 +62,8 @@ class PlatingChecksheet extends Model
         'date' => 'date',
         'injection_date' => 'date',
         'plating_date' => 'date',
+        'qty_from_balance' => 'integer',
+        'qty_leftover_out' => 'integer',
         'kashift_approved_at' => 'datetime',
         'supervisor_approved_at' => 'datetime',
         'asst_manager_approved_at' => 'datetime',
@@ -89,6 +93,16 @@ class PlatingChecksheet extends Model
     public function platingCabutSplit()
     {
         return $this->belongsTo(PlatingCabutSplit::class, 'qrcode', 'generated_qrcode');
+    }
+
+    public function producedBalances()
+    {
+        return $this->hasMany(PlatingPartBalance::class, 'source_checksheet_id');
+    }
+
+    public function balanceUsages()
+    {
+        return $this->hasMany(PlatingBalanceUsage::class, 'target_checksheet_id');
     }
 
     /**

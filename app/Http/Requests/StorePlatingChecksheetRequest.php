@@ -39,6 +39,11 @@ class StorePlatingChecksheetRequest extends FormRequest
             'sap_code' => !empty($this->sap_code) ? $this->sap_code : null,
             'qrcode_verifikasi' => !empty($this->qrcode_verifikasi) ? $this->qrcode_verifikasi : null,
             'continued_from_id' => (!$isTrueScan && $hasNoLot && !empty($this->continued_from_id)) ? (int) $this->continued_from_id : null,
+            'qty_leftover_out' => $isTrueScan ? 0 : max(0, (int) ($this->qty_leftover_out ?? 0)),
+            'balance_usages' => $isTrueScan ? [] : array_values(array_filter(
+                (array) ($this->balance_usages ?? []),
+                fn ($row) => is_array($row) && !empty($row['balance_id']) && (int) ($row['qty_used'] ?? 0) > 0
+            )),
         ]);
     }
 
@@ -105,6 +110,10 @@ class StorePlatingChecksheetRequest extends FormRequest
             'is_scanned' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
+            'qty_leftover_out' => 'nullable|integer|min:0|lte:total_ok',
+            'balance_usages' => 'nullable|array',
+            'balance_usages.*.balance_id' => 'required|integer|distinct',
+            'balance_usages.*.qty_used' => 'required|integer|min:1',
         ];
     }
 
@@ -127,27 +136,6 @@ class StorePlatingChecksheetRequest extends FormRequest
             $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
             $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
 
-            // 0. Blokir jika Tanggal + Shift + No Lot sudah digunakan oleh Part BERBEDA (kecuali dikonfirmasi satu set)
-            $otherPartRow = \App\Models\PlatingChecksheet::findOtherPartLotRow(
-                $plantId,
-                $normDate,
-                $platingShift,
-                $noLot,
-                $itemId
-            );
-            $isConfirmedSharedLot = filter_var($this->input('confirm_shared_lot'), FILTER_VALIDATE_BOOLEAN);
-
-            if ($otherPartRow && !$isConfirmedSharedLot) {
-                $otherLabel = $otherPartRow->item
-                    ? ($otherPartRow->item->name . ($otherPartRow->item->part_number ? " ({$otherPartRow->item->part_number})" : ''))
-                    : 'part lain';
-                $validator->errors()->add(
-                    'no_lot',
-                    "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain ({$otherLabel})."
-                );
-                return;
-            }
-
             $existingStages = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
                 ->where('item_id', $itemId)
@@ -162,6 +150,27 @@ class StorePlatingChecksheetRequest extends FormRequest
                 if ($this->filled('continued_from_id')) {
                     $this->merge(['continued_from_id' => null]);
                 }
+
+                // 0. Blokir jika Tanggal + Shift + No Lot sudah digunakan oleh Part BERBEDA (kecuali dikonfirmasi satu set)
+                $otherPartRow = \App\Models\PlatingChecksheet::findOtherPartLotRow(
+                    $plantId,
+                    $normDate,
+                    $platingShift,
+                    $noLot,
+                    $itemId
+                );
+                $isConfirmedSharedLot = filter_var($this->input('confirm_shared_lot'), FILTER_VALIDATE_BOOLEAN);
+
+                if ($otherPartRow && !$isConfirmedSharedLot) {
+                    $otherLabel = $otherPartRow->item
+                        ? ($otherPartRow->item->name . ($otherPartRow->item->part_number ? " ({$otherPartRow->item->part_number})" : ''))
+                        : 'part lain';
+                    $validator->errors()->add(
+                        'no_lot',
+                        "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain ({$otherLabel})."
+                    );
+                }
+
                 return;
             }
 
@@ -169,7 +178,7 @@ class StorePlatingChecksheetRequest extends FormRequest
             if (!$this->filled('continued_from_id')) {
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada. Gunakan tombol "Lanjutkan Lot" jika pengecekan lot belum selesai.'
+                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada. Gunakan tombol "Continue Lot" jika pengecekan lot belum selesai.'
                 );
                 return;
             }
@@ -241,6 +250,8 @@ class StorePlatingChecksheetRequest extends FormRequest
             'judgment.required' => 'Judgment wajib dipilih.',
             'judgment.in' => 'Judgment harus OK atau NG.',
             'next_proses.required_if' => 'Untuk hasil NG, Next Proses wajib dipilih.',
+            'qty_leftover_out.lte' => 'Qty Part Sisa tidak boleh melebihi Total OK.',
+            'balance_usages.*.balance_id.distinct' => 'Lot sisa yang digabungkan tidak boleh duplikat.',
         ];
     }
 }

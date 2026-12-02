@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Checksheet Plating')
+@section('title', 'Plating Checksheet')
 
 @section('content')
 <style>
@@ -134,7 +134,7 @@
                         </td>
                         <td style="border:1px solid #dee2e6; border-left:none; padding:5px 8px; text-align:center; vertical-align:middle;">
                             <h1 class="mb-0 font-weight-bold text-uppercase text-gray-800" style="font-size:0.85rem; letter-spacing:0.3px;">
-                                LAPORAN DATA OUTGOING PLATING
+                                OUTGOING PLATING DATA REPORT
                             </h1>
                         </td>
                         <td style="width:1px; border:1px solid #dee2e6; padding:0 !important; vertical-align:top; white-space:nowrap;">
@@ -147,24 +147,24 @@
                                     <td style="border:none; padding:4px 6px 4px 4px; vertical-align:top; height:100%; white-space:nowrap;">
                                         <table style="border-collapse:collapse; border:1px solid #dee2e6; font-size:0.65rem; background:#fff; height:100%; width:100%;">
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">No. Dokumen</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Document No.</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:700; color:#212529; white-space:nowrap;">
                                                     {{ $docHeader['no_dokumen'] }}
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Tgl. Terbit</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Issue Date</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['tgl_terbit'] }}</td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revisi / Tgl</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Revision / Date</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['revisi'] }}</td>
                                             </tr>
                                             <tr>
-                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Halaman</td>
+                                                <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#495057; white-space:nowrap;">Page</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 4px; text-align:center; color:#495057;">:</td>
                                                 <td style="border:1px solid #dee2e6; padding:2px 6px; font-weight:600; color:#212529; white-space:nowrap;">{{ $docHeader['halaman'] }}</td>
                                             </tr>
@@ -176,10 +176,10 @@
                                         <table style="border-collapse:collapse; border:1px solid #dee2e6; text-align:center; font-size:0.65rem; line-height:1.1; background:#fff; height:100%; table-layout:fixed; width:388px;">
                                             <thead>
                                                 <tr>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 2px; font-weight:600; color:#495057; background:#fff; width:28px;">Tgl.</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 2px; font-weight:600; color:#495057; background:#fff; width:28px;">Tgl</th>
                                                     <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Dibuat</th>
                                                     <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Diperiksa</th>
-                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Diketahui</th>
+                                                    <th style="border:1px solid #dee2e6; padding:3px 6px; font-weight:600; color:#495057; background:#fff; width:120px;">Disetujui</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -254,7 +254,7 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part Name</label>
                     <div style="width: 200px;" class="custom-filter-wrapper">
                         <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Part Name</option>
+                            <option value="">All Part Names</option>
                             @foreach($items as $item)
                                 <option value="{{ $item->id }}" data-name="{{ $item->name }}" data-part-number="{{ $item->part_number }}" {{ request('item_id') == $item->id ? 'selected' : '' }}>
                                     {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
@@ -269,7 +269,7 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Customer</label>
                     <div style="width: 140px;" class="custom-filter-wrapper">
                         <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Customer</option>
+                            <option value="">All Customers</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer }}" {{ request('customer') == $customer ? 'selected' : '' }}>{{ $customer }}</option>
                             @endforeach
@@ -277,15 +277,15 @@
                     </div>
                 </div>
 
-                <!-- 3. Field: Tanggal (dari - sampai) -->
+                <!-- 3. Field: Date (from - to) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Date</label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Dari Tanggal">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
+                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Start Date">
+                        <span class="px-2 text-gray-500 font-weight-bold small">to</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
+                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="End Date">
                     </div>
                 </div>
 
@@ -294,7 +294,7 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Shift</label>
                     <div style="width: 95px;" class="custom-filter-wrapper">
                         <select name="shift" id="filterShift" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
-                            <option value="">Semua</option>
+                            <option value="">All</option>
                             <option value="1" {{ request('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
                             <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
                             <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
@@ -302,12 +302,12 @@
                     </div>
                 </div>
 
-                <!-- 5. Field: Inisial -->
+                <!-- 5. Field: Initials -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Inisial</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Initials</label>
                     <div style="width: 120px;" class="custom-filter-wrapper">
                         <select name="operator_initials" id="filterInisial" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Inisial</option>
+                            <option value="">All Initials</option>
                             @foreach($initials as $initial)
                                 <option value="{{ $initial }}" {{ request('operator_initials') == $initial ? 'selected' : '' }}>{{ $initial }}</option>
                             @endforeach
@@ -315,27 +315,27 @@
                     </div>
                 </div>
 
-                <!-- Field: Tipe Approval -->
+                <!-- Field: Approval Type -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tipe Approval</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Approval Type</label>
                     <div style="width: 125px;" class="custom-filter-wrapper">
                         <select name="approval_method" id="filterApprovalMethod" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
-                            <option value="">Semua Tipe</option>
-                            <option value="sampling" {{ request('approval_method') === 'sampling' ? 'selected' : '' }}>Sampling (Biru)</option>
-                            <option value="bulk" {{ request('approval_method') === 'bulk' ? 'selected' : '' }}>Bulk (Hijau)</option>
+                            <option value="">All Types</option>
+                            <option value="sampling" {{ request('approval_method') === 'sampling' ? 'selected' : '' }}>Sampling (Blue)</option>
+                            <option value="bulk" {{ request('approval_method') === 'bulk' ? 'selected' : '' }}>Bulk (Green)</option>
                         </select>
                     </div>
                 </div>
 
                 @if(!empty($isSpvOrAbove) && request('view_mode') !== 'verifikasi')
-                <!-- Field: Traceability No Lot (Khusus SPV ke atas) -->
+                <!-- Field: Lot No Traceability (SPV and above only) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Traceability No Lot</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Lot No Traceability</label>
                     <div style="width: 130px;" class="custom-filter-wrapper">
                         <select name="trace_status" id="filterTraceStatus" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
-                            <option value="">Semua</option>
-                            <option value="connected" {{ request('trace_status') === 'connected' ? 'selected' : '' }}>Terhubung</option>
-                            <option value="unconnected" {{ request('trace_status') === 'unconnected' ? 'selected' : '' }}>Belum Terhubung</option>
+                            <option value="">All</option>
+                            <option value="connected" {{ request('trace_status') === 'connected' ? 'selected' : '' }}>Connected</option>
+                            <option value="unconnected" {{ request('trace_status') === 'unconnected' ? 'selected' : '' }}>Not Connected</option>
                         </select>
                     </div>
                 </div>
@@ -351,7 +351,7 @@
                         #filterFormPlating label { white-space: nowrap; }
                         #filterFormPlating select.form-control-sm { height: 26px !important; font-size: 0.68rem !important; padding: 2px 8px !important; border: 1px solid #cbd5e1 !important; border-radius: 4px !important; box-shadow: none !important; }
                     </style>
-                    <button type="submit" class="btn btn-primary btn-sm shadow-sm rounded-pill px-2 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 26px;" title="Cari Data">
+                    <button type="submit" class="btn btn-primary btn-sm shadow-sm rounded-pill px-2 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 26px;" title="Filter Data">
                         <i class="fas fa-search fa-sm mr-1"></i> Filter
                     </button>
                     <a href="{{ route('plating.index', array_merge(['plant' => request('plant')], request('view_mode') ? ['view_mode' => request('view_mode')] : [])) }}"
@@ -366,7 +366,7 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">QR Code</label>
                     <div class="input-group input-group-sm shadow-sm rounded" style="width: 180px;">
                         <input type="text" name="qr_raw" id="filterQrRaw" class="form-control border-0"
-                            placeholder="Scan/Ketik QR..." value="{{ request('qr_raw') }}" style="font-size: 0.70rem; height: 26px;">
+                            placeholder="Scan/Type QR..." value="{{ request('qr_raw') }}" style="font-size: 0.70rem; height: 26px;">
                         <div class="input-group-append">
                             <button type="button" class="btn btn-primary border-0" id="btnScanQRIndex" title="Scan QR Code" style="height: 26px; padding: 0 8px;">
                                 <i class="fas fa-qrcode"></i>
@@ -379,29 +379,35 @@
                 <!-- Tombol Navigasi & Ekspor (Paling Kanan) -->
                 <div class="d-flex align-items-center ml-auto" style="gap: 4px; align-self: flex-end; margin-bottom: 8px !important;">
                     @if(request('view_mode') !== 'verifikasi')
+                        <button type="button" class="btn btn-sm shadow-sm rounded-pill px-2 py-1 d-flex align-items-center"
+                            data-toggle="modal" data-target="#modalPlatingBalances"
+                            style="background-color: #2563eb; color: white; font-size: 0.68rem; height: 26px;"
+                            title="Manage Balance Part">
+                            <i class="fas fa-layer-group mr-1"></i> Balance Part
+                        </button>
                         <a href="{{ route('plating.index', array_merge(request()->except('view_mode', 'page'), ['view_mode' => 'verifikasi', 'entry_method' => 'verification', 'plant' => request('plant')])) }}"
-                            class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Hasil Verifikasi"
+                            class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Verification Results"
                             style="background-color: #6f42c1; color: white; font-size: 0.68rem; height: 26px;">
-                            <i class="fas fa-clipboard-check fa-sm mr-1"></i> Hasil Verifikasi
+                            <i class="fas fa-clipboard-check fa-sm mr-1"></i> Verification Results
                         </a>
                     @else
                         <a href="{{ route('plating.index', ['plant' => request('plant')]) }}"
-                            class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Kembali ke Data Regular"
+                            class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Back to Regular Data"
                             style="background-color: #6c757d; color: white; font-size: 0.68rem; height: 26px;">
-                            <i class="fas fa-arrow-left fa-sm mr-1"></i> Kembali
+                            <i class="fas fa-arrow-left fa-sm mr-1"></i> Back
                         </a>
                     @endif
                     <a href="{{ route('plating.daily_recap', ['start_date' => request('start_date') ?: now()->toDateString(), 'plant' => request('plant')]) }}"
                         id="btnDailyRecap"
-                        class="btn btn-dark btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Rekap Harian Verification"
+                        class="btn btn-dark btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Daily Verification Recap"
                         style="font-size: 0.68rem; height: 26px;" target="_blank">
-                        <i class="fas fa-list-alt fa-sm mr-1"></i> Rekap
+                        <i class="fas fa-list-alt fa-sm mr-1"></i> Recap
                     </a>
                     @if($canExport)
                     <a href="{{ route('plating.print', request()->query()) }}"
                         class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader btn-print-direct d-flex align-items-center" title="Print"
                         style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
-                        <i class="fas fa-print fa-sm mr-1"></i> Cetak
+                        <i class="fas fa-print fa-sm mr-1"></i> Print
                     </a>
                     @endif
                 </div>
@@ -424,7 +430,7 @@
                             @if(auth()->user()->role === 'admin')
                                 <th rowspan="2" class="align-middle" style="width: 50px;">
                                     <div class="d-flex flex-column align-items-center justify-content-center">
-                                        <span style="font-size: 10px; margin-bottom: 5px; white-space: nowrap;">Semua (<span id="checkedCountDisplay">0</span>)</span>
+                                        <span style="font-size: 10px; margin-bottom: 5px; white-space: nowrap;">All (<span id="checkedCountDisplay">0</span>)</span>
                                         <div class="custom-control custom-checkbox">
                                             <input type="checkbox" class="custom-control-input" id="checkAllRows">
                                             <label class="custom-control-label" for="checkAllRows" style="cursor:pointer;"></label>
@@ -435,36 +441,36 @@
                             <th rowspan="2" class="align-middle" style="width: 50px;">No</th>
                             @if(request('view_mode') === 'verifikasi')
                                 <th rowspan="2" class="align-middle">QR-Code</th>
-                                <th rowspan="2" class="bg-light align-middle">Checked<br>(Tgl / Shift / Inisial)</th>
-                                <th rowspan="2" class="align-middle">Waktu Check<br>(Start - Finish / Cycle Time)</th>
+                                <th rowspan="2" class="bg-light align-middle">Checked<br>(Date / Shift / Initials)</th>
+                                <th rowspan="2" class="align-middle">Check Time<br>(Start - Finish / Cycle Time)</th>
                             @else
-                                <th rowspan="2" class="bg-light align-middle">Injection<br>(Tgl / Shift / Inisial)</th>
-                                <th rowspan="2" class="bg-light align-middle">Plating<br>(Tgl / Shift / No. Lot)</th>
-                                <th rowspan="2" class="bg-light align-middle">Checked<br>(Tgl / Shift / Inisial)</th>
-                                <th rowspan="2" class="align-middle">Waktu Check<br>(Start - Finish / Cycle Time)</th>
+                                <th rowspan="2" class="bg-light align-middle">Injection<br>(Date / Shift / Initials)</th>
+                                <th rowspan="2" class="bg-light align-middle">Plating<br>(Date / Shift / Lot No)</th>
+                                <th rowspan="2" class="bg-light align-middle">Checked<br>(Date / Shift / Initials)</th>
+                                <th rowspan="2" class="align-middle">Check Time<br>(Start - Finish / Cycle Time)</th>
                             @endif
-                            <th rowspan="2" class="align-middle">Kode SAP</th>
+                            <th rowspan="2" class="align-middle">SAP Code</th>
                             <th rowspan="2" class="align-middle">Item Part / Part No</th>
                             <th rowspan="2" class="align-middle">Customer</th>
                             <th rowspan="2" class="align-middle">Qty<br>(Total / Check)</th>
                             <th rowspan="2" class="align-middle">OK</th>
                             <th rowspan="2" class="align-middle">NG</th>
-                            <th colspan="2" class="align-middle">Detail NG</th>
+                            <th colspan="2" class="align-middle">NG Detail</th>
                             <th rowspan="2" class="align-middle d-none">Judgment</th>
 
                             @if(request('view_mode') !== 'verifikasi')
                                 <th colspan="4" class="align-middle">Approval Status</th>
                             @endif
-                            <th rowspan="2" class="align-middle">DESCRIPTION</th>
+                            <th rowspan="2" class="align-middle">Description</th>
                             @if(request('view_mode') === 'verifikasi' ? auth()->user()->role !== 'inspector' : !in_array(auth()->user()->role, ['inspector']))
                                 <th rowspan="2" class="no-export align-middle">Action</th>
                             @endif
                         </tr>
                         <tr class="text-center">
                             <th style="width: 50px; min-width: 40px; white-space: nowrap;">Pcs</th>
-                            <th style="white-space: nowrap;">Jenis NG</th>
+                            <th style="white-space: nowrap;">NG Type</th>
                             @if(request('view_mode') !== 'verifikasi')
-                                <th style="font-size: 10px; min-width: 120px;">Karu QC</th>
+                                <th style="font-size: 10px; min-width: 120px;">Leader QC</th>
                                 <th style="font-size: 10px; min-width: 120px;">Supervisor QC</th>
                                 <th style="font-size: 10px; min-width: 120px;">Asst Manager QC</th>
                                 <th style="font-size: 10px; min-width: 120px;">Manager QC</th>
@@ -543,11 +549,15 @@
                                         {{ $checksheet->injection_date ? $checksheet->injection_date->format('d-m-Y') : '-' }} / {{ $checksheet->injection_shift ?? '-' }} / {{ strtoupper($checksheet->injection_initials ?? '-') }}
                                     </td>
                                     <td class="align-middle text-nowrap">
-                                        @if(($checksheet->durability_trace_count ?? 0) > 0 && $checksheet->item && $checksheet->plating_date && $checksheet->plating_shift && filled($checksheet->no_lot))
+                                        @php
+                                            $hasBalanceLink = ($checksheet->qty_from_balance ?? 0) > 0 || ($checksheet->qty_leftover_out ?? 0) > 0;
+                                            $canTraceLot = (($checksheet->durability_trace_count ?? 0) > 0 || $hasBalanceLink) && $checksheet->item && $checksheet->plating_date && $checksheet->plating_shift && filled($checksheet->no_lot);
+                                        @endphp
+                                        @if($canTraceLot)
                                             <a href="#"
                                                 class="text-dark font-weight-bold btn-trace-lot"
                                                 style="text-decoration: underline;"
-                                                title="Lihat Traceability Uji Durability Plating"
+                                                title="View Production Lot & Balance Part Traceability"
                                                 data-date="{{ $checksheet->plating_date->format('Y-m-d') }}"
                                                 data-shift="{{ $checksheet->plating_shift }}"
                                                 data-lot="{{ $checksheet->no_lot }}"
@@ -657,7 +667,7 @@
                                             <div class="mb-1">
                                                 <span class="badge badge-danger px-2 py-1">
                                                     <i class="fas fa-exclamation-circle"></i>
-                                                    LABEL MERAH: {{ $checksheet->next_proses }}
+                                                    RED LABEL: {{ $checksheet->next_proses }}
                                                 </span>
                                             </div>
                                         @endif
@@ -703,11 +713,11 @@
                                                     <input type="hidden" name="search" value="{{ request('search') }}">
                                                     <input type="hidden" name="shift" value="{{ request('shift') }}">
                                                     <input type="hidden" name="plant" value="{{ request('plant') }}">
-                                                    <button type="submit" class="btn btn-success btn-sm m-1" title="Approve (Karu QC)">
-                                                        <i class="fas fa-check"></i> Approve Karu QC
+                                                    <button type="submit" class="btn btn-success btn-sm m-1" title="Approve (Leader QC)">
+                                                        <i class="fas fa-check"></i> Approve Leader QC
                                                     </button>
                                                 </form>
-                                                <button type="button" class="btn btn-danger btn-sm m-1" title="Reject (Karu QC)" data-toggle="modal" data-target="#rejectModal{{ $checksheet->id }}karu_qc">
+                                                <button type="button" class="btn btn-danger btn-sm m-1" title="Reject (Leader QC)" data-toggle="modal" data-target="#rejectModal{{ $checksheet->id }}karu_qc">
                                                     <i class="fas fa-times"></i> Reject
                                                 </button>
                                             @elseif($user->role === 'supervisor' && $canApproveSupervisor)
@@ -774,12 +784,12 @@
                                         <div class="dropdown d-inline-block">
                                             <button class="btn btn-light btn-sm border shadow-sm" type="button"
                                                     data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"
-                                                    style="width:32px;height:32px;border-radius:8px;padding:0;" title="Opsi Aksi">
+                                                    style="width:32px;height:32px;border-radius:8px;padding:0;" title="Action Options">
                                                 <i class="fas fa-ellipsis-v text-secondary"></i>
                                             </button>
                                             <div class="dropdown-menu dropdown-menu-right shadow border-0" style="border-radius:8px;min-width:180px;">
                                                 @if(request('view_mode') !== 'verifikasi' && $isAdmin)
-                                                    {{-- Approve Karu QC (Admin Only in Dropdown) --}}
+                                                    {{-- Approve Leader QC (Admin Only in Dropdown) --}}
                                                     @if($canApproveKaru)
                                                         <form action="{{ route('plating.approve', array_merge(['id' => $checksheet->id, 'type' => 'karu_qc'], request()->all())) }}" method="POST" class="d-inline w-100 ajax-form">
                                                             @csrf
@@ -793,11 +803,11 @@
                                                             <input type="hidden" name="shift" value="{{ request('shift') }}">
                                                             <input type="hidden" name="plant" value="{{ request('plant') }}">
                                                             <button type="submit" class="dropdown-item text-success font-weight-bold">
-                                                                <i class="fas fa-check-circle text-success fa-fw mr-2"></i> Approve Karu QC
+                                                                <i class="fas fa-check-circle text-success fa-fw mr-2"></i> Approve Leader QC
                                                             </button>
                                                         </form>
                                                         <button type="button" class="dropdown-item text-danger font-weight-bold" data-toggle="modal" data-target="#rejectModal{{ $checksheet->id }}karu_qc">
-                                                            <i class="fas fa-times-circle text-danger fa-fw mr-2"></i> Reject Karu QC
+                                                            <i class="fas fa-times-circle text-danger fa-fw mr-2"></i> Reject Leader QC
                                                         </button>
                                                         <div class="dropdown-divider"></div>
                                                     @endif
@@ -873,7 +883,7 @@
 
                                                     @if($statusUrl)
                                                         <a href="{{ $statusUrl }}" class="dropdown-item no-loader btn-status-modal">
-                                                            <i class="fas fa-user-check text-info fa-fw mr-2"></i> Status Approval
+                                                            <i class="fas fa-user-check text-info fa-fw mr-2"></i> Approval Status
                                                         </a>
                                                         <div class="dropdown-divider"></div>
                                                     @endif
@@ -891,7 +901,7 @@
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="dropdown-item text-danger btn-delete w-100 text-left">
-                                                            <i class="fas fa-trash fa-fw mr-2"></i> Hapus
+                                                            <i class="fas fa-trash fa-fw mr-2"></i> Delete
                                                         </button>
                                                     </form>
                                                 @endif
@@ -914,7 +924,7 @@
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editModalLabel">Edit Checksheet Plating</h5>
+                    <h5 class="modal-title" id="editModalLabel">Edit Plating Checksheet</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -936,7 +946,7 @@
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title" id="statusModalLabel">Edit Status Approval</h5>
+                    <h5 class="modal-title" id="statusModalLabel">Edit Approval Status</h5>
                     <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -961,7 +971,7 @@
                     <div class="modal-content border-0 shadow-lg">
                         <div class="modal-header bg-danger text-white">
                             <h5 class="modal-title" id="rejectModalLabel{{ $cs->id }}{{ $rejectType }}">
-                                <i class="fas fa-exclamation-triangle mr-2"></i>Konfirmasi Rejection
+                                <i class="fas fa-exclamation-triangle mr-2"></i>Rejection Confirmation
                             </h5>
                             <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                                 <span aria-hidden="true">&times;</span>
@@ -976,17 +986,17 @@
                                 </div>
                                 <div class="form-group">
                                     <label for="rejection_remarks{{ $cs->id }}{{ $rejectType }}" class="font-weight-bold">
-                                        Alasan Rejection <span class="text-danger">*</span>
+                                        Rejection Reason <span class="text-danger">*</span>
                                     </label>
                                     <textarea class="form-control" id="rejection_remarks{{ $cs->id }}{{ $rejectType }}"
                                         name="rejection_remarks" rows="4"
-                                        placeholder="Masukkan alasan rejection (minimal 10 karakter)" required minlength="10"
+                                        placeholder="Enter rejection reason (minimum 10 characters)" required minlength="10"
                                         maxlength="500"></textarea>
                                 </div>
                             </div>
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-danger btn-confirm-reject">Tolak Checksheet</button>
+                                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-danger btn-confirm-reject">Reject Checksheet</button>
                             </div>
                         </form>
                     </div>
@@ -1001,7 +1011,7 @@
             <div class="modal-content border-0 shadow">
                 <div class="modal-header bg-light py-2">
                     <h6 class="modal-title font-weight-bold text-dark" id="qrModalLabel">
-                        <i class="fas fa-route text-primary mr-2"></i>Traceability QR Code
+                        <i class="fas fa-route text-primary mr-2"></i>QR Code Traceability
                     </h6>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -1058,7 +1068,7 @@
                                     <div class="trace-row" style="display:none;"><div class="trace-label">Part Code</div><div id="trace-pasang-part" class="trace-val">-</div></div>
                                     <div class="trace-row"><div class="trace-label">Lot ID</div><div id="trace-pasang-lot" class="trace-val">-</div></div>
                                     <div class="trace-row"><div class="trace-label">Unique</div><div id="trace-pasang-unique" class="trace-val">-</div></div>
-                                    <div class="trace-row"><div class="trace-label">Tgl/Shf</div><div class="trace-val"><span id="trace-pasang-date">-</span> <small>(<span id="trace-pasang-ops">-</span>)</small></div></div>
+                                    <div class="trace-row"><div class="trace-label">Date/Shf</div><div class="trace-val"><span id="trace-pasang-date">-</span> <small>(<span id="trace-pasang-ops">-</span>)</small></div></div>
                                     <div class="trace-row"><div class="trace-label">Qty</div><div id="trace-pasang-qty" class="trace-val">-</div></div>
                                     <div class="trace-row"><div class="trace-label">JIG</div><div id="trace-pasang-jig" class="trace-val">-</div></div>
                                 </div>
@@ -1079,7 +1089,7 @@
                                 <div id="trace-detail-cabut" class="trace-info d-none">
                                     <div class="trace-row" style="display:none;"><div class="trace-label">Part</div><div id="trace-cabut-part" class="trace-val">-</div></div>
                                     <div class="trace-row"><div class="trace-label">PO</div><div id="trace-cabut-po" class="trace-val">-</div></div>
-                                    <div class="trace-row"><div class="trace-label">Tgl/Shf</div><div class="trace-val"><span id="trace-cabut-date">-</span> <small>(<span id="trace-cabut-ops">-</span>)</small></div></div>
+                                    <div class="trace-row"><div class="trace-label">Date/Shf</div><div class="trace-val"><span id="trace-cabut-date">-</span> <small>(<span id="trace-cabut-ops">-</span>)</small></div></div>
                                     <div class="trace-row"><div class="trace-label">Bucket</div><div id="trace-cabut-bucket" class="trace-val text-success">-</div></div>
                                     <div class="trace-row"><div class="trace-label">Qty Orig</div><div id="trace-cabut-qty-orig" class="trace-val">-</div></div>
                                     <div class="trace-row"><div class="trace-label">Qty Split</div><div id="trace-cabut-qty-split" class="trace-val text-success">-</div></div>
@@ -1093,7 +1103,7 @@
                             <div class="trace-h-item step-4">
                                 <div class="trace-h-header">
                                     <div class="trace-badge">4</div>
-                                    <h6 class="trace-title text-dark">QC Verifikasi</h6>
+                                    <h6 class="trace-title text-dark">QC Verification</h6>
                                 </div>
                                 <div class="qr-code-box">
                                     <code id="modal-trace-qc" class="qr-string">-</code>
@@ -1110,7 +1120,7 @@
                     </div>
                 </div>
                 <div class="modal-footer py-2 bg-light">
-                    <button type="button" class="btn btn-secondary btn-sm px-4" data-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-secondary btn-sm px-4" data-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -1135,10 +1145,10 @@
 
             // Initialize Custom Search (Standardized across modules)
             if (typeof initItemSearch === 'function') {
-                initItemSearch('filterItem', { placeholder: 'Ketik Nama / Part No...', maxResults: 50 });
-                initItemSearch('filterInisial', { placeholder: 'Ketik Inisial...', maxResults: 20 });
-                initItemSearch('filterCustomer', { placeholder: 'Ketik Customer...', maxResults: 30 });
-                initItemSearch('filterMethod', { placeholder: 'Ketik Tipe...', maxResults: 5 });
+                initItemSearch('filterItem', { placeholder: 'Type Name / Part No...', maxResults: 50 });
+                initItemSearch('filterInisial', { placeholder: 'Type Initials...', maxResults: 20 });
+                initItemSearch('filterCustomer', { placeholder: 'Type Customer...', maxResults: 30 });
+                initItemSearch('filterMethod', { placeholder: 'Type Method...', maxResults: 5 });
             }
 
             var form = document.getElementById('filterFormPlating');
@@ -1157,7 +1167,7 @@
                     
                     var queryString = params.toString();
                     
-                    var printBtn = form.querySelector('a[title="Print Preview"]');
+                    var printBtn = form.querySelector('a.btn-print-direct');
                     var pdfBtn = form.querySelector('a[title="Export to PDF"]');
                     var recapBtn = document.getElementById('btnDailyRecap');
                     
@@ -1219,9 +1229,9 @@
     @if(auth()->user()->role === 'admin')
     <div id="bulkActionMenu" class="position-fixed shadow-lg rounded" style="bottom: 80px; left: 50%; transform: translateX(-50%); display: none; z-index: 1050; background: white; padding: 15px; border: 1px solid #e3e6f0;">
         <div class="d-flex align-items-center">
-            <span class="mr-3 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Data Terpilih</span>
+            <span class="mr-3 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Selected</span>
             <button class="btn btn-danger btn-sm shadow-sm" id="btnBulkDelete">
-                <i class="fas fa-trash-alt mr-1"></i> Hapus Data
+                <i class="fas fa-trash-alt mr-1"></i> Delete Selected
             </button>
         </div>
     </div>
@@ -1331,7 +1341,7 @@
                                     }
                                 },
                                 error: function(xhr) {
-                                    Swal.fire('Error!', 'Terjadi kesalahan sistem.', 'error');
+                                    Swal.fire('Error!', xhr.responseJSON?.message || 'Terjadi kesalahan sistem.', 'error');
                                 }
                             });
                         }
@@ -1365,4 +1375,104 @@
             document.body.appendChild(iframe);
         });
     </script>
+    {{-- Modal Kelola Saldo Balance Part Plating --}}
+    <div class="modal fade" id="modalPlatingBalances" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+            <div class="modal-content border-0 shadow" style="border-radius: 12px;">
+                <div class="modal-header bg-white border-bottom py-3 px-4">
+                    <h5 class="modal-title font-weight-bold text-dark mb-0" style="font-size: 1rem;">
+                        Manage Plating Balance Part
+                    </h5>
+                    <button type="button" class="close text-secondary" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body px-4 py-3" style="background-color: #f8fafc; max-height: 70vh; overflow-y: auto;">
+                    <div class="d-flex justify-content-between align-items-center border-bottom mb-3">
+                        <ul class="nav nav-tabs border-bottom-0 mb-0" role="tablist" style="font-size: 0.8rem;">
+                            <li class="nav-item">
+                                <a class="nav-link active font-weight-bold text-dark" data-toggle="tab" href="#tabBalanceOpen" role="tab">Balance Part</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link font-weight-bold text-dark" data-toggle="tab" href="#tabBalanceLogs" role="tab">Balance Part Logs</a>
+                            </li>
+                        </ul>
+                        <a href="{{ route('plating.balances.print') }}" class="btn btn-sm text-white px-3 shadow-sm no-loader btn-print-direct mb-1"
+                            style="background-color: #17a589; font-size: 0.72rem;" title="Print Balance Part List">
+                            Print
+                        </a>
+                    </div>
+
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="tabBalanceOpen" role="tabpanel">
+                            <div class="table-responsive bg-white rounded border">
+                                <table class="table table-hover table-sm mb-0 text-center" style="font-size: 0.75rem;">
+                                    <thead>
+                                        <tr>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">No</th>
+                                            <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Item Part / Part No</th>
+                                            <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Customer</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Prod. Date / Shift / Lot No</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Balance Qty</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Updated At</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="platingBalanceOpenTbody">
+                                        <tr><td colspan="6" class="text-center py-3 text-muted">Loading data...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="tabBalanceLogs" role="tabpanel">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
+                                <input type="text" id="filterBalanceLogSearch" class="form-control form-control-sm" style="width: 240px;" placeholder="Search Part / Lot No / User...">
+                                <select id="filterBalanceLogAction" class="form-control form-control-sm" style="width: 210px;">
+                                    <option value="">All Update Types</option>
+                                    <option value="IN_CHECK">From Checksheet</option>
+                                    <option value="OUT_USED">Merged to New Lot</option>
+                                    <option value="RESTORE_DELETE">Restored (Lot Deleted)</option>
+                                    <option value="ADJUST_MANUAL">Balance Adjustment</option>
+                                    <option value="VOID">Deleted</option>
+                                </select>
+                            </div>
+                            <div class="table-responsive bg-white rounded border">
+                                <table class="table table-hover table-sm mb-0 text-center" style="font-size: 0.72rem;">
+                                    <thead>
+                                        <tr>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Time</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">User</th>
+                                            <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Item Part / Part No</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Prod. Date / Shift / Lot No</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Status</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Before</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Change</th>
+                                            <th style="background-color:#f8fafc !important; color:#475569 !important;">Balance</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="platingBalanceLogsTbody">
+                                        <tr><td colspan="8" class="text-center py-3 text-muted">Loading history...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="balanceLogsPagination" class="d-flex justify-content-between align-items-center mt-2"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-white border-top py-2 px-4">
+                    <button type="button" class="btn btn-light border btn-sm px-4" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.platingBalanceIndexConfig = {
+            listUrl: "{{ route('plating.balances.index') }}",
+            updateUrlPattern: "{{ route('plating.balances.update', ['id' => 'BALANCE_ID']) }}",
+            logsUrl: "{{ route('plating.balances.logs') }}",
+            csrfToken: "{{ csrf_token() }}"
+        };
+    </script>
+    <script src="{{ asset('js/checksheet/plating-balance.js') }}?v={{ filemtime(public_path('js/checksheet/plating-balance.js')) }}"></script>
 @endpush

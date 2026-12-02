@@ -12,7 +12,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Checksheet Plating</title>
+    <title>Plating Checksheet Report</title>
     <style>
         body {
             font-family: 'Arial', sans-serif;
@@ -133,27 +133,27 @@
             <td class="logo">
                 <img src="{{ public_path('master item/ipp.jpg') }}" style="max-width: 70px;">
             </td>
-            <td class="title">LAPORAN DATA OUTGOING PLATING</td>
+            <td class="title">OUTGOING PLATING DATA REPORT</td>
             <td class="doc-info">
                 <table>
                     <tr>
-                        <td>No. Dokumen</td>
+                        <td>Document No.</td>
                         <td>: QC-KRW-F-0183</td>
                     </tr>
                     <tr>
-                        <td>Tgl. Terbit</td>
+                        <td>Issue Date</td>
                         <td>: 25/03/2015</td>
                     </tr>
                     <tr>
-                        <td>Revisi Ke</td>
+                        <td>Revision No.</td>
                         <td>: 3</td>
                     </tr>
                     <tr>
-                        <td>Tgl. Revisi</td>
+                        <td>Revision Date</td>
                         <td>: 22/12/2025</td>
                     </tr>
                     <tr>
-                        <td>Hal</td>
+                        <td>Page</td>
                         <td>: 1/1</td>
                     </tr>
                 </table>
@@ -162,8 +162,8 @@
     </table>
 
     <div style="margin-bottom: 10px; font-size: 10px;">
-        <strong>Periode:</strong>
-        {{ $startDate }} s/d {{ $endDate }}
+        <strong>Period:</strong>
+        {{ $startDate }} to {{ $endDate }}
         <br>
         <strong>Plant:</strong> {{ strtoupper($plantName) }}
     </div>
@@ -172,27 +172,27 @@
         <thead>
             <tr>
                 <th rowspan="2" style="width: 20px;">No</th>
-                <th rowspan="2">Injection<br>(Tgl/Shf/Ini)</th>
-                <th rowspan="2">Plating<br>(Tgl/Shf/Lot)</th>
-                <th rowspan="2">Quality<br>(Tgl/Shf)</th>
-                <th rowspan="2">Jam (Bef)</th>
-                <th rowspan="2">Jam (Aft)</th>
+                <th rowspan="2">Injection<br>(Date/Shf/Init)</th>
+                <th rowspan="2">Plating<br>(Date/Shf/Lot)</th>
+                <th rowspan="2">Quality<br>(Date/Shf)</th>
+                <th rowspan="2">Time (Bef)</th>
+                <th rowspan="2">Time (Aft)</th>
                 <th rowspan="2">Cycle (s)</th>
-                <th rowspan="2">Kode SAP</th>
+                <th rowspan="2">SAP Code</th>
                 <th rowspan="2" style="width: 80px;">Item Part</th>
                 <th rowspan="2" style="width: 40px;">Cust</th>
                 <th rowspan="2" style="width: 70px;">Part No</th>
                 <th rowspan="2" style="width: 30px;">Total</th>
                 <th rowspan="2" style="width: 30px;">OK</th>
                 <th rowspan="2" style="width: 30px;">NG</th>
-                <th colspan="2">Detail NG</th>
+                <th colspan="2">NG Detail</th>
                 {{-- <th rowspan="2">Jdg</th> --}}
-                <th rowspan="2">Inisial</th>
-                <th rowspan="2">Ket</th>
+                <th rowspan="2">Initials</th>
+                <th rowspan="2">Remarks</th>
             </tr>
             <tr>
                 <th style="width: 30px; min-width: 30px;">Pcs</th>
-                <th style="width: 80px; min-width: 80px;">Jenis</th>
+                <th style="width: 80px; min-width: 80px;">Type</th>
             </tr>
         </thead>
         <tbody>
