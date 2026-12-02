@@ -80,6 +80,21 @@
         let checkSeq = 0;
         let lastCheckedKey = '';
 
+        let confirmSharedLotInput = form ? form.querySelector('input[name="confirm_shared_lot"]') : null;
+        if (form && !confirmSharedLotInput) {
+            confirmSharedLotInput = document.createElement('input');
+            confirmSharedLotInput.type = 'hidden';
+            confirmSharedLotInput.name = 'confirm_shared_lot';
+            confirmSharedLotInput.value = '0';
+            form.appendChild(confirmSharedLotInput);
+        }
+
+        function setConfirmSharedLot(enabled) {
+            if (confirmSharedLotInput) {
+                confirmSharedLotInput.value = enabled ? '1' : '0';
+            }
+        }
+
         function getCurrentQcIdentity() {
             if (!form) return { date: '', shift: '', initials: '' };
             const qDateEl = form.querySelector('input[name="date"]');
@@ -267,6 +282,7 @@
             checkSeq++;
             conflictInfo = null;
             lastCheckedKey = '';
+            setConfirmSharedLot(false);
             clearWarningState(lotInput, hint);
         }
 
@@ -281,6 +297,7 @@
             if (!lotMeta) {
                 conflictInfo = null;
                 lastCheckedKey = '';
+                setConfirmSharedLot(false);
                 clearWarningState(lotInput, hint);
                 return;
             }
@@ -333,10 +350,31 @@
                 } else if (data && data.conflict) {
                     conflictInfo = data;
                     const partLabel = data.part_number ? (data.part_name + ' (' + data.part_number + ')') : data.part_name;
-                    hint.textContent = '⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + partLabel + ' (tidak dapat digunakan).';
                     hint.classList.remove('d-none');
                     hint.classList.add('d-block', 'text-danger');
                     lotInput.classList.add('border-danger');
+
+                    if (data.allow_shared_lot_override) {
+                        hint.innerHTML =
+                            '<div>⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + escapeHtml(partLabel) + '.</div>' +
+                            '<button type="button" class="lot-min-btn mt-1 btn-confirm-shared-lot">' +
+                            'Lanjutkan (Satu Set / Lot Sama)' +
+                            '</button>';
+                        const btnShared = hint.querySelector('.btn-confirm-shared-lot');
+                        if (btnShared) {
+                            btnShared.addEventListener('click', function () {
+                                setConfirmSharedLot(true);
+                                conflictInfo = null;
+                                clearWarningState(lotInput, hint);
+                                lotInput.classList.add('border-primary');
+                                hint.classList.remove('d-none');
+                                hint.classList.add('d-block', 'text-primary');
+                                hint.innerHTML = '<div>✓ Dikonfirmasi satu set / lot sama dengan ' + escapeHtml(partLabel) + '.</div>';
+                            });
+                        }
+                    } else {
+                        hint.textContent = '⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + partLabel + ' (tidak dapat digunakan).';
+                    }
                 } else {
                     conflictInfo = null;
                 }
@@ -430,7 +468,9 @@
                 const partLabel = conflictInfo.part_number
                     ? (conflictInfo.part_name + ' (' + conflictInfo.part_number + ')')
                     : conflictInfo.part_name;
-                const msg = 'Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Tidak dapat menyimpan data dengan Tanggal/Shift/No Lot yang sama.';
+                const msg = conflictInfo.allow_shared_lot_override
+                    ? ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Klik tombol "Lanjutkan (Satu Set / Lot Sama)" di bawah kolom No Lot jika part ini masih satu set/lot yang sama.')
+                    : ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Tidak dapat menyimpan data dengan Tanggal/Shift/No Lot yang sama.');
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({ icon: 'error', title: 'No Lot Sudah Digunakan', text: msg });
                 } else {
@@ -447,6 +487,7 @@
             form.addEventListener('reset', function () {
                 conflictInfo = null;
                 lastCheckedKey = '';
+                setConfirmSharedLot(false);
                 if (activeContinueContext) {
                     exitContinueMode({ silent: true });
                 } else {

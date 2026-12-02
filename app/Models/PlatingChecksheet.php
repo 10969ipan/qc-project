@@ -90,4 +90,20 @@ class PlatingChecksheet extends Model
     {
         return $this->belongsTo(PlatingCabutSplit::class, 'qrcode', 'generated_qrcode');
     }
+
+    /**
+     * Cari baris checksheet plating dengan (plating_date, plating_shift, no_lot) yang sudah dipakai oleh part lain.
+     */
+    public static function findOtherPartLotRow($plantId, string $normDate, string $platingShift, string $noLot, $itemId, $ignoreId = null): ?self
+    {
+        return self::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+            ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+            ->where('plating_date', $normDate)
+            ->where('plating_shift', $platingShift)
+            ->where('no_lot', $noLot)
+            ->where('item_id', '!=', $itemId)
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->first(['id', 'item_id']);
+    }
 }

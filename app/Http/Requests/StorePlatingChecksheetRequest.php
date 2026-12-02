@@ -103,6 +103,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                 'string'
             ],
             'is_scanned' => 'nullable|boolean',
+            'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
         ];
     }
@@ -126,17 +127,17 @@ class StorePlatingChecksheetRequest extends FormRequest
             $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
             $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
 
-            // 0. Blokir keras jika Tanggal + Shift + No Lot sudah digunakan oleh Part BERBEDA
-            $otherPartRow = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
-                ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
-                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
-                ->where('plating_date', $normDate)
-                ->where('plating_shift', $platingShift)
-                ->where('no_lot', $noLot)
-                ->where('item_id', '!=', $itemId)
-                ->first(['id', 'item_id']);
+            // 0. Blokir jika Tanggal + Shift + No Lot sudah digunakan oleh Part BERBEDA (kecuali dikonfirmasi satu set)
+            $otherPartRow = \App\Models\PlatingChecksheet::findOtherPartLotRow(
+                $plantId,
+                $normDate,
+                $platingShift,
+                $noLot,
+                $itemId
+            );
+            $isConfirmedSharedLot = filter_var($this->input('confirm_shared_lot'), FILTER_VALIDATE_BOOLEAN);
 
-            if ($otherPartRow) {
+            if ($otherPartRow && !$isConfirmedSharedLot) {
                 $otherLabel = $otherPartRow->item
                     ? ($otherPartRow->item->name . ($otherPartRow->item->part_number ? " ({$otherPartRow->item->part_number})" : ''))
                     : 'part lain';

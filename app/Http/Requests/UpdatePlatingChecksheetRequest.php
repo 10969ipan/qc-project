@@ -69,6 +69,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
                 'string'
             ],
             'is_scanned' => 'nullable|boolean',
+            'confirm_shared_lot' => 'nullable|boolean',
             'jam_before' => 'nullable|string',
             'jam_after' => 'nullable|string',
             'defect_types' => 'nullable|array',
@@ -110,18 +111,40 @@ class UpdatePlatingChecksheetRequest extends FormRequest
                 }
             }
 
-            $exists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+            $samePartExists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)
                 ->where('no_lot', $noLot)
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists();
 
-            if ($exists) {
+            if ($samePartExists) {
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Checksheet Plating untuk Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah digunakan.'
+                    'Data Checksheet Plating untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot tersebut sudah digunakan.'
+                );
+                return;
+            }
+
+            $otherPartRow = \App\Models\PlatingChecksheet::findOtherPartLotRow(
+                $plantId,
+                $normDate,
+                $platingShift,
+                $noLot,
+                $itemId,
+                $ignoreId
+            );
+            $isConfirmedSharedLot = filter_var($this->input('confirm_shared_lot'), FILTER_VALIDATE_BOOLEAN);
+
+            if ($otherPartRow && !$isConfirmedSharedLot) {
+                $otherLabel = $otherPartRow->item
+                    ? ($otherPartRow->item->name . ($otherPartRow->item->part_number ? " ({$otherPartRow->item->part_number})" : ''))
+                    : 'part lain';
+                $validator->errors()->add(
+                    'no_lot',
+                    "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain ({$otherLabel})."
                 );
             }
         });

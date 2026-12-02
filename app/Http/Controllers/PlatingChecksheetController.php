@@ -555,27 +555,27 @@ class PlatingChecksheetController extends Controller
             ], $payload));
         }
 
-        // 2. Cek pemakaian pada Part BERBEDA (peringatan konfirmasi)
-        $existing = PlatingChecksheet::withoutGlobalScope('plant')
-            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
-            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
-            ->where('plating_date', $normDate)
-            ->where('plating_shift', $platingShift)
-            ->where('no_lot', $noLot)
-            ->where('item_id', '!=', $itemId)
-            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->first(['id', 'item_id']);
+        // 2. Cek pemakaian pada Part BERBEDA (dapat dilanjutkan via konfirmasi Satu Set / Lot Sama)
+        $conflictRow = PlatingChecksheet::findOtherPartLotRow(
+            $karawangPlantId,
+            $normDate,
+            $platingShift,
+            $noLot,
+            $itemId,
+            $ignoreId
+        );
 
-        if (!$existing || !$existing->item) {
-            return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
+        if ($conflictRow && $conflictRow->item) {
+            return response()->json([
+                'conflict' => true,
+                'duplicate_same_part' => false,
+                'allow_shared_lot_override' => true,
+                'part_name' => $conflictRow->item->name,
+                'part_number' => $conflictRow->item->part_number,
+            ]);
         }
 
-        return response()->json([
-            'conflict' => true,
-            'duplicate_same_part' => false,
-            'part_name' => $existing->item->name,
-            'part_number' => $existing->item->part_number,
-        ]);
+        return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
     }
 
     /**
