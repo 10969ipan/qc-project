@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 
 class StoreSubAssyChecksheetRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -84,8 +86,7 @@ class StoreSubAssyChecksheetRequest extends FormRequest
             'operator_initials' => 'nullable|string',
             'remarks' => 'nullable|string',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => 'required_if:judgment,NG|nullable|string',
         ];
     }

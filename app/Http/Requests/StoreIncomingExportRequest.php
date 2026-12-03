@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIncomingExportRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return true;
@@ -21,11 +23,10 @@ class StoreIncomingExportRequest extends FormRequest
             'lot_qty' => 'required|integer|min:0',
             'total_check' => 'required|integer|min:0',
             'judgment' => 'required|in:OK,NG',
-            'total_ng' => 'nullable|integer',
+            'total_ng' => 'nullable|integer|min:0',
             'remarks' => 'nullable|string',
             'operator_initials' => 'nullable|string',
-            'defect_types.*' => 'nullable|string',
-            'defect_quantities.*' => 'nullable|integer',
+            ...$this->defectRules(),
             'part_code' => 'nullable|string',
             'supplier_id' => 'nullable|string',
             'quantity' => 'nullable|integer',

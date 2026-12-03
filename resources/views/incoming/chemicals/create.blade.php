@@ -301,24 +301,11 @@
                         </div>
 
                         <div class="form-group mb-3">
-                            <label class="small font-weight-bold text-gray-700 d-block mb-1">Defect List (NG):</label>
-                            <div id="defectContainer">
-                                <div class="row no-gutters mb-2 defect-row align-items-center">
-                                    <div class="col-7 pr-1">
-                                        <select class="form-control form-control-sm defect-select font-weight-bold border-0 shadow-sm" name="defect_types[]" id="defectSelect">
-                                            <option value="">-- Pilih Defect --</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-3 pr-1">
-                                        <input type="number" class="form-control form-control-sm defect-qty text-center font-weight-bold border-0 shadow-sm" name="defect_quantities[]" placeholder="Qty" min="1">
-                                    </div>
-                                    <div class="col-2 text-center action-col">
-                                        <button type="button" id="addDefectBtn" class="btn btn-primary btn-sm shadow-sm" style="display: none;" title="Tambah Jenis">
-                                            <i class="fas fa-plus"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            @include('partials.defect_list_box', [
+                                'labelClass' => 'small font-weight-bold text-gray-700 mb-0 text-nowrap',
+                                'emptyText' => 'Pilih Chemical untuk memuat daftar defect',
+                                'searchWidth' => '190px',
+                            ])
                         </div>
 
                         <div class="bg-light p-3 rounded border mb-3 shadow-sm">

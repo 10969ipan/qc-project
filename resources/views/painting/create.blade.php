@@ -273,16 +273,8 @@
                                         name="total_qty" id="totalQty" placeholder="0" min="0" required>
                                 </td>
 
-                                <td class="align-middle" style="min-width: 280px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <label class="font-weight-bold text-dark mb-0">Defect List (NG):</label>
-                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset Semua Defect" style="display: none;">
-                                            <i class="fas fa-undo"></i> Reset
-                                        </button>
-                                    </div>
-                                    <div id="defectContainer">
-                                        <span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>
-                                    </div>
+                                <td class="align-middle" style="min-width: 380px;">
+                                    @include('partials.defect_list_box')
                                 </td>
 
                                 <!-- Total OK / NG -->

@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StorePaintingChecksheetRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return auth()->check() && !in_array(auth()->user()->role, ['manager', 'asst_manager']);
@@ -73,8 +75,7 @@ class StorePaintingChecksheetRequest extends FormRequest
             'operator_initials' => 'nullable|string',
             'remarks' => 'nullable|string',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => [
                 Rule::requiredIf(function () {
                     return $this->judgment === 'NG';

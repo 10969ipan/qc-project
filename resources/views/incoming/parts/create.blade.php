@@ -256,7 +256,7 @@
                                 <th style="width: 160px;">Tanggal &amp; Shift Check</th>
                                 <th style="width: 110px;">Total Check</th>
                                 <th style="width: 110px;">Qty Sampling</th>
-                                <th style="min-width: 230px;">Detail NG</th>
+                                <th style="min-width: 380px;">Detail NG</th>
                                 <th style="width: 110px;">Judgment</th>
                                 <th style="width: 90px;">QC Initials</th>
                                 <th style="min-width: 150px;">Remarks</th>
@@ -349,25 +349,10 @@
                                 </td>
 
                                 <!-- 7. Detail NG -->
-                                <td>
-                                    <label class="font-weight-bold text-dark d-block mb-1 small">Defect List (NG):</label>
-                                    <div id="defectContainer">
-                                        <div class="row no-gutters mb-2 defect-row align-items-center">
-                                            <div class="col-7 pr-1">
-                                                <select class="form-control defect-select font-weight-bold" name="defect_types[]" id="defectSelect">
-                                                    <option value="">-- Pilih Defect --</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-3 pr-1">
-                                                <input type="number" class="form-control defect-qty text-center font-weight-bold" name="defect_quantities[]" placeholder="Qty" min="1">
-                                            </div>
-                                            <div class="col-2 text-center action-col">
-                                                <button type="button" id="addDefectBtn" class="btn btn-primary btn-sm shadow-sm" style="display: none;" title="Tambah Jenis">
-                                                    <i class="fas fa-plus"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
+                                <td class="align-middle" style="min-width: 380px;">
+                                    @include('partials.defect_list_box', [
+                                        'labelClass' => 'font-weight-bold text-dark mb-0 small text-nowrap',
+                                    ])
                                 </td>
 
                                 <!-- 7. Judgment -->

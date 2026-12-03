@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIncomingSubPartRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return true;
@@ -25,12 +27,11 @@ class StoreIncomingSubPartRequest extends FormRequest
             'dimensions' => 'nullable|array',
             'dimensions.*' => 'nullable',
             'judgment' => 'required|in:OK,NG',
-            'total_ng' => 'nullable|integer',
+            'total_ng' => 'nullable|integer|min:0',
             'remarks' => 'nullable|string',
             'operator_initials' => 'nullable|string',
             'cycle_time' => 'nullable|integer',
-            'defect_types.*' => 'nullable|string',
-            'defect_quantities.*' => 'nullable|integer',
+            ...$this->defectRules(),
             'qrcode' => 'nullable|string',
             'part_code' => 'nullable|string',
             'supplier_id' => 'nullable|string',
@@ -48,7 +49,6 @@ class StoreIncomingSubPartRequest extends FormRequest
                 : 'nullable|string',
             'sap_code' => 'nullable|string',
             'scan_method' => 'nullable|string|in:manual,hardware,camera',
-            'cycle_time' => 'nullable|integer',
         ];
     }
 }

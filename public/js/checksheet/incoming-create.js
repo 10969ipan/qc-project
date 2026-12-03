@@ -59,6 +59,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let totalSeconds = 0;
     let timerRunning = false;
 
+    const defectPicker = new window.DefectPicker({
+        defaults: [],
+        onChange: () => calculateAndJudge(),
+    });
+
     // Lock UI on load — must press Start to begin
     lockInputs();
 
@@ -94,17 +99,19 @@ document.addEventListener('DOMContentLoaded', function () {
     initHardwareScanner();
     initTempQueue();
 
-    // Tangani Pemilihan Item untuk memperbarui Dropdown Defect
+    // Tangani Pemilihan Item untuk memperbarui Daftar Defect
     $('#itemSelect').on('change', function () {
         const selected = $(this).find(':selected');
         const defects = selected.data('defects');
-        updateDefectOptions(defects);
+        if ($(this).val()) {
+            defectPicker.setDefects(defects, { triggerChange: false });
+        } else {
+            defectPicker.clear({ triggerChange: false });
+        }
         fetchOutstandingArrivals($(this).val());
         updateDimensionTableForSelectedItem();
         
         if ($(this).val()) {
-            $('#addDefectBtn').show();
-            
             // --- Panel Kiri: Standard (file index 0) ---
             const files = selected.data('files');
             const validFiles = Array.isArray(files) ? files.filter(f => f && f.trim && f.trim() !== '') : [];
@@ -163,8 +170,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if(typeof validateDimensions === 'function') {
                 validateDimensions();
             }
+            calculateAndJudge();
         } else {
-            $('#addDefectBtn').hide();
+            calculateAndJudge();
             // Reset kedua panel
             $("#standardPdfCanvas").addClass("d-none").hide();
             $("#standardPdfPlaceholder").removeClass("d-none").addClass("d-flex").find("p").first().text("Pilih Item untuk menampilkan Standard PDF");
@@ -178,45 +186,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-
-    function updateDefectOptions(defects) {
-        const defectSelects = $('.defect-select');
-        defectSelects.each(function () {
-            const currentVal = $(this).val();
-            // Coba cocokkan "-- Pilih Defect --" atau "-- Defect --"
-            const firstOption = $(this).find('option').first().text() || '-- Pilih Defect --';
-            $(this).empty().append(`<option value="">${firstOption}</option>`);
-
-            if (defects) {
-                const defectList = Array.isArray(defects) ? defects : JSON.parse(defects || '[]');
-                defectList.forEach(defect => {
-                    const val = typeof defect === 'string' ? defect : (defect.name || defect.type);
-                    $(this).append(`<option value="${val}">${val}</option>`);
-                });
-            }
-            $(this).val(currentVal);
-        });
-    }
-
-    // Tambah Baris Defect
-    $('#addDefectBtn').on('click', function () {
-        const container = $('#defectContainer');
-        const firstRow = container.find('.defect-row').first().clone();
-        firstRow.find('input').val('');
-        firstRow.find('select').val('');
-        
-        const lastCol = firstRow.find('.action-col');
-        lastCol.empty().append('<button type="button" class="btn btn-danger btn-sm shadow-sm remove-defect-btn"><i class="fas fa-times"></i></button>');
-        
-        container.append(firstRow);
-    });
-
-    $(document).on('click', '.remove-defect-btn', function() {
-        if ($('.defect-row').length > 1) {
-            $(this).closest('.defect-row').remove();
-            calculateAndJudge();
-        }
-    });
 
     // Hitung Otomatis Komper/Karung dari Qty (Kg) atau Sampling AQL dari Quantity Lot (Pcs)
     $(document).on('input change', '#lotQtyInput, #quantityInput', function() {
@@ -291,40 +260,21 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Hitung Total NG dan Atur Judgment Otomatis
-    $(document).on('input', '.defect-qty, .defect-select, #totalCheckInput', function () {
+    $(document).on('input', '#totalCheckInput', function () {
         calculateAndJudge();
     });
 
     function calculateAndJudge() {
         const isDimensiInvalid = window.hasInvalidDimension || false;
-
-        let hasDimensiDefect = false;
-        $(".defect-select").each(function () {
-            const val = ($(this).val() || "").toLowerCase();
-            const text = $(this).find("option:selected").text().toLowerCase();
-            if (val.includes("dimens") || text.includes("dimens")) {
-                hasDimensiDefect = true;
-                return false;
-            }
-        });
+        const hasDimensiDefect = defectPicker.hasDimensionDefect();
 
         if (isDimensiInvalid && !hasDimensiDefect) {
-            autoAddDimensionDefect();
-            return;
+            defectPicker.ensureDimensionDefect({ triggerChange: false });
         } else if (!isDimensiInvalid && hasDimensiDefect) {
-            autoRemoveDimensionDefect();
-            return;
+            defectPicker.clearDimensionDefect({ triggerChange: false });
         }
 
-        let totalNg = 0;
-        $('.defect-row').each(function () {
-            const qtyInput = $(this).find('.defect-qty');
-            const select = $(this).find('.defect-select');
-            const qty = parseInt(qtyInput.val()) || 0;
-            if (select.val()) {
-                totalNg += qty;
-            }
-        });
+        const totalNg = defectPicker.getTotalNg();
         
         const totalCheck = parseInt($('#totalCheckInput').val()) || 0;
         const aql = AQL_TABLE.getAqlLimits(totalCheck);
@@ -353,84 +303,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             $('#aql_info').hide();
         }
-    }
-
-    function autoAddDimensionDefect() {
-        let foundRow = null;
-        $(".defect-select").each(function () {
-            const val = ($(this).val() || "").toLowerCase();
-            const text = $(this).find("option:selected").text().toLowerCase();
-            if (val.includes("dimens") || text.includes("dimens")) {
-                foundRow = $(this).closest(".defect-row");
-                return false;
-            }
-        });
-
-        if (foundRow) {
-            const qtyInput = foundRow.find(".defect-qty");
-            if (!qtyInput.val() || parseInt(qtyInput.val()) <= 0)
-                qtyInput.val(1).trigger("input");
-            return;
-        }
-
-        let targetSelect = null;
-        $(".defect-select").each(function () {
-            if ($(this).val() === "") {
-                targetSelect = $(this);
-                return false;
-            }
-        });
-
-        if (!targetSelect) {
-            if ($(".defect-row").length < 4) {
-                const container = $('#defectContainer');
-                const firstRow = container.find('.defect-row').first().clone();
-                firstRow.find('input').val('');
-                firstRow.find('select').val('');
-                const lastCol = firstRow.find('.action-col');
-                lastCol.empty().append('<button type="button" class="btn btn-danger btn-sm shadow-sm remove-defect-btn"><i class="fas fa-times"></i></button>');
-                container.append(firstRow);
-                targetSelect = $(".defect-select").last();
-            } else {
-                targetSelect = $(".defect-select").first();
-            }
-        }
-
-        if (targetSelect) {
-            let foundVal = "";
-            targetSelect.find("option").each(function () {
-                const optVal = $(this).val();
-                const optTxt = $(this).text();
-                if (optVal && (optVal.toLowerCase().includes("dimens") || optTxt.toLowerCase().includes("dimens"))) {
-                    foundVal = optVal;
-                    return false;
-                }
-            });
-            if (!foundVal) {
-                targetSelect.append('<option value="Dimensi">Dimensi</option>');
-                foundVal = "Dimensi";
-            }
-            targetSelect.val(foundVal).trigger("change");
-            targetSelect.closest(".defect-row").find(".defect-qty").val(1).trigger("input");
-        }
-    }
-
-    function autoRemoveDimensionDefect() {
-        $(".defect-select").each(function () {
-            const val = ($(this).val() || "").toLowerCase();
-            const text = $(this).find("option:selected").text().toLowerCase();
-            if (val.includes("dimens") || text.includes("dimens")) {
-                const row = $(this).closest(".defect-row");
-                if ($(".defect-row").length === 1) {
-                    $(this).val("").trigger("change");
-                    row.find(".defect-qty").val("");
-                } else {
-                    row.remove();
-                    if ($(".defect-row").length < 4) $("#addDefectBtn").show();
-                }
-            }
-        });
-        calculateAndJudge();
     }
 
     // Pengiriman Formulir AJAX
@@ -515,21 +387,14 @@ document.addEventListener('DOMContentLoaded', function () {
             return false;
         }
 
+        const judgment = $('#judgmentSelect').val();
+        const ngCount = parseInt($('#totalNgInput').val(), 10) || 0;
+        if (!defectPicker.validateBeforeSubmit(judgment, ngCount)) {
+            return false;
+        }
+
         const saveBtn = form.find('button[type="submit"]');
         const originalHtml = saveBtn.html();
-
-        // Bersihkan defect yang dipilih tapi tidak ada qty atau qty = 0
-        $('.defect-row').each(function() {
-            const typeInput = $(this).find('.defect-select');
-            const qtyInput = $(this).find('.defect-qty');
-            const type = typeInput.val();
-            const qty = parseInt(qtyInput.val()) || 0;
-            
-            if (type && qty === 0) {
-                typeInput.val('');
-                qtyInput.val('');
-            }
-        });
 
         const doSubmit = function() {
             saveBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
@@ -867,7 +732,7 @@ document.addEventListener('DOMContentLoaded', function () {
         form[0].reset();
         $('#scanMethodInput').val('manual');
         $('#itemSelect').val('').trigger('change');
-        $('#defectContainer').find('.defect-row').not(':first').remove();
+        defectPicker.clear();
         $('#totalNgInput').val(0);
         $('#judgmentSelect').val('OK');
         $('#aqlInfoBox').empty();
@@ -1859,14 +1724,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const itemId = $('#itemSelect').val();
         const totalCheck = $('#totalCheckInput').val();
 
-        const defect_types = [];
-        $('.defect-select').each(function () {
-            if ($(this).val()) defect_types.push($(this).val());
-        });
-        const defect_quantities = [];
-        $('.defect-qty').each(function () {
-            if ($(this).val()) defect_quantities.push($(this).val());
-        });
+        const selectedDefects = defectPicker.getSelected();
+        const defect_types = selectedDefects.map((d) => d.name);
+        const defect_quantities = selectedDefects.map((d) => String(d.count));
 
         const queueItem = {
             plant_id: $('input[name="plant_id"]').val(),
@@ -1885,6 +1745,7 @@ document.addEventListener('DOMContentLoaded', function () {
             date: $('input[name="date"]').val(),
             shift: $('select[name="shift"]').val(),
             total_check: totalCheck,
+            total_ng: defectPicker.getTotalNg(),
             judgment: $('#judgmentSelect').val(),
             operator_initials: $('input[name="operator_initials"]').val(),
             remarks: $('textarea[name="remarks"]').val(),
@@ -1944,6 +1805,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 text: `Point dimensi berikut wajib diisi: ${dimCheck.missingPoints.join(', ')}`
             });
             if (dimCheck.firstEmpty) dimCheck.firstEmpty.focus();
+            return;
+        }
+
+        const judgment = $('#judgmentSelect').val();
+        const ngCount = parseInt($('#totalNgInput').val(), 10) || 0;
+        if (!defectPicker.validateBeforeSubmit(judgment, ngCount)) {
             return;
         }
 
@@ -2209,9 +2076,8 @@ document.addEventListener('DOMContentLoaded', function () {
         $('#totalCheckInput').val('');
         $('#scanMethodInput').val('manual');
         $('textarea[name="remarks"]').val('');
-        $('#defectContainer .defect-row').not(':first').remove();
-        $('#defectSelect').val('');
-        $('.defect-qty').val('');
+        defectPicker.reset({ triggerChange: false });
+        $('#totalNgInput').val(0);
         updateDimensionTableForSelectedItem();
         $('#judgmentSelect').val('OK').trigger('change');
         // ponytail: sisa karakter scanner gun ditangani oleh isProcessingHardwareScan cooldown, bukan setTimeout cascade

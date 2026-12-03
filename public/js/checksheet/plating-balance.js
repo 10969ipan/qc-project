@@ -474,6 +474,7 @@
             OUT_USED: 'Merged to New Lot',
             RESTORE_DELETE: 'Restored (Lot Deleted)',
             ADJUST_MANUAL: 'Balance Adjustment',
+            SUPERSEDED: 'Replaced by Newer',
             VOID: 'Deleted'
         };
 

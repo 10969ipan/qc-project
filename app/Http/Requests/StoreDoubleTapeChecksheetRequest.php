@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDoubleTapeChecksheetRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -68,8 +70,7 @@ class StoreDoubleTapeChecksheetRequest extends FormRequest
             'operator_initials' => 'nullable|string',
             'remarks' => 'nullable|string',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => 'required_if:judgment,NG|nullable|string',
         ];
     }

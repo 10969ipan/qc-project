@@ -329,15 +329,13 @@
                                 </td>
 
                                 <td class="align-middle" style="width: 100%; min-width: 540px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <label class="font-weight-bold text-dark mb-0">Defect List (NG):</label>
-                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset All Defects" style="display: none;">
-                                            <i class="fas fa-undo"></i> Reset
-                                        </button>
-                                    </div>
-                                    <div id="defectContainer">
-                                        <span class="text-muted small">Select Item Part to load defect list</span>
-                                    </div>
+                                    @include('partials.defect_list_box', [
+                                        'searchPlaceholder' => 'Search defect...',
+                                        'clearTitle' => 'Clear Search',
+                                        'resetTitle' => 'Reset All Defects',
+                                        'emptyText' => 'Select Item Part to load defect list',
+                                        'searchWidth' => '220px',
+                                    ])
                                 </td>
 
                                 <!-- Total OK / NG -->

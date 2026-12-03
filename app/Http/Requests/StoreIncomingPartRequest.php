@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIncomingPartRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return true;
@@ -47,11 +49,10 @@ class StoreIncomingPartRequest extends FormRequest
             'shift_datang' => 'required|string',
             'qty_datang' => 'required|integer|min:0',
             'judgment' => 'required|in:OK,NG',
-            'total_ng' => 'nullable|integer',
+            'total_ng' => 'nullable|integer|min:0',
             'remarks' => 'nullable|string',
             'operator_initials' => 'nullable|string',
-            'defect_types.*' => 'nullable|string',
-            'defect_quantities.*' => 'nullable|integer',
+            ...$this->defectRules(),
             'qrcode' => [
                 'nullable',
                 'string',

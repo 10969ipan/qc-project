@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreInProcessChecksheetRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return auth()->check() && !in_array(auth()->user()->role, ['manager', 'asst_manager']);
@@ -94,8 +96,7 @@ class StoreInProcessChecksheetRequest extends FormRequest
             'part_weight' => 'nullable|array',
             'part_weight.*' => 'nullable|numeric|min:0',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => [
                 'nullable',
                 'string',

@@ -1303,82 +1303,33 @@ class DoubleTapeCreate {
             }, 10);
 
             // Populasi defect
-            const defectSelect = $("#defectSelect");
-            defectSelect.html('<option value="">-- Pilih Defect --</option>');
-
-            if (typeof defects === "string") {
-                try {
-                    defects = JSON.parse(defects);
-                } catch (e) {
-                    defects = null;
-                }
-            }
-
-            if (Array.isArray(defects) && defects.length > 0) {
-                defects.forEach((d) =>
-                    defectSelect.append(`<option value="${d}">${d}</option>`),
-                );
-                if (
-                    !defects.includes("Dimensi") &&
-                    !defects.includes("dimension")
-                ) {
-                    defectSelect.append(
-                        '<option value="Dimensi">Dimensi</option>',
-                    );
-                }
+            if (!itemId) {
+                if (this.defectPicker) this.defectPicker.clear();
             } else {
-                [
-                    "BARET",
-                    "SILVER",
-                    "FLOW",
-                    "FLASH",
-                    "KOTOR",
-                    "DENYUT",
-                    "Dimensi",
-                ].forEach((d) =>
-                    defectSelect.append(`<option value="${d}">${d}</option>`),
-                );
+                if (this.defectPicker) this.defectPicker.setDefects(defects);
             }
-            $("#addDefectBtn").show();
         });
     }
 
     initDefectManagement() {
-        $("#addDefectBtn").on("click", () => {
-            const firstSelect = $("#defectSelect");
-            const clone = $(
-                '<div class="row no-gutters mb-2 defect-row align-items-center">' +
-                '<div class="col-8 pr-1">' +
-                '<select class="form-control defect-select font-weight-bold" name="defect_types[]">' +
-                firstSelect.html() +
-                "</select>" +
-                '</div>' +
-                '<div class="col-3 pr-1">' +
-                '<input type="number" class="form-control defect-qty text-center font-weight-bold" name="defect_quantities[]" placeholder="Qty" min="1">' +
-                '</div>' +
-                '<div class="col-1 text-center">' +
-                '<button type="button" class="btn btn-link text-danger p-0 btn-remove-row"><i class="fas fa-times-circle"></i></button>' +
-                '</div>' +
-                "</div>",
-            );
-            $("#defectContainer").append(clone);
+        this.defectPicker = new window.DefectPicker({
+            defaults: [
+                { v: "BARET", t: "BARET" },
+                { v: "SILVER", t: "SILVER" },
+                { v: "FLOW", t: "FLOW" },
+                { v: "FLASH", t: "FLASH" },
+                { v: "KOTOR", t: "KOTOR" },
+                { v: "DENYUT", t: "DENYUT" },
+                { v: "DIMENSI", t: "Dimensi" },
+            ],
+            includeDimensi: true,
+            onChange: () => this.calculateTotalNG(),
         });
-
-        $(document).on("click", ".btn-remove-row", (e) => {
-            $(e.currentTarget).closest(".defect-row").remove();
-            this.calculateTotalNG();
-        });
-
-        $(document).on("input", ".defect-qty", () => {
-            this.calculateTotalNG();
-        });
+        this.defectItems = this.defectPicker.items;
     }
 
     calculateTotalNG() {
-        let totalNG = 0;
-        $(".defect-qty").each(function () {
-            totalNG += parseInt($(this).val()) || 0;
-        });
+        const totalNG = this.defectPicker ? this.defectPicker.getTotalNg() : 0;
         // Set total_ng dan total_ok langsung (keduanya readonly, di-set via JS)
         $('input[name="total_ng"]').val(totalNG);
         $("#totalNG").val(totalNG).trigger("input");
@@ -1889,63 +1840,7 @@ class DoubleTapeCreate {
 
             // 4. Validasi: Pilihan Defect (NG)
             const ngCount = parseInt($('input[name="total_ng"]').val()) || 0;
-            const hasAnyNgInput = $(".defect-qty").toArray().some(input => (parseInt($(input).val()) || 0) > 0);
-
-            if (judgment === "NG" || ngCount > 0 || hasAnyNgInput) {
-                let defectMissing = false;
-                let hasAtLeastOneValidDefect = false;
-
-                $(".defect-row").each(function () {
-                    const type = $(this).find(".defect-select").val();
-                    const qty = parseInt($(this).find(".defect-qty").val()) || 0;
-
-                    if (qty > 0) {
-                        if (!type) {
-                            defectMissing = true;
-                            $(this).find(".defect-select").addClass("is-invalid");
-                        } else {
-                            hasAtLeastOneValidDefect = true;
-                        }
-                    }
-                });
-
-                if ((judgment === "NG" || ngCount > 0) && !hasAtLeastOneValidDefect) {
-                    Swal.fire({
-                        icon: "warning",
-                        title: "Defect Belum Dipilih",
-                    });
-                    return false;
-                }
-
-                if (defectMissing) {
-                    Swal.fire({
-                        icon: "warning",
-                        title: "Jenis Defect Belum Dipilih",
-                    });
-                    return false;
-                }
-            }
-
-            // 8. Validasi: Qty Defect Dimensi Wajib Diisi (jika terpilih)
-            let dimensionDefectSelected = false;
-            let dimensionQtyEmpty = false;
-            $(".defect-select").each(function () {
-                const text = $(this).find("option:selected").text().toLowerCase();
-                if ($(this).val() === "dimension" || text === "dimensi") {
-                    dimensionDefectSelected = true;
-                    const qtyInput = $(this).closest(".defect-row").find(".defect-qty");
-                    if (!qtyInput.val() || parseInt(qtyInput.val()) <= 0) {
-                        dimensionQtyEmpty = true;
-                        qtyInput.addClass("is-invalid");
-                    } else qtyInput.removeClass("is-invalid");
-                }
-            });
-
-            if (dimensionDefectSelected && dimensionQtyEmpty) {
-                Swal.fire({
-                    icon: "warning",
-                    title: "Qty Defect Dimensi Wajib Diisi",
-                });
+            if (this.defectPicker && !this.defectPicker.validateBeforeSubmit(judgment, ngCount)) {
                 return false;
             }
 
@@ -1979,17 +1874,7 @@ class DoubleTapeCreate {
                 $("#cycleTimeInput").val(this.totalSeconds);
             }
 
-            // Bersihkan defect yang dipilih tapi tidak ada qty atau qty = 0
-            $(".defect-row").each(function () {
-                const type = $(this).find(".defect-select").val();
-                const qty = parseInt($(this).find(".defect-qty").val()) || 0;
-
-                if (type && qty === 0) {
-                    $(this).find(".defect-select").val("");
-                    $(this).find(".defect-qty").val("");
-                }
-            });
-            // Hitung ulang total NG jika ada manipulasi kolom defect
+            // Hitung ulang total NG sebelum submit
             this.calculateTotalNG();
 
             // Normalisasi nilai numerik agar tidak kosong (server butuh integer)
@@ -2108,8 +1993,7 @@ class DoubleTapeCreate {
             .html('<i class="fas fa-save fa-sm"></i> Simpan Data');
         $("#scanMethodInput").val("manual");
 
-        $("#addDefectBtn").hide();
-        $("#defectContainer").find(".defect-row").not(":first").remove();
+        if (this.defectPicker) this.defectPicker.clear();
         $("#itemSelect").val("").trigger("change");
         $("#aql_info").hide();
         $("#nextProsesContainer").hide();
@@ -2141,7 +2025,6 @@ class DoubleTapeCreate {
         $("#totalNG").val(0);
         $('input[name="total_qty"]').val("");
         $('input[name="sampling_qty"]').val("");
-        $(".defect-qty").val("");
 
         this.updateCheckType("fullcheck");
         this.isTypeConfirmed = false;

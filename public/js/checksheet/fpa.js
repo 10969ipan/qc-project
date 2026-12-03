@@ -899,7 +899,10 @@ class FpaCreate {
 
         $("#itemSelect").on("change", (e) => {
             const $opt = $(e.currentTarget).find(":selected");
-            if (!$opt.length || !$opt.val()) return;
+            if (!$opt.length || !$opt.val()) {
+                if (this.defectPicker) this.defectPicker.clear();
+                return;
+            }
 
             this.handleItemChange($opt);
 
@@ -991,145 +994,16 @@ class FpaCreate {
     }
 
     updateDefectDropdown(defects) {
-        let defectsData = defects;
-        if (typeof defectsData === "string") {
-            try {
-                defectsData = JSON.parse(defectsData);
-            } catch (e) {
-                defectsData = [];
-            }
-        }
-
-        const defaults = [
-            { v: "BARET", t: "BARET" },
-            { v: "SILVER", t: "SILVER" },
-            { v: "FLOW", t: "FLOW" },
-            { v: "FLASH", t: "FLASH" },
-            { v: "SHOOT MOLD", t: "SHOOT MOLD" },
-            { v: "BENDING", t: "BENDING" },
-            { v: "SINKMARK", t: "SINKMARK" },
-            { v: "DIMENSI", t: "Dimensi" },
-        ];
-
-        this.defectItems = [];
-
-        if (Array.isArray(defectsData) && defectsData.length > 0) {
-            defectsData.forEach((d) => {
-                let name = typeof d === "object" ? (d.name || d.t || d.v) : d;
-                let key = typeof d === "object" ? (d.v || d.name) : d;
-                if (name && (String(name).toUpperCase() === 'DIMENSI' || String(name).toLowerCase() === 'dimension')) {
-                    name = 'Dimensi';
-                    key = 'DIMENSI';
-                }
-                if (!this.defectItems.some(item => item.key === key || (item.name && item.name.toLowerCase() === String(name).toLowerCase()))) {
-                    this.defectItems.push({ key: key, name: name, count: 0 });
-                }
-            });
-        } else {
-            defaults.forEach((d) => {
-                this.defectItems.push({ key: d.v, name: d.t, count: 0 });
-            });
-        }
-
-        if (!this.defectItems.some(d => d.key === 'DIMENSI' || d.key === 'dimension' || (d.name && d.name.toLowerCase() === 'dimensi'))) {
-            this.defectItems.push({ key: 'DIMENSI', name: 'Dimensi', count: 0 });
-        }
-
-        this.renderDefectButtons();
-        this.calculateTotalNG();
+        if (!this.defectPicker) return;
+        this.defectPicker.setDefects(defects);
     }
 
     renderDefectButtons() {
-        if (!this.defectItems) return;
-        const sorted = [...this.defectItems].sort((a, b) => b.count - a.count);
-
-        const $container = $("#defectContainer");
-        $container.empty();
-
-        if (sorted.length === 0) {
-            $container.html('<span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>');
-            return;
-        }
-
-        let html = '<div class="d-flex flex-wrap align-items-center" style="gap: 6px;">';
-        let totalNgCount = 0;
-
-        sorted.forEach((item) => {
-            totalNgCount += item.count;
-            const hasCount = item.count > 0;
-            const btnClass = hasCount ? 'btn-danger shadow-sm' : 'btn-outline-secondary';
-            const badgeClass = hasCount ? 'badge-light text-danger font-weight-bold' : 'badge-secondary';
-
-            html += `
-                <div class="defect-btn-wrapper d-inline-flex align-items-center mb-1">
-                    <button type="button" class="btn btn-sm ${btnClass} defect-btn-click py-1 px-2" data-key="${item.key}">
-                        <span>${item.name}</span>
-                        <span class="badge ${badgeClass} ml-1" style="font-size: 0.85rem;">${item.count}</span>
-                    </button>
-                    ${hasCount ? `
-                        <button type="button" class="btn btn-sm btn-outline-danger defect-btn-minus py-1 px-2 ml-1" data-key="${item.key}" title="Kurangi 1">
-                            <i class="fas fa-minus"></i>
-                        </button>
-                    ` : ''}
-                </div>
-            `;
-        });
-        html += '</div>';
-        html += '<div id="defectHiddenInputs"></div>';
-
-        $container.html(html);
-
-        if (totalNgCount > 0) {
-            $("#resetDefectsBtn").show();
-        } else {
-            $("#resetDefectsBtn").hide();
-        }
-
-        this.updateHiddenDefectInputs(sorted);
-    }
-
-    updateHiddenDefectInputs(sortedDefects) {
-        const $hiddenContainer = $("#defectHiddenInputs");
-        $hiddenContainer.empty();
-
-        sortedDefects.forEach((item) => {
-            if (item.count > 0) {
-                $hiddenContainer.append(
-                    `<input type="hidden" name="defect_types[]" value="${item.name}">` +
-                    `<input type="hidden" name="defect_quantities[]" value="${item.count}">`
-                );
-            }
-        });
-    }
-
-    handleDefectClick(e) {
-        e.preventDefault();
-        const key = $(e.currentTarget).data("key");
-        const item = this.defectItems ? this.defectItems.find((d) => d.key === key || d.name === key) : null;
-        if (item) {
-            item.count++;
-            this.renderDefectButtons();
-            this.calculateTotalNG();
-        }
-    }
-
-    handleDefectMinus(e) {
-        e.preventDefault();
-        const key = $(e.currentTarget).data("key");
-        const item = this.defectItems ? this.defectItems.find((d) => d.key === key || d.name === key) : null;
-        if (item && item.count > 0) {
-            item.count--;
-            this.renderDefectButtons();
-            this.calculateTotalNG();
-        }
+        if (this.defectPicker) this.defectPicker.render();
     }
 
     resetAllDefects() {
-        if (this.defectItems) {
-            this.defectItems.forEach((d) => (d.count = 0));
-        }
-        this.renderDefectButtons();
-        this.calculateTotalNG();
+        if (this.defectPicker) this.defectPicker.reset();
     }
 
     normalizeStandardValue(val) {
@@ -1418,27 +1292,9 @@ class FpaCreate {
         const ng = parseInt($("#total_ng").val()) || 0;
         const isDimensiInvalid = $(".dimension-input.is-invalid").length > 0;
 
-        let hasDimensiDefect = false;
-        if (this.defectItems) {
-            const dimItem = this.defectItems.find(
-                (d) =>
-                    d.key === "DIMENSI" ||
-                    d.key === "dimension" ||
-                    (d.name && (d.name.toLowerCase() === "dimensi" || d.name.toLowerCase() === "ng dimensi"))
-            );
-            if (dimItem && dimItem.count > 0) {
-                hasDimensiDefect = true;
-            }
-        } else {
-            $(".defect-select").each(function () {
-                const text = $(this).find("option:selected").text().toLowerCase();
-                const val = ($(this).val() || "").toLowerCase();
-                if (text === "dimensi" || text === "ng dimensi" || val === "dimension" || val === "dimensi") {
-                    hasDimensiDefect = true;
-                    return false;
-                }
-            });
-        }
+        const hasDimensiDefect = this.defectPicker
+            ? this.defectPicker.hasDimensionDefect()
+            : false;
 
         if (isDimensiInvalid && !hasDimensiDefect) {
             this.autoAddDimensionDefect();
@@ -1507,46 +1363,33 @@ class FpaCreate {
     }
 
     autoAddDimensionDefect() {
-        if (!this.defectItems) return;
-        let item = this.defectItems.find(d => d.key === 'DIMENSI' || d.key === 'dimension' || (d.name && (d.name.toLowerCase() === 'dimensi' || d.name.toLowerCase() === 'ng dimensi')));
-        if (!item) {
-            item = { key: 'DIMENSI', name: 'Dimensi', count: 0 };
-            this.defectItems.push(item);
-        }
-        if (item.count <= 0) {
-            item.count = 1;
-            this.renderDefectButtons();
-            this.calculateTotalNG();
-        }
+        if (this.defectPicker) this.defectPicker.ensureDimensionDefect();
     }
 
     autoRemoveDimensionDefect() {
-        if (!this.defectItems) return;
-        let item = this.defectItems.find(d => d.key === 'DIMENSI' || d.key === 'dimension' || (d.name && (d.name.toLowerCase() === 'dimensi' || d.name.toLowerCase() === 'ng dimensi')));
-        if (item && item.count > 0) {
-            item.count = 0;
-            this.renderDefectButtons();
-            this.calculateTotalNG();
-        }
+        if (this.defectPicker) this.defectPicker.clearDimensionDefect();
     }
 
     initDefectManagement() {
-        $(document).on("click", ".defect-btn-click", (e) => this.handleDefectClick(e));
-        $(document).on("click", ".defect-btn-minus", (e) => this.handleDefectMinus(e));
-        $(document).on("click", "#resetDefectsBtn", () => this.resetAllDefects());
+        this.defectPicker = new window.DefectPicker({
+            defaults: [
+                { v: "BARET", t: "BARET" },
+                { v: "SILVER", t: "SILVER" },
+                { v: "FLOW", t: "FLOW" },
+                { v: "FLASH", t: "FLASH" },
+                { v: "SHOOT MOLD", t: "SHOOT MOLD" },
+                { v: "BENDING", t: "BENDING" },
+                { v: "SINKMARK", t: "SINKMARK" },
+                { v: "DIMENSI", t: "Dimensi" },
+            ],
+            includeDimensi: true,
+            onChange: () => this.calculateTotalNG(),
+        });
+        this.defectItems = this.defectPicker.items;
     }
 
     calculateTotalNG() {
-        let total = 0;
-        if (this.defectItems && this.defectItems.length > 0) {
-            this.defectItems.forEach((d) => {
-                total += (parseInt(d.count) || 0);
-            });
-        } else {
-            $(".defect-qty").each(function () {
-                total += parseInt($(this).val()) || 0;
-            });
-        }
+        const total = this.defectPicker ? this.defectPicker.getTotalNg() : 0;
         $("#total_ng").val(total).trigger("input");
     }
 
@@ -1563,7 +1406,7 @@ class FpaCreate {
         $("#checksheetForm").on("submit", function (e) {
             e.preventDefault();
 
-            const judgment = $("#judgmentSelect").val();
+            let judgment = $("#judgmentSelect").val();
             const nextProses = $("#nextProses").val();
             const codeMachine = $("#code_machine").val();
             const category = $("#categoryInput").val() || $('select[name="category"]').val();
@@ -1637,6 +1480,7 @@ class FpaCreate {
             if (!$("#judgmentSelect").val() && !$("#judgment").val()) {
                 $("#judgmentSelect, #judgment").val(nQty > 0 ? "NG" : "OK");
             }
+            judgment = $("#judgmentSelect").val() || $("#judgment").val();
 
             // 5. Validasi: NG harus pilih Next Proses (Kecuali jika defect HANYA Dimensi)
             const isDimensiType = (t) => !!t && /dimensi|dimension/i.test(t.trim());
@@ -1677,15 +1521,7 @@ class FpaCreate {
 
             // 7. Validasi: Pilihan Defect (NG)
             const ngCount = parseInt($("#total_ng").val()) || 0;
-            const hasAnyDefectSelected = (_this.defectItems && _this.defectItems.some(item => item.count > 0)) ||
-                $('input[name="defect_quantities[]"]').toArray().some(input => (parseInt($(input).val()) || 0) > 0);
-
-            if ((judgment === "NG" || ngCount > 0) && !hasAnyDefectSelected) {
-                Swal.fire({
-                    icon: "warning",
-                    title: "Defect Belum Dipilih",
-                    text: "Silahkan klik tombol jenis defect yang terjadi."
-                });
+            if (_this.defectPicker && !_this.defectPicker.validateBeforeSubmit(judgment, ngCount)) {
                 return false;
             }
 
@@ -1754,7 +1590,7 @@ class FpaCreate {
 
         this.lockInputs();
         $("#saveBtn").prop('disabled', true);
-        this.resetAllDefects();
+        if (this.defectPicker) this.defectPicker.clear();
 
         // Clear standard and similar PDF canvases and reset display
         $("#standardPdfCanvas, #similarPdfCanvas").addClass('d-none').css('display', '');

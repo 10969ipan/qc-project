@@ -733,16 +733,8 @@
                                 </td>
 
 
-                                <td class="align-middle" style="min-width: 280px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <label class="font-weight-bold text-dark mb-0">Defect List (NG):</label>
-                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset Semua Defect" style="display: none;">
-                                            <i class="fas fa-undo"></i> Reset
-                                        </button>
-                                    </div>
-                                    <div id="defectContainer">
-                                        <span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>
-                                    </div>
+                                <td class="align-middle" style="min-width: 380px;">
+                                    @include('partials.defect_list_box')
                                 </td>
 
                                 <!-- Total OK / NG -->
@@ -752,14 +744,14 @@
                                         <input type="number"
                                             class="form-control form-control-sm text-center flex-fill"
                                             style="border-radius:0 4px 4px 0; font-size:0.78rem;"
-                                            name="total_ok" value="0" placeholder="0" min="0" required>
+                                            name="total_ok" value="0" placeholder="0" min="0" required readonly>
                                     </div>
                                     <div class="d-flex align-items-center" style="gap:4px;">
                                         <span class="ng-label px-2 py-1 font-weight-bold" style="font-size:0.7rem; border-radius:4px 0 0 4px;">NG</span>
                                         <input type="number"
                                             class="form-control form-control-sm text-center flex-fill"
                                             style="border-radius:0 4px 4px 0; font-size:0.78rem;"
-                                            name="total_ng" id="total_ng" value="0" placeholder="0" min="0" required>
+                                            name="total_ng" id="total_ng" value="0" placeholder="0" min="0" required readonly>
                                     </div>
                                 </td>
 

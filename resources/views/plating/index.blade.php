@@ -1510,6 +1510,7 @@
                                     <option value="OUT_USED">Merged to New Lot</option>
                                     <option value="RESTORE_DELETE">Restored (Lot Deleted)</option>
                                     <option value="ADJUST_MANUAL">Balance Adjustment</option>
+                                    <option value="SUPERSEDED">Replaced by Newer</option>
                                     <option value="VOID">Deleted</option>
                                 </select>
                             </div>

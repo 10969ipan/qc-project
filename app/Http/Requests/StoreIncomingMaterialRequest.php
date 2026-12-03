@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIncomingMaterialRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return true;
@@ -24,11 +26,10 @@ class StoreIncomingMaterialRequest extends FormRequest
             'sampling_size_karung_kg' => 'required|numeric',
             'expired_date' => 'required|date',
             'judgment' => 'required|in:OK,NG',
-            'total_ng' => 'nullable|integer',
+            'total_ng' => 'nullable|integer|min:0',
             'remarks' => 'nullable|string',
             'operator_initials' => 'nullable|string',
-            'defect_types.*' => 'nullable|string',
-            'defect_quantities.*' => 'nullable|integer',
+            ...$this->defectRules(),
         ];
     }
 }

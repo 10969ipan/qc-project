@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreFirstPieceApprovalRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     public function authorize(): bool
     {
         return auth()->check() && !in_array(auth()->user()->role, ['manager', 'asst_manager']);
@@ -58,8 +60,7 @@ class StoreFirstPieceApprovalRequest extends FormRequest
             'dimensions' => 'nullable|array',
             'alat_ukur' => 'nullable',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => [
                 'nullable',
                 'string',

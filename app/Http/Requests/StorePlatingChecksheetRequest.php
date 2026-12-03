@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Traits\ValidatesChecksheetDefects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StorePlatingChecksheetRequest extends FormRequest
 {
+    use ValidatesChecksheetDefects;
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -98,8 +100,7 @@ class StorePlatingChecksheetRequest extends FormRequest
             'operator_initials' => 'nullable|string',
             'remarks' => 'nullable|string',
             'cycle_time' => 'nullable|integer',
-            'defect_types' => 'nullable|array',
-            'defect_quantities' => 'nullable|array',
+            ...$this->defectRules(),
             'next_proses' => [
                 Rule::requiredIf(function () {
                     return $this->judgment === 'NG';
@@ -120,6 +121,8 @@ class StorePlatingChecksheetRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
+            $this->validateDefectConsistency($validator);
+
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }

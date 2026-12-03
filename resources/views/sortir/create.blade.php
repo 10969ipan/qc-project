@@ -245,16 +245,10 @@
                                         name="sampling_qty" placeholder="0" min="0" required>
                                 </td>
 
-                                <td class="align-middle" style="min-width: 280px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <label class="font-weight-bold text-dark mb-0">Defect List (NG):</label>
-                                        <button type="button" id="resetDefectsBtn" class="btn btn-xs btn-outline-danger" title="Reset Semua Defect" style="display: none;">
-                                            <i class="fas fa-undo"></i> Reset
-                                        </button>
-                                    </div>
-                                    <div id="defectContainer">
-                                        <span class="text-muted small">Pilih Item Part untuk memuat daftar defect</span>
-                                    </div>
+                                <td class="align-middle" style="min-width: 380px;">
+                                    @include('partials.defect_list_box', [
+                                        'emptyText' => 'Pilih Item Part NG untuk memuat daftar defect',
+                                    ])
                                 </td>
 
                                 <!-- Total OK / NG -->
@@ -389,7 +383,7 @@
 @push('scripts')
     <script src="{{ asset('js/vendor/pdf.min.js') }}"></script>
     <script src="{{ asset('js/vendor/item-search.js') }}"></script>
-    <script src="{{ asset('js/checksheet/sortir.js') }}"></script>
+    <script src="{{ asset('js/checksheet/sortir.js') }}?v={{ filemtime(public_path('js/checksheet/sortir.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             window.initSortirCreate({
