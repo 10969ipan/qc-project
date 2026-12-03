@@ -335,7 +335,12 @@
                     <td style="white-space: nowrap;">
                         {{ number_format($checksheet->total_qty) }} / {{ number_format($checksheet->sampling_qty) }} Pcs
                     </td>
-                    <td style="font-weight: bold; color: #000;">{{ $checksheet->total_ok }}</td>
+                    <td style="font-weight: bold; color: #000;">
+                        {{ $checksheet->total_ok }}
+                        @if(($checksheet->qty_from_balance ?? 0) > 0)
+                            <div style="font-size: 6px; font-weight: normal; color: #333;">(+{{ $checksheet->qty_from_balance }} bal)</div>
+                        @endif
+                    </td>
                     <td style="font-weight: bold; color: #000;">{{ $checksheet->total_ng }}</td>
 
                     @if(!$isVerification)

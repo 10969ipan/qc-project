@@ -36,6 +36,8 @@
         const leftoverWrapper = document.getElementById('leftoverInputWrapper');
         const balanceInBox = document.getElementById('balanceIncomingBox');
         const balanceInHint = document.getElementById('balanceIncomingHint');
+        const useBalanceCb = document.getElementById('useBalanceCheckbox');
+        const balanceQtyWrapper = document.getElementById('balanceQtyInputWrapper');
         const balanceInInput = document.getElementById('qtyFromBalanceInput');
         const balanceInError = document.getElementById('balanceIncomingError');
         const balanceHiddenInputs = document.getElementById('balanceHiddenInputs');
@@ -43,14 +45,18 @@
 
         if (!config || !form || !itemSelect || !leftoverInput || !balanceInInput) return;
 
-        const cache = new Map();
         let activeAbort = null;
         let currentBalances = [];
+        let lastFetchKey = '';
+        let lastFetchAt = 0;
 
         function isScanMode() {
             const isScannedEl = document.getElementById('isScannedInput');
-            const qrEl = document.getElementById('qrcodeInput');
-            return isScannedEl && String(isScannedEl.value) === '1' && qrEl && String(qrEl.value || '').trim() !== '';
+            return isScannedEl && String(isScannedEl.value) === '1';
+        }
+
+        function isUseBalanceEnabled() {
+            return !isScanMode() && (!useBalanceCb || useBalanceCb.checked);
         }
 
         function getCurrentLotIdentity() {
@@ -94,7 +100,7 @@
             if (!balanceHiddenInputs) return;
             balanceHiddenInputs.innerHTML = '';
 
-            if (isScanMode()) return;
+            if (!isUseBalanceEnabled()) return;
 
             const requested = Math.max(0, parseInt(balanceInInput.value || '0', 10) || 0);
             const eligible = getEligibleBalances();
@@ -124,7 +130,7 @@
         }
 
         function validateBalanceIn() {
-            if (isScanMode()) {
+            if (!isUseBalanceEnabled()) {
                 balanceInInput.value = '0';
                 balanceInInput.classList.remove('is-invalid');
                 if (balanceInError) balanceInError.classList.add('d-none');
@@ -135,12 +141,15 @@
             const maxAvail = getTotalAvailable();
             const val = parseInt(balanceInInput.value || '0', 10) || 0;
 
-            if (val < 0 || val > maxAvail) {
+            if (val < 1 || val > maxAvail) {
                 balanceInInput.classList.add('is-invalid');
                 if (balanceInError) {
-                    balanceInError.textContent = 'Max. ' + maxAvail + ' pcs';
+                    balanceInError.textContent = val < 1
+                        ? 'Min. 1 pcs (atau lepas centang)'
+                        : 'Max. ' + maxAvail + ' pcs';
                     balanceInError.classList.remove('d-none');
                 }
+                if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
                 return false;
             }
 
@@ -206,24 +215,44 @@
             return true;
         }
 
-        function renderInlineBoxes(autoFillQty) {
+        function renderInlineBoxes(resetSelection) {
             const eligible = getEligibleBalances();
             const totalAvail = eligible.reduce((s, b) => s + b.qty_sisa, 0);
 
             if (balanceInBox) {
                 if (!isScanMode() && totalAvail > 0) {
                     const lotLines = eligible
-                        .map(b => 'Prod. Date / Shift / Lot No : ' + escapeHtml(b.display_date) + ' / ' + escapeHtml(b.plating_shift) + ' / ' + escapeHtml(b.no_lot))
+                        .map(b => escapeHtml(b.display_date) + ' / Shf ' + escapeHtml(b.plating_shift) + ' / Lot <strong>' + escapeHtml(b.no_lot) + '</strong> (' + b.qty_sisa + ' pcs)')
                         .join('<br>');
                     if (balanceInHint) {
                         balanceInHint.innerHTML =
-                            '<div><strong>Remaining Balance : ' + totalAvail + ' pcs</strong></div>' +
-                            '<div class="text-muted">' + lotLines + '</div>';
+                            '<div><strong>Tersedia Balance Part : ' + totalAvail + ' pcs</strong></div>' +
+                            '<div class="text-muted mt-1">' + lotLines + '</div>';
                     }
-                    balanceInInput.value = String(totalAvail);
+
+                    balanceInInput.setAttribute('max', String(totalAvail));
+                    if (resetSelection && useBalanceCb) {
+                        useBalanceCb.checked = false;
+                    }
+
+                    const checked = isUseBalanceEnabled();
+                    if (balanceQtyWrapper) {
+                        balanceQtyWrapper.classList.toggle('d-none', !checked);
+                    }
+                    if (checked) {
+                        const curVal = parseInt(balanceInInput.value || '0', 10) || 0;
+                        if (curVal < 1 || curVal > totalAvail) {
+                            balanceInInput.value = String(totalAvail);
+                        }
+                    } else {
+                        balanceInInput.value = '0';
+                    }
+
                     balanceInBox.classList.remove('d-none');
                 } else {
                     balanceInBox.classList.add('d-none');
+                    if (useBalanceCb) useBalanceCb.checked = false;
+                    if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
                     balanceInInput.value = '0';
                     if (balanceInHint) balanceInHint.textContent = '';
                 }
@@ -244,15 +273,17 @@
         async function loadOpenBalances(itemId, forceRefresh) {
             if (!itemId) {
                 currentBalances = [];
+                lastFetchKey = '';
                 renderInlineBoxes(true);
                 return;
             }
 
-            if (!forceRefresh && cache.has(itemId)) {
-                currentBalances = cache.get(itemId);
-                renderInlineBoxes(true);
+            const now = Date.now();
+            if (!forceRefresh && lastFetchKey === itemId && (now - lastFetchAt) < 400) {
                 return;
             }
+            lastFetchKey = itemId;
+            lastFetchAt = now;
 
             if (activeAbort) activeAbort.abort();
             activeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -266,7 +297,6 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 currentBalances = Array.isArray(data.balances) ? data.balances : [];
-                cache.set(itemId, currentBalances);
                 renderInlineBoxes(true);
             } catch (e) {
                 if (e && e.name === 'AbortError') return;
@@ -279,6 +309,27 @@
         if (window.jQuery) {
             window.jQuery(itemSelect).on('change.platingBalance', function () {
                 loadOpenBalances(itemSelect.value, false);
+            });
+        }
+
+        if (useBalanceCb) {
+            useBalanceCb.addEventListener('change', function () {
+                const totalAvail = getTotalAvailable();
+                if (useBalanceCb.checked && !isScanMode() && totalAvail > 0) {
+                    if (balanceQtyWrapper) balanceQtyWrapper.classList.remove('d-none');
+                    balanceInInput.value = String(totalAvail);
+                    balanceInInput.setAttribute('max', String(totalAvail));
+                    validateBalanceIn();
+                    triggerJudgmentRecalc();
+                    setTimeout(validateLeftover, 10);
+                    if (!balanceInInput.disabled) balanceInInput.focus();
+                } else {
+                    if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
+                    balanceInInput.value = '0';
+                    validateBalanceIn();
+                    triggerJudgmentRecalc();
+                    setTimeout(validateLeftover, 10);
+                }
             });
         }
 
@@ -298,28 +349,27 @@
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('change', function () {
-                    renderInlineBoxes(true);
+                    renderInlineBoxes(false);
                 });
                 if (id === 'noLotInput') {
                     el.addEventListener('input', function () {
-                        renderInlineBoxes(true);
+                        renderInlineBoxes(false);
                     });
                 }
             }
         });
 
-        const isScannedEl = document.getElementById('isScannedInput');
-        if (isScannedEl && typeof MutationObserver !== 'undefined') {
-            const obs = new MutationObserver(function () {
-                renderInlineBoxes(false);
-            });
-            obs.observe(isScannedEl, { attributes: true, attributeFilter: ['value'] });
-        }
+        document.addEventListener('plating:scanModeChanged', function () {
+            renderInlineBoxes(true);
+        });
 
         form.addEventListener('reset', function () {
-            cache.clear();
             currentBalances = [];
+            lastFetchKey = '';
+            lastFetchAt = 0;
             setLeftoverVisible(false);
+            if (useBalanceCb) useBalanceCb.checked = false;
+            if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
             balanceInInput.value = '0';
             if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
             if (balanceInBox) balanceInBox.classList.add('d-none');
@@ -328,16 +378,26 @@
 
         form.addEventListener('submit', function (e) {
             if (isScanMode()) {
+                if (useBalanceCb) useBalanceCb.checked = false;
+                if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
                 balanceInInput.value = '0';
                 leftoverInput.value = '';
                 if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
+                triggerJudgmentRecalc();
                 return;
             }
 
             if (!validateBalanceIn()) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                showWarn('Balance Part Tidak Valid', 'Qty Balance Part tidak boleh melebihi stok tersedia (' + getTotalAvailable() + ' pcs).');
+                const maxAvail = getTotalAvailable();
+                const val = parseInt(balanceInInput.value || '0', 10) || 0;
+                showWarn(
+                    'Balance Part Tidak Valid',
+                    val < 1
+                        ? 'Isi jumlah Balance Part minimal 1 pcs, atau lepas centang "Gabung Balance Part" jika tidak digabungkan.'
+                        : 'Qty Balance Part tidak boleh melebihi stok tersedia (' + maxAvail + ' pcs).'
+                );
                 balanceInInput.focus();
                 return;
             }
@@ -388,11 +448,15 @@
                             '</div>'
                             : '<span class="font-weight-bold text-dark">' + b.qty_sisa + ' pcs</span>';
 
+                        const manualBadge = b.is_manual
+                            ? ' <span class="badge badge-light border text-primary ml-1" style="font-size: 0.6rem;" title="' + escapeHtml(b.remarks || 'Input manual saldo awal') + '">Manual</span>'
+                            : '';
+
                         return '<tr>' +
                             '<td>' + (idx + 1) + '</td>' +
                             '<td class="text-left"><strong>' + escapeHtml(b.item_name) + '</strong><br><small class="text-muted">' + escapeHtml(b.part_number) + '</small></td>' +
                             '<td class="text-left">' + escapeHtml(b.customer || '-') + '</td>' +
-                            '<td>' + escapeHtml(b.plating_date) + ' / ' + escapeHtml(b.plating_shift) + ' / <strong>' + escapeHtml(b.no_lot) + '</strong></td>' +
+                            '<td>' + escapeHtml(b.plating_date) + ' / ' + escapeHtml(b.plating_shift) + ' / <strong>' + escapeHtml(b.no_lot) + '</strong>' + manualBadge + '</td>' +
                             '<td>' + qtyCellHtml + '</td>' +
                             '<td class="text-nowrap">' + escapeHtml(b.updated_at || '-') + '</td>' +
                             '</tr>';
@@ -406,6 +470,7 @@
 
         const ACTION_LABELS = {
             IN_CHECK: 'From Checksheet',
+            IN_MANUAL: 'Manual Input',
             OUT_USED: 'Merged to New Lot',
             RESTORE_DELETE: 'Restored (Lot Deleted)',
             ADJUST_MANUAL: 'Balance Adjustment',
@@ -486,8 +551,162 @@
             });
         }
 
+        const $manualPanel = $('#manualBalanceFormPanel');
+        const $manualForm = $('#manualBalanceForm');
+        const $manualItemSelect = $('#manualBalanceItemSelect');
+
+        function initManualItemSearch() {
+            if ($manualItemSelect.length && typeof window.initItemSearch === 'function' && !$manualItemSelect[0].dataset.ipsInit) {
+                window.initItemSearch('manualBalanceItemSelect', {
+                    placeholder: 'Cari Nama Part / Part No / SAP...',
+                    maxResults: 50,
+                    hideSelect: true
+                });
+                const $ipsInput = $manualItemSelect.prev('.ips-wrapper').find('.ips-input');
+                $ipsInput.addClass('form-control form-control-sm').css({ height: '31px', paddingRight: '28px' });
+            }
+        }
+
+        function resetManualForm() {
+            if (!$manualForm.length) return;
+            $manualForm[0].reset();
+            $manualItemSelect.val('');
+            const $ipsWrap = $manualItemSelect.prev('.ips-wrapper');
+            if ($ipsWrap.length) {
+                $ipsWrap.find('.ips-input').val('');
+                $ipsWrap.find('.ips-clear').hide();
+            }
+        }
+
+        $('#btnToggleManualBalanceForm').on('click', function () {
+            if (!$manualPanel.length) return;
+            $('a[href="#tabBalanceOpen"]').tab('show');
+            const willOpen = $manualPanel.hasClass('d-none');
+            $manualPanel.toggleClass('d-none');
+            if (willOpen) {
+                initManualItemSearch();
+                const $searchInput = $manualItemSelect.prev('.ips-wrapper').find('.ips-input');
+                if ($searchInput.length) {
+                    $searchInput.focus();
+                } else {
+                    $manualItemSelect.focus();
+                }
+            } else {
+                resetManualForm();
+            }
+        });
+
+        $('#btnCancelManualBalance').on('click', function () {
+            resetManualForm();
+            $manualPanel.addClass('d-none');
+        });
+
+        $manualForm.on('submit', function (e) {
+            e.preventDefault();
+            if (!cfg.storeUrl) return;
+
+            const itemId = String($manualItemSelect.val() || '').trim();
+            const platingDate = String($('#manualBalanceDate').val() || '').trim();
+            const platingShift = String($('#manualBalanceShift').val() || '').trim();
+            const noLot = String($('#manualBalanceNoLot').val() || '').trim();
+            const qtySisa = parseInt(String($('#manualBalanceQty').val() || '0'), 10);
+            const remarks = String($('#manualBalanceRemarks').val() || '').trim();
+
+            if (!itemId) {
+                Swal.fire({ icon: 'warning', title: 'Item Part Belum Dipilih', text: 'Silakan pilih Item Part Plating terlebih dahulu.' });
+                return;
+            }
+            if (!platingDate || !platingShift || !noLot || isNaN(qtySisa) || qtySisa < 1) {
+                Swal.fire({ icon: 'warning', title: 'Data Belum Lengkap', text: 'Pastikan Tanggal Plating, Shift, No Lot, dan Qty Sisa (minimal 1 pcs) sudah diisi.' });
+                return;
+            }
+            if (!/^\d+$/.test(noLot)) {
+                Swal.fire({ icon: 'warning', title: 'Format No Lot Salah', text: 'No Lot wajib berupa angka saja (tanpa huruf atau spasi).' });
+                $('#manualBalanceNoLot').focus();
+                return;
+            }
+            const maxDate = String($('#manualBalanceDate').attr('max') || '').trim();
+            if (maxDate && platingDate > maxDate) {
+                Swal.fire({ icon: 'warning', title: 'Tanggal Tidak Valid', text: 'Tanggal Plating tidak boleh melebihi hari ini.' });
+                $('#manualBalanceDate').focus();
+                return;
+            }
+
+            const selectedOpt = $manualItemSelect.find('option:selected');
+            const itemLabel = selectedOpt.length ? selectedOpt.text().trim() : '-';
+            const dateParts = platingDate.split('-');
+            const displayDate = dateParts.length === 3 ? (dateParts[2] + '/' + dateParts[1] + '/' + dateParts[0]) : platingDate;
+
+            Swal.fire({
+                icon: 'question',
+                title: 'Konfirmasi Saldo Manual',
+                html: '<div class="text-left small">' +
+                    '<div class="mb-1"><strong>Item Part:</strong> ' + escapeHtml(itemLabel) + '</div>' +
+                    '<div class="mb-1"><strong>Prod. Date / Shift / Lot:</strong> ' + escapeHtml(displayDate) + ' / Shift ' + escapeHtml(platingShift) + ' / <strong>' + escapeHtml(noLot) + '</strong></div>' +
+                    '<div class="mb-1"><strong>Qty Sisa:</strong> <span class="text-primary font-weight-bold">' + qtySisa.toLocaleString('id-ID') + ' pcs</span></div>' +
+                    '<div><strong>Keterangan:</strong> ' + escapeHtml(remarks || 'Saldo awal / sisa fisik manual') + '</div>' +
+                    '</div>',
+                showCancelButton: true,
+                confirmButtonColor: '#4e73df',
+                cancelButtonColor: '#858796',
+                confirmButtonText: 'Ya, Simpan Saldo',
+                cancelButtonText: 'Periksa Lagi'
+            }).then(function (result) {
+                if (!result.isConfirmed) return;
+
+                const $btnSave = $('#btnSaveManualBalance');
+                const origHtml = $btnSave.html();
+                $btnSave.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan...');
+
+                $.ajax({
+                    url: cfg.storeUrl,
+                    method: 'POST',
+                    data: {
+                        _token: cfg.csrfToken,
+                        item_id: itemId,
+                        plating_date: platingDate,
+                        plating_shift: platingShift,
+                        no_lot: noLot,
+                        qty_sisa: qtySisa,
+                        remarks: remarks
+                    }
+                }).done(function (res) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: (res && res.message) ? res.message : 'Saldo Balance Part manual berhasil disimpan.',
+                        timer: 1400,
+                        showConfirmButton: false
+                    });
+                    resetManualForm();
+                    loadOpenList();
+                    const $searchInput = $manualItemSelect.prev('.ips-wrapper').find('.ips-input');
+                    if ($searchInput.length) $searchInput.focus();
+                }).fail(function (xhr) {
+                    let msg = xhr.responseJSON?.message || 'Gagal menyimpan saldo manual.';
+                    const errors = xhr.responseJSON?.errors;
+                    if (errors && typeof errors === 'object') {
+                        const firstKey = Object.keys(errors)[0];
+                        if (firstKey && Array.isArray(errors[firstKey]) && errors[firstKey][0]) {
+                            msg = errors[firstKey][0];
+                        }
+                    }
+                    Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+                }).always(function () {
+                    $btnSave.prop('disabled', false).html(origHtml);
+                });
+            });
+        });
+
         $(modalEl).on('shown.bs.modal', function () {
             loadOpenList();
+        });
+
+        $(modalEl).on('hidden.bs.modal', function () {
+            if ($manualPanel.length) {
+                resetManualForm();
+                $manualPanel.addClass('d-none');
+            }
         });
 
         $('a[href="#tabBalanceLogs"]').on('shown.bs.tab', function () {
@@ -586,7 +805,22 @@
                 return;
             }
 
-            submitInlineBalanceQty($input, id, newQty, origQty);
+            Swal.fire({
+                icon: 'question',
+                title: 'Koreksi Balance Part Lot ' + noLot + '?',
+                text: 'Ubah Qty sisa dari ' + origQty + ' pcs menjadi ' + newQty + ' pcs?',
+                showCancelButton: true,
+                confirmButtonColor: '#4e73df',
+                cancelButtonColor: '#858796',
+                confirmButtonText: 'Ya, Simpan',
+                cancelButtonText: 'Batal'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    submitInlineBalanceQty($input, id, newQty, origQty);
+                } else {
+                    $input.val(origQty);
+                }
+            });
         });
     }
 

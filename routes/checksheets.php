@@ -201,6 +201,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/plating/check-lot-conflict', [PlatingChecksheetController::class, 'checkLotConflict'])->name('plating.check_lot_conflict');
     Route::get('/api/plating/balances/open', [PlatingBalanceController::class, 'getOpenByItem'])->name('plating.balances.open');
     Route::get('/report/plating-checksheets/balances', [PlatingBalanceController::class, 'indexOpen'])->name('plating.balances.index');
+    Route::post('/report/plating-checksheets/balances', [PlatingBalanceController::class, 'storeManual'])->name('plating.balances.store');
     Route::get('/report/plating-checksheets/balances/print', [PlatingBalanceController::class, 'printView'])->name('plating.balances.print');
     Route::put('/report/plating-checksheets/balances/{id}', [PlatingBalanceController::class, 'updateOrVoid'])->name('plating.balances.update');
     Route::get('/report/plating-checksheets/balance-logs', [PlatingBalanceController::class, 'logs'])->name('plating.balances.logs');

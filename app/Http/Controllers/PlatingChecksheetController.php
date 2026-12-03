@@ -183,6 +183,17 @@ class PlatingChecksheetController extends Controller
         $canExport = \App\Helpers\AppMenu::checkPermission('plating.index', 'export');
         $canEdit = \App\Helpers\AppMenu::checkPermission('plating.index', 'edit');
         $canDelete = \App\Helpers\AppMenu::checkPermission('plating.index', 'delete');
+        $canManageBalance = \App\Services\PlatingBalanceService::canManageBalance(auth()->user());
+
+        $balanceMasterItems = $canManageBalance
+            ? \Illuminate\Support\Facades\Cache::remember("plating_balance_master_items_{$plantId}", 3600, function () use ($plantId) {
+                return Item::approved()
+                    ->whereHas('category', fn ($q) => $q->where('name', 'Plating'))
+                    ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'part_number', 'sap_code', 'customer']);
+            })
+            : collect();
 
         // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
         if ($request->get('view_mode') !== 'verifikasi') {
@@ -197,7 +208,7 @@ class PlatingChecksheetController extends Controller
             }
         }
 
-        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove'));
+        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove', 'canManageBalance', 'balanceMasterItems'));
     }
 
     public function printView(Request $request)

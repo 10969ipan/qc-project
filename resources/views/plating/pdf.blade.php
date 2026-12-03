@@ -210,7 +210,12 @@
                     <td>{{ $checksheet->item->customer ?? '-' }}</td>
                     <td>{{ $checksheet->item->part_number ?? '-' }}</td>
                     <td>{{ $checksheet->total_qty }}</td>
-                    <td class="text-success">{{ $checksheet->total_ok }}</td>
+                    <td class="text-success">
+                        {{ $checksheet->total_ok }}
+                        @if(($checksheet->qty_from_balance ?? 0) > 0)
+                            <div style="font-size: 6px; color: #333;">(+{{ $checksheet->qty_from_balance }} bal)</div>
+                        @endif
+                    </td>
                     <td class="text-danger">{{ $checksheet->total_ng }}</td>
 
                     @php

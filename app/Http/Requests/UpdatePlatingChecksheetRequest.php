@@ -178,6 +178,8 @@ class UpdatePlatingChecksheetRequest extends FormRequest
             'judgment.required' => 'Judgment wajib dipilih.',
             'judgment.in' => 'Judgment harus OK atau NG.',
             'next_proses.required_if' => 'Untuk hasil NG, Next Proses wajib dipilih.',
+            'qty_leftover_out.lte' => 'Qty Part Sisa tidak boleh melebihi Total OK.',
+            'balance_usages.*.balance_id.distinct' => 'Lot sisa yang digabungkan tidak boleh duplikat.',
         ];
     }
 }

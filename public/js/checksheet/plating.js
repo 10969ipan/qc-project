@@ -642,6 +642,7 @@ class PlatingCreate {
 
             // Tandai form dalam mode scan
             $('#isScannedInput').val('1');
+            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
 
             // Tampilkan badge info di bawah tabel
             if ($('#scanModeInfo').length === 0) {
@@ -674,6 +675,7 @@ class PlatingCreate {
 
             // Tandai form dalam mode manual
             $('#isScannedInput').val('0');
+            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
         }
     }
 
@@ -1108,6 +1110,7 @@ class PlatingCreate {
                 $("#uniqueCodeInput").val(uniqueCode);
                 $("#sapCodeInputHidden").val(sapCode);
                 $("#isScannedInput").val("1");
+                document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
 
                 // Auto-fill no_lot, plating_date, plating_shift if lotCabut is available
                 if (lotCabut) {
@@ -1758,6 +1761,7 @@ class PlatingCreate {
 
     initJudgmentLogic() {
         $("#totalQty, #totalNG, #qtyFromBalanceInput").on("input", () => this.updateJudgment());
+        $("#useBalanceCheckbox").on("change", () => this.updateJudgment());
 
         $("#judgmentSelect").change((e) => {
             const val = $(e.target).val();
@@ -1851,11 +1855,12 @@ class PlatingCreate {
         $("#rej_val").text(limits.rej);
         $("#aql_info").toggle(totalQty > 0);
 
-        const balanceIn = parseInt($("#qtyFromBalanceInput").val()) || 0;
+        const isScanned = $("#isScannedInput").val() === "1";
+        const $useBalanceCb = $("#useBalanceCheckbox");
+        const useBalance = $useBalanceCb.length ? $useBalanceCb.is(":checked") : true;
+        const balanceIn = (isScanned || !useBalance) ? 0 : (parseInt($("#qtyFromBalanceInput").val()) || 0);
         const ok = Math.max(0, totalQty + balanceIn - ng);
         $('input[name="total_ok"]').val(ok);
-
-        const isScanned = $("#isScannedInput").val() === "1";
 
         // Toggle whole column visibility
         $(".judgment-column").toggle(isScanned);
@@ -2200,6 +2205,7 @@ class PlatingCreate {
         ).val("");
         $("#sapCodeInput").removeClass("is-valid is-invalid").val("");
         $("#isScannedInput").val("0");
+        document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
 
         if (!isModalOpen) {
             this.setScanMode(false);

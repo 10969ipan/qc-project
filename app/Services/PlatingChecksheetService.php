@@ -156,6 +156,9 @@ class PlatingChecksheetService extends BaseService
             $plantId = (string) $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id);
             $isTrueScan = !empty($data['is_scanned']) && !empty($data['qrcode']);
             $qtyLeftoverOut = $isTrueScan ? 0 : max(0, (int) ($data['qty_leftover_out'] ?? 0));
+            $totalOk = $isTrueScan
+                ? max(0, (int) $data['total_qty'] - (int) $data['total_ng'])
+                : (int) $data['total_ok'];
 
             $checksheet = PlatingChecksheet::create([
                 'plant_id' => $plantId,
@@ -177,7 +180,7 @@ class PlatingChecksheetService extends BaseService
                 'line' => $data['line'],
                 'total_qty' => $data['total_qty'],
                 'sampling_qty' => $data['sampling_qty'] ?? $data['total_qty'],
-                'total_ok' => $data['total_ok'],
+                'total_ok' => $totalOk,
                 'total_ng' => $data['total_ng'],
                 'qty_from_balance' => 0,
                 'qty_leftover_out' => $qtyLeftoverOut,

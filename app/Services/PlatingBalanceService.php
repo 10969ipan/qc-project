@@ -7,11 +7,41 @@ use App\Models\PlatingBalanceUsage;
 use App\Models\PlatingChecksheet;
 use App\Models\PlatingPartBalance;
 use App\Models\PlatingPartBalanceLog;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class PlatingBalanceService
 {
+    public const MANAGE_ROLES = [
+        'admin',
+        'karu_qc',
+        'kashift',
+        'kashift_qc',
+        'kashift_plating',
+        'supervisor',
+        'supervisor_qc',
+        'supervisor_plating',
+        'asst_manager',
+        'asst_manager_qc',
+        'asst_manager_plating',
+        'manager',
+        'manager_qc',
+        'manager_plating',
+        'oshef',
+    ];
+
+    public static function canManageBalance(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $role = strtolower(trim((string) ($user->role ?? '')));
+        return in_array($role, self::MANAGE_ROLES, true);
+    }
+
     public function getOpenBalancesForItem(string $plantId, string $itemId): Collection
     {
         return PlatingPartBalance::withoutGlobalScope('plant')
@@ -46,6 +76,89 @@ class PlatingBalanceService
             ->orderBy('plating_shift', 'asc')
             ->orderBy('id', 'asc')
             ->get();
+    }
+
+    public function createManualBalance(array $data, string $plantId): PlatingPartBalance
+    {
+        return DB::transaction(function () use ($data, $plantId) {
+            $item = Item::withoutGlobalScope('plant')
+                ->with('category:id,name')
+                ->where('id', $data['item_id'])
+                ->where(function ($q) use ($plantId) {
+                    $q->where('plant_id', $plantId)->orWhereNull('plant_id');
+                })
+                ->first();
+
+            if (!$item) {
+                throw new \RuntimeException('Item Part tidak ditemukan untuk Plant Karawang.');
+            }
+
+            if ($item->category && strtolower(trim((string) $item->category->name)) !== 'plating') {
+                throw new \RuntimeException('Item Part yang dipilih bukan kategori Plating.');
+            }
+
+            $normDate = Carbon::parse($data['plating_date'])->format('Y-m-d');
+            $shift = trim((string) $data['plating_shift']);
+            $noLot = trim((string) $data['no_lot']);
+            $qtySisa = (int) $data['qty_sisa'];
+            $remarks = trim((string) ($data['remarks'] ?? ''));
+
+            $existingOpen = PlatingPartBalance::withoutGlobalScope('plant')
+                ->where('plant_id', $plantId)
+                ->where('item_id', $item->id)
+                ->where('plating_date', $normDate)
+                ->where('plating_shift', $shift)
+                ->where('no_lot', $noLot)
+                ->where('status', 'OPEN')
+                ->where('qty_sisa', '>', 0)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingOpen) {
+                throw new \RuntimeException("Saldo OPEN untuk Item ini pada Lot {$noLot} ({$normDate} • Shift {$shift}) sudah ada ({$existingOpen->qty_sisa} pcs). Silakan koreksi langsung pada kolom Balance Qty.");
+            }
+
+            $existingChecksheet = PlatingChecksheet::withoutGlobalScope('plant')
+                ->where('plant_id', $plantId)
+                ->where('item_id', $item->id)
+                ->where('plating_date', $normDate)
+                ->where('plating_shift', $shift)
+                ->where('no_lot', $noLot)
+                ->whereNull('qrcode')
+                ->exists();
+
+            if ($existingChecksheet) {
+                throw new \RuntimeException("Data Checksheet Plating untuk Item ini pada Lot {$noLot} ({$normDate} • Shift {$shift}) sudah tercatat di sistem. Silakan isi Qty Balance Part melalui tombol Edit pada baris Checksheet tersebut agar tetap terhubung ke Lot Traceability.");
+            }
+
+            $balance = PlatingPartBalance::create([
+                'plant_id' => $plantId,
+                'item_id' => $item->id,
+                'source_checksheet_id' => null,
+                'plating_date' => $normDate,
+                'plating_shift' => $shift,
+                'no_lot' => $noLot,
+                'qty_awal_sisa' => $qtySisa,
+                'qty_sisa' => $qtySisa,
+                'status' => 'OPEN',
+                'remarks' => $remarks !== '' ? $remarks : 'Saldo awal / sisa fisik manual',
+                'created_by' => auth()->id(),
+            ]);
+
+            PlatingPartBalanceLog::insert([
+                PlatingPartBalanceLog::buildLogRow(
+                    $balance,
+                    'IN_MANUAL',
+                    0,
+                    $qtySisa,
+                    $qtySisa,
+                    "Input manual saldo awal/sisa fisik Lot {$noLot} ({$qtySisa} pcs)" . ($remarks !== '' ? " — {$remarks}" : ''),
+                    $item
+                ),
+            ]);
+
+            return $balance->load(['item' => fn ($q) => $q->withoutGlobalScope('plant')->select('id', 'name', 'part_number', 'customer')]);
+        });
     }
 
     public function adjustOrVoidBalance(int $id, array $data, string $plantId): array
@@ -114,8 +227,21 @@ class PlatingBalanceService
                 return ['deleted' => true, 'no_lot' => $noLot, 'balance' => null];
             }
 
+            $newAwalSisa = $usedSoFar + $newSisa;
+
+            if ($balance->source_checksheet_id) {
+                $sourceCs = PlatingChecksheet::withoutGlobalScope('plant')
+                    ->select(['id', 'total_ok', 'no_lot'])
+                    ->find($balance->source_checksheet_id);
+
+                if ($sourceCs && $newAwalSisa > (int) $sourceCs->total_ok) {
+                    $maxAllowedSisa = max(0, (int) $sourceCs->total_ok - $usedSoFar);
+                    throw new \RuntimeException("Qty sisa tidak boleh melebihi batas Total OK Checksheet asal ({$sourceCs->total_ok} pcs; maksimal sisa tersisa {$maxAllowedSisa} pcs).");
+                }
+            }
+
             $balance->qty_sisa = $newSisa;
-            $balance->qty_awal_sisa = $usedSoFar + $newSisa;
+            $balance->qty_awal_sisa = $newAwalSisa;
             $balance->status = $newSisa <= 0 ? 'COMPLETED' : 'OPEN';
             if (isset($data['remarks'])) {
                 $balance->remarks = $data['remarks'];

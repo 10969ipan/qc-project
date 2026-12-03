@@ -586,7 +586,15 @@
                                 </td>
                                 <td class="align-middle text-nowrap">{{ $checksheet->item->customer ?? '-' }}</td>
                                 <td class="align-middle">{{ $checksheet->total_qty }}</td>
-                                <td class="align-middle text-success font-weight-bold">{{ $checksheet->total_ok }}</td>
+                                <td class="align-middle text-success font-weight-bold">
+                                    {{ $checksheet->total_ok }}
+                                    @if(($checksheet->qty_from_balance ?? 0) > 0)
+                                        <div class="text-primary font-weight-normal" style="font-size: 0.52rem; line-height: 1.05;"
+                                            title="Termasuk {{ $checksheet->qty_from_balance }} pcs dari Balance Part lot sebelumnya">
+                                            (+{{ $checksheet->qty_from_balance }} bal)
+                                        </div>
+                                    @endif
+                                </td>
                                 <td class="align-middle text-danger font-weight-bold">{{ $checksheet->total_ng }}</td>
 
                                 @php
@@ -1397,14 +1405,82 @@
                                 <a class="nav-link font-weight-bold text-dark" data-toggle="tab" href="#tabBalanceLogs" role="tab">Balance Part Logs</a>
                             </li>
                         </ul>
-                        <a href="{{ route('plating.balances.print') }}" class="btn btn-sm text-white px-3 shadow-sm no-loader btn-print-direct mb-1"
-                            style="background-color: #17a589; font-size: 0.72rem;" title="Print Balance Part List">
-                            Print
-                        </a>
+                        <div class="d-flex align-items-center mb-1" style="gap: 6px;">
+                            @if(!empty($canManageBalance))
+                                <button type="button" id="btnToggleManualBalanceForm" class="btn btn-primary btn-sm px-3 shadow-sm"
+                                    style="font-size: 0.72rem;" title="Input Saldo Awal / Sisa Fisik Manual">
+                                    <i class="fas fa-plus mr-1"></i> Input Manual
+                                </button>
+                            @endif
+                            <a href="{{ route('plating.balances.print') }}" class="btn btn-sm text-white px-3 shadow-sm no-loader btn-print-direct"
+                                style="background-color: #17a589; font-size: 0.72rem;" title="Print Balance Part List">
+                                <i class="fas fa-print mr-1"></i> Print
+                            </a>
+                        </div>
                     </div>
 
                     <div class="tab-content">
                         <div class="tab-pane fade show active" id="tabBalanceOpen" role="tabpanel">
+                            @if(!empty($canManageBalance))
+                                <div id="manualBalanceFormPanel" class="bg-white rounded border p-3 mb-3 shadow-sm d-none">
+                                    <div class="font-weight-bold text-primary mb-2 pb-1" style="border-bottom: 2px solid #e2e8f0; font-size: 0.82rem;">
+                                        <i class="fas fa-plus-circle mr-1"></i> Input Saldo Awal / Sisa Fisik Manual
+                                    </div>
+                                    <form id="manualBalanceForm" autocomplete="off" novalidate>
+                                        <div class="form-row">
+                                            <div class="col-md-5 mb-2">
+                                                <label for="manualBalanceItemSelect" class="small font-weight-bold text-gray-700 mb-1">Item Part <span class="text-danger">*</span></label>
+                                                <div class="w-100">
+                                                    <select id="manualBalanceItemSelect" name="item_id" class="form-control form-control-sm">
+                                                        <option value="">Pilih Item Part Plating...</option>
+                                                        @foreach($balanceMasterItems ?? [] as $mItem)
+                                                            <option value="{{ $mItem->id }}"
+                                                                data-name="{{ $mItem->name }}"
+                                                                data-part-number="{{ $mItem->part_number ?? '' }}"
+                                                                data-sap-code="{{ $mItem->sap_code ?? '' }}"
+                                                                data-customer="{{ $mItem->customer ?? '' }}">
+                                                                {{ $mItem->name }} {{ $mItem->part_number ? '('.$mItem->part_number.')' : '' }} {{ $mItem->sap_code ? '- SAP: '.$mItem->sap_code : '' }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3 mb-2">
+                                                <label for="manualBalanceDate" class="small font-weight-bold text-gray-700 mb-1">Plating Date <span class="text-danger">*</span></label>
+                                                <input type="date" id="manualBalanceDate" name="plating_date" max="{{ now()->toDateString() }}" class="form-control form-control-sm" required>
+                                            </div>
+                                            <div class="col-md-2 mb-2">
+                                                <label for="manualBalanceShift" class="small font-weight-bold text-gray-700 mb-1">Plating Shift <span class="text-danger">*</span></label>
+                                                <select id="manualBalanceShift" name="plating_shift" class="form-control form-control-sm" required>
+                                                    <option value="1">Shift 1</option>
+                                                    <option value="2">Shift 2</option>
+                                                    <option value="3">Shift 3</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2 mb-2">
+                                                <label for="manualBalanceNoLot" class="small font-weight-bold text-gray-700 mb-1">No Lot <span class="text-danger">*</span></label>
+                                                <input type="text" id="manualBalanceNoLot" name="no_lot" class="form-control form-control-sm" maxlength="50" inputmode="numeric" pattern="[0-9]*" placeholder="Lot No (Angka)" required>
+                                            </div>
+                                        </div>
+                                        <div class="form-row align-items-end">
+                                            <div class="col-md-2 mb-2 mb-md-0">
+                                                <label for="manualBalanceQty" class="small font-weight-bold text-gray-700 mb-1">Qty Sisa (pcs) <span class="text-danger">*</span></label>
+                                                <input type="number" id="manualBalanceQty" name="qty_sisa" class="form-control form-control-sm font-weight-bold" min="1" max="1000000" placeholder="0" required>
+                                            </div>
+                                            <div class="col-md-7 mb-2 mb-md-0">
+                                                <label for="manualBalanceRemarks" class="small font-weight-bold text-gray-700 mb-1">Keterangan (Opsional)</label>
+                                                <input type="text" id="manualBalanceRemarks" name="remarks" class="form-control form-control-sm" maxlength="255" placeholder="Contoh: Saldo sisa catatan fisik lama">
+                                            </div>
+                                            <div class="col-md-3 d-flex justify-content-end" style="gap: 6px;">
+                                                <button type="button" id="btnCancelManualBalance" class="btn btn-light border btn-sm px-3" style="font-size: 0.75rem;">Batal</button>
+                                                <button type="submit" id="btnSaveManualBalance" class="btn btn-primary btn-sm px-3 shadow-sm" style="font-size: 0.75rem;">
+                                                    <i class="fas fa-save mr-1"></i> Simpan Saldo
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            @endif
                             <div class="table-responsive bg-white rounded border">
                                 <table class="table table-hover table-sm mb-0 text-center" style="font-size: 0.75rem;">
                                     <thead>
@@ -1430,6 +1506,7 @@
                                 <select id="filterBalanceLogAction" class="form-control form-control-sm" style="width: 210px;">
                                     <option value="">All Update Types</option>
                                     <option value="IN_CHECK">From Checksheet</option>
+                                    <option value="IN_MANUAL">Manual Input</option>
                                     <option value="OUT_USED">Merged to New Lot</option>
                                     <option value="RESTORE_DELETE">Restored (Lot Deleted)</option>
                                     <option value="ADJUST_MANUAL">Balance Adjustment</option>
@@ -1469,6 +1546,7 @@
     <script>
         window.platingBalanceIndexConfig = {
             listUrl: "{{ route('plating.balances.index') }}",
+            storeUrl: "{{ route('plating.balances.store') }}",
             updateUrlPattern: "{{ route('plating.balances.update', ['id' => 'BALANCE_ID']) }}",
             logsUrl: "{{ route('plating.balances.logs') }}",
             csrfToken: "{{ csrf_token() }}"

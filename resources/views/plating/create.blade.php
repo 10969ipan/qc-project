@@ -283,25 +283,46 @@
                                     <input type="number" class="form-control text-center" style="width: 100%; min-width: 135px;"
                                         name="total_qty" id="totalQty" placeholder="0" min="0" required>
 
-                                    {{-- Keterangan Balance Part dari Lot Sebelumnya (otomatis, tidak perlu diinput manual) --}}
-                                    <div id="balanceIncomingBox" class="mt-2 mb-3 text-left d-none">
-                                        <div id="balanceIncomingHint" class="text-dark" style="font-size: 0.72rem; line-height: 1.4; white-space: nowrap;"></div>
-                                        <input type="hidden" id="qtyFromBalanceInput" value="0">
+                                    {{-- Balance Part dari Lot Sebelumnya (Opt-in agar tidak terpotong otomatis tanpa sadar) --}}
+                                    <div id="balanceIncomingBox" class="mt-2 mb-2 p-2 rounded border bg-light text-left d-none" style="border-color: #cbd5e1 !important; min-width: 195px;">
+                                        <div id="balanceIncomingHint" class="text-dark" style="font-size: 0.70rem; line-height: 1.35;"></div>
+                                        <div class="custom-control custom-checkbox mt-1">
+                                            <input type="checkbox" class="custom-control-input" id="useBalanceCheckbox" value="1">
+                                            <label class="custom-control-label font-weight-bold text-primary" for="useBalanceCheckbox" style="font-size: 0.70rem; cursor: pointer;">
+                                                Gabung Balance Part
+                                            </label>
+                                        </div>
+                                        <div id="balanceQtyInputWrapper" class="mt-1 d-none">
+                                            <div class="input-group input-group-sm">
+                                                <input type="number" class="form-control form-control-sm text-center font-weight-bold"
+                                                    id="qtyFromBalanceInput" value="0" min="1" placeholder="0" data-scan-optional="1">
+                                                <div class="input-group-append">
+                                                    <span class="input-group-text" style="font-size: 0.68rem;">pcs</span>
+                                                </div>
+                                            </div>
+                                            <small id="balanceIncomingError" class="text-danger font-weight-bold d-none d-block mt-1" style="font-size: 0.65rem;"></small>
+                                            <small class="text-primary d-block mt-1" style="font-size: 0.62rem; line-height: 1.25; white-space: normal;">
+                                                Isi <strong>Total Qty</strong> di atas khusus <strong>Lot Baru</strong> saja (belum termasuk Balance).
+                                            </small>
+                                        </div>
                                         <div id="balanceHiddenInputs"></div>
                                     </div>
 
                                     {{-- Balance Part yang Disimpan dari Lot Ini (muncul saat teks diklik) --}}
-                                    <div class="mt-3 text-left" id="leftoverSection">
+                                    <div class="mt-2 text-left" id="leftoverSection">
                                         <a href="#" id="btnShowLeftoverInput" class="text-dark font-weight-bold" style="font-size: 0.72rem; text-decoration: underline;">
                                             + Balance Part
                                         </a>
                                         <div id="leftoverInputWrapper" class="d-none">
                                             <div class="d-flex justify-content-between align-items-center">
-                                                <label class="mb-0 text-dark font-weight-bold" style="font-size: 0.68rem;" for="qtyLeftoverOutInput">Balance Part</label>
+                                                <label class="mb-0 text-dark font-weight-bold" style="font-size: 0.68rem;" for="qtyLeftoverOutInput">Balance Part (Sisa)</label>
                                                 <a href="#" id="btnHideLeftoverInput" class="text-muted" style="font-size: 0.78rem; text-decoration: none; line-height: 1;" title="Cancel">&times;</a>
                                             </div>
                                             <input type="number" class="form-control form-control-sm text-center mt-1" style="width: 100%; min-width: 135px;"
                                                 name="qty_leftover_out" id="qtyLeftoverOutInput" placeholder="0" min="0" data-scan-optional="1">
+                                            <small class="text-muted d-block mt-1" style="font-size: 0.62rem; line-height: 1.2; white-space: normal;">
+                                                Khusus sisa part tdk genap 1 box (maks. Total OK).
+                                            </small>
                                             <small id="leftoverErrorHint" class="text-danger font-weight-bold d-none" style="font-size: 0.65rem;"></small>
                                         </div>
                                     </div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ActivityLogger;
+use App\Http\Requests\StorePlatingBalanceRequest;
 use App\Models\Plant;
 use App\Services\PlatingBalanceService;
 use Illuminate\Http\JsonResponse;
@@ -30,24 +31,7 @@ class PlatingBalanceController extends Controller
 
     private function canManageBalance(): bool
     {
-        $role = strtolower(trim((string) (auth()->user()->role ?? '')));
-        return in_array($role, [
-            'admin',
-            'karu_qc',
-            'kashift',
-            'kashift_qc',
-            'kashift_plating',
-            'supervisor',
-            'supervisor_qc',
-            'supervisor_plating',
-            'asst_manager',
-            'asst_manager_qc',
-            'asst_manager_plating',
-            'manager',
-            'manager_qc',
-            'manager_plating',
-            'oshef',
-        ], true);
+        return PlatingBalanceService::canManageBalance(auth()->user());
     }
 
     public function getOpenByItem(Request $request): JsonResponse
@@ -93,6 +77,7 @@ class PlatingBalanceController extends Controller
                 'no_lot' => (string) $b->no_lot,
                 'qty_awal_sisa' => (int) $b->qty_awal_sisa,
                 'qty_sisa' => (int) $b->qty_sisa,
+                'is_manual' => $b->source_checksheet_id === null,
                 'updated_at' => $b->updated_at ? $b->updated_at->format('d/m/Y H:i') : '-',
                 'remarks' => $b->remarks ?? '-',
             ])
@@ -103,6 +88,35 @@ class PlatingBalanceController extends Controller
             'balances' => $balances,
             'can_manage' => $this->canManageBalance(),
         ]);
+    }
+
+    public function storeManual(StorePlatingBalanceRequest $request): JsonResponse
+    {
+        $plantId = $this->resolveKarawangPlantId();
+
+        try {
+            $balance = $this->balanceService->createManualBalance($request->validated(), $plantId);
+            ActivityLogger::log(
+                'created',
+                $balance,
+                "Menambahkan saldo awal Balance Part Plating manual Lot {$balance->no_lot} ({$balance->qty_sisa} pcs)"
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => "Saldo Balance Part Lot {$balance->no_lot} ({$balance->qty_sisa} pcs) berhasil ditambahkan.",
+                'balance' => [
+                    'id' => (int) $balance->id,
+                    'no_lot' => (string) $balance->no_lot,
+                    'qty_sisa' => (int) $balance->qty_sisa,
+                ],
+            ], 201);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     public function updateOrVoid(Request $request, int $id): JsonResponse
