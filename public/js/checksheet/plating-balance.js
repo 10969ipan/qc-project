@@ -49,6 +49,7 @@
         let currentBalances = [];
         let lastFetchKey = '';
         let lastFetchAt = 0;
+        let lastScanMode = isScanMode();
 
         function isScanMode() {
             const isScannedEl = document.getElementById('isScannedInput');
@@ -199,12 +200,11 @@
                 return true;
             }
 
-            const totalOk = getTotalOk();
             const val = parseInt(leftoverInput.value || '0', 10) || 0;
-            if (val < 0 || val > totalOk) {
+            if (val < 0) {
                 leftoverInput.classList.add('is-invalid');
                 if (leftoverErrorEl) {
-                    leftoverErrorEl.textContent = 'Max. ' + totalOk + ' pcs (Total OK)';
+                    leftoverErrorEl.textContent = 'Min. 0 pcs';
                     leftoverErrorEl.classList.remove('d-none');
                 }
                 return false;
@@ -359,8 +359,13 @@
             }
         });
 
-        document.addEventListener('plating:scanModeChanged', function () {
-            renderInlineBoxes(true);
+        document.addEventListener('plating:scanModeChanged', function (e) {
+            const nextScanMode = (e && e.detail && typeof e.detail.isScanned === 'boolean')
+                ? e.detail.isScanned
+                : isScanMode();
+            const modeChanged = nextScanMode !== lastScanMode;
+            lastScanMode = nextScanMode;
+            renderInlineBoxes(modeChanged);
         });
 
         form.addEventListener('reset', function () {
@@ -405,7 +410,7 @@
             if (!validateLeftover()) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                showWarn('Balance Part Tidak Valid', 'Qty Balance Part yang disimpan tidak boleh melebihi Total OK (' + getTotalOk() + ' pcs).');
+                showWarn('Balance Part Tidak Valid', 'Qty Balance Part tidak boleh bernilai negatif.');
                 leftoverInput.focus();
             }
         }, true);

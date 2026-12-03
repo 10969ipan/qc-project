@@ -321,7 +321,7 @@
                                             <input type="number" class="form-control form-control-sm text-center mt-1" style="width: 100%; min-width: 135px;"
                                                 name="qty_leftover_out" id="qtyLeftoverOutInput" placeholder="0" min="0" data-scan-optional="1">
                                             <small class="text-muted d-block mt-1" style="font-size: 0.62rem; line-height: 1.2; white-space: normal;">
-                                                Khusus sisa part tdk genap 1 box (maks. Total OK).
+                                                Khusus sisa part aktual di penyimpanan.
                                             </small>
                                             <small id="leftoverErrorHint" class="text-danger font-weight-bold d-none" style="font-size: 0.65rem;"></small>
                                         </div>

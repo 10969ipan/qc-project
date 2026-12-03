@@ -1817,7 +1817,9 @@ class PlatingCreate {
             const hasQrCode = ($("#qrcodeInput").val() || "").trim() !== "";
             const isScanned = $("#isScannedInput").val() === "1" && hasQrCode;
             if (!isScanned) {
-                this.setScanMode(false);
+                if ($("#isScannedInput").val() === "1") {
+                    this.setScanMode(false);
+                }
                 const injDate = $("#injectionDateInput").val();
                 const injShift = $("#injectionShiftInput").val();
                 const injInitials = $("#injectionInitialsInput").val();
@@ -1945,6 +1947,7 @@ class PlatingCreate {
                 processData: false,
                 contentType: false,
                 success: (res) => {
+                    saveBtn.prop("disabled", false).html(originalHtml);
                     if (res.success) {
                         const isModalOpen = $("#qrScannerModal").is(":visible");
                         const savedQR = $("#qrcodeInput").val();

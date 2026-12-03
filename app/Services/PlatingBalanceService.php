@@ -272,17 +272,6 @@ class PlatingBalanceService
 
             $newAwalSisa = $usedSoFar + $newSisa;
 
-            if ($balance->source_checksheet_id) {
-                $sourceCs = PlatingChecksheet::withoutGlobalScope('plant')
-                    ->select(['id', 'total_ok', 'no_lot'])
-                    ->find($balance->source_checksheet_id);
-
-                if ($sourceCs && $newAwalSisa > (int) $sourceCs->total_ok) {
-                    $maxAllowedSisa = max(0, (int) $sourceCs->total_ok - $usedSoFar);
-                    throw new \RuntimeException("Qty sisa tidak boleh melebihi batas Total OK Checksheet asal ({$sourceCs->total_ok} pcs; maksimal sisa tersisa {$maxAllowedSisa} pcs).");
-                }
-            }
-
             $balance->qty_sisa = $newSisa;
             $balance->qty_awal_sisa = $newAwalSisa;
             $balance->status = $newSisa <= 0 ? 'COMPLETED' : 'OPEN';

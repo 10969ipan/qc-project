@@ -111,7 +111,7 @@ class StorePlatingChecksheetRequest extends FormRequest
             'is_scanned' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
-            'qty_leftover_out' => 'nullable|integer|min:0|lte:total_ok',
+            'qty_leftover_out' => 'nullable|integer|min:0|max:1000000',
             'balance_usages' => 'nullable|array',
             'balance_usages.*.balance_id' => 'required|integer|distinct',
             'balance_usages.*.qty_used' => 'required|integer|min:1',
