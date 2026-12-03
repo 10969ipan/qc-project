@@ -76,8 +76,10 @@ class CrossCutChecksheetController extends Controller
 
         $filters = [
             'plant' => $request->input('plant'),
+            'date_type' => $request->input('date_type'),
             'start_date' => $request->input('start_date'),
             'end_date' => $request->input('end_date'),
+            'no_lot' => $request->input('no_lot'),
             'item_id' => $request->input('item_id'),
             'approval_status' => $request->input('approval_status'),
             'id' => $request->input('id'),
@@ -516,7 +518,7 @@ class CrossCutChecksheetController extends Controller
                 return response()->json(['success' => true, 'message' => 'Data berhasil diperbarui.']);
             }
             
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('success', 'Data berhasil diperbarui.');
         } catch (\Exception $e) {
             if ($request->ajax()) {
@@ -538,7 +540,7 @@ class CrossCutChecksheetController extends Controller
             ActivityLogger::log('deleted', null, "Menghapus checksheet Cross Cut: {$itemName}");
 
             // Preserve all filters when redirecting back
-            $redirectParams = $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']);
+            $redirectParams = $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']);
 
             return redirect()->route('cross_cut.index', $redirectParams)
                 ->with('success', 'Data Cross Cut berhasil dihapus.');
@@ -612,13 +614,13 @@ class CrossCutChecksheetController extends Controller
             $label = $mapping['label'] ?? $type;
             ActivityLogger::log('approved', $checksheet, "Melakukan approval ({$label}) pada checksheet Cross Cut: {$checksheet->item->name}");
 
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('success', 'Cross Cut Checksheet approved successfully.');
         } catch (\Exception $e) {
             $code = $e->getCode();
             if ($code == 403)
                 abort(403);
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('error', $e->getMessage());
         }
     }
@@ -635,13 +637,13 @@ class CrossCutChecksheetController extends Controller
                 ]);
             }
 
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('success', 'Cross Cut Checksheet rejected successfully.');
         } catch (\Exception $e) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
             }
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('error', $e->getMessage());
         }
     }
@@ -650,10 +652,10 @@ class CrossCutChecksheetController extends Controller
 
     public function exportPdf(Request $request)
     {
-        $filters = $request->only(['start_date', 'end_date', 'item_id', 'approval_status', 'check_type', 'operator_initials', 'customer', 'shift']);
+        $filters = $request->only(['date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'check_type', 'operator_initials', 'customer', 'shift']);
 
         // Default to today if no date range is provided
-        if (empty($filters['start_date']) && empty($filters['end_date'])) {
+        if (empty($filters['start_date']) && empty($filters['end_date']) && empty($filters['no_lot'])) {
             $filters['start_date'] = now()->toDateString();
             $filters['end_date'] = now()->toDateString();
         }
@@ -688,7 +690,7 @@ class CrossCutChecksheetController extends Controller
 
     public function printView(Request $request)
     {
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method', 'plant']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'no_lot', 'approval_status', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method', 'plant']);
 
         if ($request->get('view_mode') === 'verifikasi') {
             $filters['entry_method'] = 'verification';
@@ -765,7 +767,7 @@ class CrossCutChecksheetController extends Controller
             }
 
             ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Cross Cut: {$checksheet->item->name}");
-            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
+            return redirect()->route('cross_cut.index', $request->only(['page', 'plant', 'date_type', 'start_date', 'end_date', 'no_lot', 'item_id', 'approval_status', 'operator_initials', 'customer', 'search', 'check_type', 'shift']))
                 ->with('success', 'Status approval berhasil diperbarui oleh Admin.');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Gagal memperbarui status approval: ' . $e->getMessage());

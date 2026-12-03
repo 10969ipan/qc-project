@@ -345,6 +345,11 @@
                     <input type="hidden" name="entry_method" value="{{ request('entry_method') }}">
                 @endif
 
+                @php
+                    $activeDateType = (request('date_type') === 'datang' || ((request('start_tgl_datang') || request('end_tgl_datang')) && !request('start_date') && !request('end_date'))) ? 'datang' : 'check';
+                    $startDateVal = request('start_date') ?: request('start_tgl_datang');
+                    $endDateVal = request('end_date') ?: request('end_tgl_datang');
+                @endphp
                 <!-- Field: Part Name -->
                 <div class="d-flex flex-column align-items-start">
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part Name</label>
@@ -352,7 +357,11 @@
                         <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-sm d-none">
                             <option value="">Semua Part Name</option>
                             @foreach($items as $item)
-                                <option value="{{ $item->id }}" data-name="{{ $item->name }}" data-part-number="{{ $item->part_number }}" {{ request('item_id') == $item->id ? 'selected' : '' }}>
+                                <option value="{{ $item->id }}"
+                                    data-name="{{ $item->name }}"
+                                    data-part-number="{{ $item->part_number }}"
+                                    data-customer="{{ $item->customer ?? '' }}"
+                                    {{ request('item_id') == $item->id ? 'selected' : '' }}>
                                     {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
                                 </option>
                             @endforeach
@@ -360,27 +369,22 @@
                     </div>
                 </div>
 
-                <!-- Field: Tanggal Check -->
+                <!-- Field: Unified Tanggal (Tgl Check / Tgl Datang) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal Check</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal</label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
+                        <select name="date_type" id="filterDateType" class="border-0 font-weight-bold text-dark"
+                            style="width: 96px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
+                            title="Filter berdasarkan Tanggal Check atau Tanggal Datang">
+                            <option value="check" {{ $activeDateType !== 'datang' ? 'selected' : '' }}>Tgl Check</option>
+                            <option value="datang" {{ $activeDateType === 'datang' ? 'selected' : '' }}>Tgl Datang</option>
+                        </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Dari Tanggal">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ $startDateVal }}" title="Dari Tanggal">
+                        <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">s/d</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
-                    </div>
-                </div>
-
-                <!-- Field: Tanggal Datang -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal Datang</label>
-                    <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
-                        <input type="date" name="start_tgl_datang" id="start_tgl_datang" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_tgl_datang') }}" title="Dari Tanggal Datang">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
-                        <input type="date" name="end_tgl_datang" id="end_tgl_datang" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_tgl_datang') }}" title="Sampai Tanggal Datang">
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ $endDateVal }}" title="Sampai Tanggal">
                     </div>
                 </div>
 
@@ -1527,7 +1531,7 @@
     </script>
     @include('partials.modal_leader_dimension_sampling')
     <script src="{{ asset('js/checksheet/leader-sampling.js') }}?v={{ file_exists(public_path('js/checksheet/leader-sampling.js')) ? filemtime(public_path('js/checksheet/leader-sampling.js')) : '1.0' }}"></script>
-    <script src="{{ asset('js/vendor/item-search.js') }}"></script>
+    <script src="{{ asset('js/vendor/item-search.js') }}?v={{ filemtime(public_path('js/vendor/item-search.js')) }}"></script>
     <script src="{{ asset('js/checksheet/incoming-sub-parts.js') }}?v={{ file_exists(public_path('js/checksheet/incoming-sub-parts.js')) ? filemtime(public_path('js/checksheet/incoming-sub-parts.js')) : '1.0' }}"></script>
     <script>
         $(document).ready(function() {

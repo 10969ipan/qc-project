@@ -44,12 +44,18 @@ class CrossCutPaintingChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
+        $dateType = $filters['date_type'] ?? 'qc';
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'production' => ['cross_cut_painting_checksheets.production_datetime', 'cross_cut_painting_checksheets.production_shift'],
+            default => ['cross_cut_painting_checksheets.qc_datetime', 'cross_cut_painting_checksheets.qc_shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('cross_cut_painting_checksheets.qc_datetime', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', $filters['start_date'] . ' 00:00:00');
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('cross_cut_painting_checksheets.qc_datetime', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', $filters['end_date'] . ' 23:59:59');
         }
         if (!empty($filters['item_id'])) {
             $query->where('item_id', $filters['item_id']);
@@ -82,9 +88,8 @@ class CrossCutPaintingChecksheetService extends BaseService
             });
         }
 
-        // Shift filter
         if (!empty($filters['shift'])) {
-            $query->where('qc_shift', $filters['shift']);
+            $query->where($shiftCol, $filters['shift']);
         }
 
         // ID filter

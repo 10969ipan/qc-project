@@ -244,55 +244,65 @@
                 
                 <input type="hidden" name="plant" value="{{ request('plant') }}">
 
-                <!-- Field: Chemical Name -->
+                @php
+                    $activeItemSupplierType = request('supplier') && !request('item_id') ? 'supplier' : 'chemical';
+                    $activeDateType = (request('date_type') === 'datang' || ((request('start_tgl_datang') || request('end_tgl_datang')) && !request('start_date') && !request('end_date'))) ? 'datang' : 'check';
+                    $startDateVal = request('start_date') ?: request('start_tgl_datang');
+                    $endDateVal = request('end_date') ?: request('end_tgl_datang');
+                @endphp
+                <!-- Field: Unified Chemical / Supplier -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Chemical Name</label>
-                    <div style="width: 200px;" class="custom-filter-wrapper">
-                        <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Chemical Name</option>
-                            @foreach($items as $item)
-                                <option value="{{ $item->id }}" data-name="{{ $item->name }}" data-part-number="{{ $item->part_number }}" {{ request('item_id') == $item->id ? 'selected' : '' }}>
-                                    {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
-                                </option>
-                            @endforeach
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Chemical / Supplier</label>
+                    <div class="d-flex align-items-center rounded bg-white" data-unified-box style="border: 1px solid #cbd5e1; height: 26px;">
+                        <select id="filterItemSupplierType" data-unified-switcher class="border-0 font-weight-bold text-dark"
+                            style="width: 86px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; border-radius: 3px 0 0 3px; outline: none; cursor: pointer;"
+                            title="Filter berdasarkan Chemical Name atau Supplier">
+                            <option value="chemical" {{ $activeItemSupplierType !== 'supplier' ? 'selected' : '' }}>Chemical</option>
+                            <option value="supplier" {{ $activeItemSupplierType === 'supplier' ? 'selected' : '' }}>Supplier</option>
                         </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <div id="filterItemWrap" data-switcher-pane="chemical" style="width: 195px;" class="custom-filter-wrapper unified-ips-field {{ $activeItemSupplierType === 'supplier' ? 'd-none' : '' }}">
+                            <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-none d-none">
+                                <option value="">Semua Chemical Name</option>
+                                @foreach($items as $item)
+                                    <option value="{{ $item->id }}"
+                                        data-name="{{ $item->name }}"
+                                        data-part-number="{{ $item->part_number }}"
+                                        data-customer="{{ $item->customer ?? '' }}"
+                                        {{ request('item_id') == $item->id ? 'selected' : '' }}>
+                                        {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div id="filterSupplierWrap" data-switcher-pane="supplier" style="width: 195px;" class="{{ $activeItemSupplierType !== 'supplier' ? 'd-none' : '' }}">
+                            <select name="supplier" id="filterSupplier" class="border-0 bg-white text-dark w-100"
+                                style="font-size: 0.68rem; height: 24px; padding: 0 6px; border-radius: 0 3px 3px 0; outline: none; cursor: pointer;">
+                                <option value="">Semua Supplier</option>
+                                @foreach($suppliers as $supplier)
+                                    <option value="{{ $supplier }}" {{ request('supplier') == $supplier ? 'selected' : '' }}>{{ $supplier }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Field: Supplier -->
+                <!-- Field: Unified Tanggal (Tgl Check / Tgl Datang) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Supplier</label>
-                    <div style="width: 140px;" class="custom-filter-wrapper">
-                        <select name="supplier" id="filterSupplier" class="form-control form-control-sm border-0 shadow-sm">
-                            <option value="">Semua Supplier</option>
-                            @foreach($suppliers as $supplier)
-                                <option value="{{ $supplier }}" {{ request('supplier') == $supplier ? 'selected' : '' }}>{{ $supplier }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Field: Tanggal Check -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal Check</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal</label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
+                        <select name="date_type" id="filterDateType" class="border-0 font-weight-bold text-dark"
+                            style="width: 96px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
+                            title="Filter berdasarkan Tanggal Check atau Tanggal Datang">
+                            <option value="check" {{ $activeDateType !== 'datang' ? 'selected' : '' }}>Tgl Check</option>
+                            <option value="datang" {{ $activeDateType === 'datang' ? 'selected' : '' }}>Tgl Datang</option>
+                        </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Dari Tanggal">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ $startDateVal }}" title="Dari Tanggal">
+                        <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">s/d</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
-                    </div>
-                </div>
-
-                <!-- Field: Tanggal Datang -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal Datang</label>
-                    <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
-                        <input type="date" name="start_tgl_datang" id="start_tgl_datang" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_tgl_datang') }}" title="Dari Tanggal Datang">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
-                        <input type="date" name="end_tgl_datang" id="end_tgl_datang" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_tgl_datang') }}" title="Sampai Tanggal Datang">
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ $endDateVal }}" title="Sampai Tanggal">
                     </div>
                 </div>
 
@@ -808,11 +818,11 @@
 @endpush
 
 @push('scripts')
-    <script src="{{ asset('js/vendor/item-search.js') }}"></script>
+    <script src="{{ asset('js/vendor/item-search.js') }}?v={{ filemtime(public_path('js/vendor/item-search.js')) }}"></script>
     <script>
         $(document).ready(function() {
             if (typeof initItemSearch === 'function') {
-                initItemSearch('filterItem', { placeholder: 'Ketik Material / Part No...', maxResults: 50 });
+                initItemSearch('filterItem', { placeholder: 'Ketik Chemical / Part No...', maxResults: 50 });
             }
         });
     </script>

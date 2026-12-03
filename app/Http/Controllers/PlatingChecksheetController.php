@@ -136,7 +136,22 @@ class PlatingChecksheetController extends Controller
         $traceService = app(\App\Services\LotTraceabilityService::class);
         $isSpvOrAbove = $traceService->isSpvOrAbove(auth()->user());
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer', 'approval_method']);
+        $filters = $request->only([
+            'id',
+            'date_type',
+            'start_date',
+            'end_date',
+            'no_lot',
+            'approval_status',
+            'item_id',
+            'search',
+            'qr_raw',
+            'entry_method',
+            'shift',
+            'operator_initials',
+            'customer',
+            'approval_method',
+        ]);
         $filters['plant'] = 'karawang';
         $filters['allow_lot_search'] = $isSpvOrAbove;
 
@@ -215,10 +230,34 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only([
+            'id',
+            'date_type',
+            'start_date',
+            'end_date',
+            'no_lot',
+            'approval_status',
+            'item_id',
+            'search',
+            'qr_raw',
+            'entry_method',
+            'shift',
+            'operator_initials',
+            'customer',
+        ]);
         $filters['plant'] = 'karawang';
 
-        if (empty($filters['start_date']) && empty($filters['end_date']) && empty($filters['id']) && empty($filters['search']) && empty($filters['item_id']) && empty($filters['qr_raw'])) {
+        $hasNoLot = isset($filters['no_lot']) && trim((string) $filters['no_lot']) !== '';
+        if (
+            empty($filters['start_date'])
+            && empty($filters['end_date'])
+            && !$hasNoLot
+            && empty($filters['id'])
+            && empty($filters['search'])
+            && empty($filters['item_id'])
+            && empty($filters['qr_raw'])
+        ) {
+            $filters['date_type'] = 'qc';
             $filters['start_date'] = now()->toDateString();
             $filters['end_date'] = now()->toDateString();
         }
@@ -440,7 +479,20 @@ class PlatingChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only([
+            'id',
+            'date_type',
+            'start_date',
+            'end_date',
+            'no_lot',
+            'approval_status',
+            'item_id',
+            'search',
+            'qr_raw',
+            'shift',
+            'operator_initials',
+            'customer',
+        ]);
         $filters['plant'] = 'karawang';
 
         $checksheets = $this->checksheetService->getQuery($filters)->latest()->get();

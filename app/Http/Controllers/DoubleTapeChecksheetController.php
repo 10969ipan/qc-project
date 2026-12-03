@@ -120,7 +120,7 @@ class DoubleTapeChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method']);
         $filters['plant'] = 'karawang';
 
         // Pemisah data manual (regular) vs verifikasi scan QR code:
@@ -344,7 +344,7 @@ class DoubleTapeChecksheetController extends Controller
 
         $this->restrictToKarawang();
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer']);
         $filters['plant'] = 'karawang';
 
         $checksheets = $this->checksheetService->getQuery($filters)->latest()->get();
@@ -364,7 +364,7 @@ class DoubleTapeChecksheetController extends Controller
     {
         $this->restrictToKarawang();
 
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'check_type', 'qr_raw', 'shift', 'operator_initials', 'customer', 'entry_method']);
         $filters['plant'] = 'karawang';
 
         if ($request->get('view_mode') === 'verifikasi') {

@@ -30,8 +30,12 @@ class IncomingChemicalService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
-            $query->whereBetween('date', [$filters['start_date'], $filters['end_date']]);
+        $dateCol = ($filters['date_type'] ?? 'check') === 'datang' ? 'tanggal_datang' : 'date';
+        if (!empty($filters['start_date'])) {
+            $query->where($dateCol, '>=', $filters['start_date']);
+        }
+        if (!empty($filters['end_date'])) {
+            $query->where($dateCol, '<=', $filters['end_date']);
         }
 
         if (!empty($filters['approval_status'])) {
@@ -63,8 +67,11 @@ class IncomingChemicalService extends BaseService
             });
         }
 
-        if (!empty($filters['start_tgl_datang']) && !empty($filters['end_tgl_datang'])) {
-            $query->whereBetween('tanggal_datang', [$filters['start_tgl_datang'], $filters['end_tgl_datang']]);
+        if (!empty($filters['start_tgl_datang'])) {
+            $query->where('tanggal_datang', '>=', $filters['start_tgl_datang']);
+        }
+        if (!empty($filters['end_tgl_datang'])) {
+            $query->where('tanggal_datang', '<=', $filters['end_tgl_datang']);
         }
 
         if (!empty($filters['approval_method'])) {

@@ -34,12 +34,19 @@ class PaintingChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
+        $dateType = $filters['date_type'] ?? 'qc';
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'painting' => ['painting_checksheets.painting_date', 'painting_checksheets.painting_shift'],
+            'injection' => ['painting_checksheets.injection_date', 'painting_checksheets.injection_shift'],
+            default => ['painting_checksheets.date', 'painting_checksheets.shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('painting_checksheets.date', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', $filters['start_date']);
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('painting_checksheets.date', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', $filters['end_date']);
         }
 
         if (!empty($filters['approval_status'])) {
@@ -62,7 +69,12 @@ class PaintingChecksheetService extends BaseService
         }
 
         if (!empty($filters['shift'])) {
-            $query->where('shift', $filters['shift']);
+            $query->where($shiftCol, $filters['shift']);
+        }
+
+        if (isset($filters['no_lot']) && trim((string) $filters['no_lot']) !== '') {
+            $noLot = trim((string) $filters['no_lot']);
+            $query->where('painting_checksheets.no_lot', 'like', "{$noLot}%");
         }
 
         if (!empty($filters['search'])) {

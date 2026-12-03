@@ -126,7 +126,7 @@ class PaintingChecksheetController extends Controller
     public function index(Request $request)
     {
         $plantCode = $this->getPlantCode($request);
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'no_lot', 'approval_status', 'approval_method', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer']);
         $filters['plant'] = $plantCode;
 
         // Default: hanya tampilkan data regular, kecuali mode verifikasi aktif
@@ -175,12 +175,13 @@ class PaintingChecksheetController extends Controller
     public function printView(Request $request)
     {
         $plantCode = $this->getPlantCode($request);
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'no_lot', 'approval_status', 'approval_method', 'item_id', 'search', 'qr_raw', 'entry_method', 'shift', 'operator_initials', 'customer']);
         $filters['plant'] = $plantCode;
 
         if (empty($filters['start_date']) && empty($filters['end_date']) && 
             empty($filters['item_id']) && empty($filters['operator_initials']) && 
-            empty($filters['customer']) && empty($filters['search']) && empty($filters['qr_raw'])) {
+            empty($filters['customer']) && empty($filters['search']) && empty($filters['qr_raw']) &&
+            empty($filters['no_lot'])) {
             $filters['start_date'] = now()->toDateString();
             $filters['end_date'] = now()->toDateString();
         }
@@ -381,7 +382,7 @@ class PaintingChecksheetController extends Controller
     public function exportPdf(Request $request)
     {
         $plantCode = $this->getPlantCode($request);
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'qr_raw', 'shift', 'operator_initials', 'customer']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'no_lot', 'approval_status', 'approval_method', 'item_id', 'search', 'qr_raw', 'shift', 'operator_initials', 'customer']);
         $filters['plant'] = $plantCode;
 
         $checksheets = $this->checksheetService->getQuery($filters)->latest()->get();

@@ -72,6 +72,7 @@ class CrossCutPaintingChecksheetController extends Controller
 
         $filters = [
             'plant' => $request->get('plant'),
+            'date_type' => $request->get('date_type'),
             'start_date' => $request->get('start_date'),
             'end_date' => $request->get('end_date'),
             'item_id' => $request->get('item_id'),
@@ -330,7 +331,7 @@ class CrossCutPaintingChecksheetController extends Controller
             $checksheet = \App\Models\CrossCutPaintingChecksheet::find($id);
             ActivityLogger::log('updated', $checksheet, "Memperbarui checksheet Cross Cut Painting: {$checksheet->item->name}");
             
-            $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
+            $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
             $redirectParams = $request->only($preservationKeys);
             return redirect()->route('cross_cut_painting.index', $redirectParams)->with('success', 'Data berhasil diperbarui.');
         } catch (\Exception $e) {
@@ -349,7 +350,7 @@ class CrossCutPaintingChecksheetController extends Controller
             $this->paintingService->deleteChecksheet($id);
             \App\Helpers\ActivityLogger::log('deleted', null, "Menghapus checksheet Cross Cut Painting: {$itemName}");
             
-            $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
+            $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
             $redirectParams = $request->only($preservationKeys);
             return redirect()->route('cross_cut_painting.index', $redirectParams)->with('success', 'Data Cross Cut Painting berhasil dihapus.');
         } catch (\Exception $e) {
@@ -413,7 +414,7 @@ class CrossCutPaintingChecksheetController extends Controller
 
     public function approve(Request $request, $id, $type)
     {
-        $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
+        $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
         $redirectParams = $request->only($preservationKeys);
         try {
             $data = [];
@@ -437,7 +438,7 @@ class CrossCutPaintingChecksheetController extends Controller
             'rejection_remarks' => 'required|string|min:10|max:500',
         ]);
 
-        $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
+        $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
         $redirectParams = $request->only($preservationKeys);
         try {
             $this->paintingService->rejectChecksheet($id, $type, $request->rejection_remarks);
@@ -452,7 +453,7 @@ class CrossCutPaintingChecksheetController extends Controller
 
     public function exportPdf(Request $request)
     {
-        $filters = $request->only(['start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'shift']);
+        $filters = $request->only(['date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'operator_initials', 'customer', 'shift']);
 
         // Default to today if no date range is provided
         if (empty($filters['start_date']) && empty($filters['end_date'])) {
@@ -490,7 +491,7 @@ class CrossCutPaintingChecksheetController extends Controller
 
     public function printView(Request $request)
     {
-        $filters = $request->only(['id', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'shift', 'operator_initials', 'customer', 'entry_method', 'plant']);
+        $filters = $request->only(['id', 'date_type', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'shift', 'operator_initials', 'customer', 'entry_method', 'plant']);
 
         if ($request->get('view_mode') === 'verifikasi') {
             $filters['entry_method'] = 'verification';
@@ -564,7 +565,7 @@ class CrossCutPaintingChecksheetController extends Controller
 
             \App\Helpers\ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Cross Cut Painting: {$checksheet->item->name}");
             
-            $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
+            $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
             $redirectParams = $request->only($preservationKeys);
             return redirect()->route('cross_cut_painting.index', $redirectParams)->with('success', 'Status approval berhasil diperbarui oleh Admin.');
         } catch (\Exception $e) {

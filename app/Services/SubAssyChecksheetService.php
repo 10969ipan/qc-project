@@ -50,13 +50,18 @@ class SubAssyChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
-        // Date range filter
+        $dateType = $filters['date_type'] ?? 'qc';
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'injection' => ['sub_assy_checksheets.injection_date', 'sub_assy_checksheets.injection_shift'],
+            default => ['sub_assy_checksheets.date', 'sub_assy_checksheets.shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('sub_assy_checksheets.date', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', $filters['start_date']);
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('sub_assy_checksheets.date', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', $filters['end_date']);
         }
 
         // Approval status filter
@@ -131,7 +136,7 @@ class SubAssyChecksheetService extends BaseService
         }
 
         if (!empty($filters['shift'])) {
-            $query->where('sub_assy_checksheets.shift', $filters['shift']);
+            $query->where($shiftCol, $filters['shift']);
         }
 
         if (!empty($filters['line'])) {

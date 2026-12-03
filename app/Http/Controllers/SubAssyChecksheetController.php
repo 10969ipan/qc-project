@@ -101,6 +101,7 @@ class SubAssyChecksheetController extends Controller
 
         $filters = [
             'plant' => $plantFilter,
+            'date_type' => $request->date_type,
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
             'approval_status' => $request->approval_status,
@@ -486,7 +487,7 @@ class SubAssyChecksheetController extends Controller
         }
 
         // Apply filters via service
-        $filters = $request->only(['plant', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'shift', 'entry_method', 'operator_initials', 'customer']);
+        $filters = $request->only(['plant', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'shift', 'entry_method', 'operator_initials', 'customer']);
 
         // Ensure we get all records, not paginated
         // The service's getFilteredChecksheets returns a Paginator if not careful. 
@@ -537,6 +538,7 @@ class SubAssyChecksheetController extends Controller
 
         $filters = [
             'plant' => $request->get('plant'),
+            'date_type' => $request->date_type,
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
             'approval_status' => $request->approval_status,

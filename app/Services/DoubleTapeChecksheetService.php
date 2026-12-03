@@ -34,12 +34,19 @@ class DoubleTapeChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
+        $dateType = $filters['date_type'] ?? 'qc';
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'plating' => ['double_tape_checksheets.plating_date', 'double_tape_checksheets.plating_shift'],
+            'injection' => ['double_tape_checksheets.injection_date', 'double_tape_checksheets.injection_shift'],
+            default => ['double_tape_checksheets.date', 'double_tape_checksheets.shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('double_tape_checksheets.date', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', $filters['start_date']);
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('double_tape_checksheets.date', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', $filters['end_date']);
         }
 
         if (!empty($filters['approval_status'])) {
@@ -112,7 +119,7 @@ class DoubleTapeChecksheetService extends BaseService
         }
 
         if (!empty($filters['shift'])) {
-            $query->where('double_tape_checksheets.shift', $filters['shift']);
+            $query->where($shiftCol, $filters['shift']);
         }
 
         if (!empty($filters['id'])) {

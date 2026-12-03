@@ -73,7 +73,7 @@ class IncomingMaterialController extends Controller
         $plantFilter = $request->get('plant', auth()->user()->plant_id);
         $plantId = Plant::resolveId($plantFilter);
 
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
         $checksheets = $this->checksheetService->getFilteredChecksheets($filters);
 
         $cacheKey = "incoming_materials_filters_v3_" . md5(json_encode([$plantId]));
@@ -182,7 +182,7 @@ class IncomingMaterialController extends Controller
 
     public function printView(Request $request)
     {
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
         $query = $this->checksheetService->getQuery($filters)->latest();
         $checksheets = $query->get();
 
@@ -210,7 +210,7 @@ class IncomingMaterialController extends Controller
 
     public function exportPdf(Request $request)
     {
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'supplier', 'start_tgl_datang', 'end_tgl_datang']);
         $query = $this->checksheetService->getQuery($filters)->latest();
 
         if ($request->has('page')) {
@@ -266,7 +266,7 @@ class IncomingMaterialController extends Controller
             ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Incoming Material: {$checksheet->item->name}");
 
             // Only preserve specific navigation and filter parameters
-            $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'approval_status', 'search', 'item_id', 'supplier', 'start_tgl_datang', 'end_tgl_datang'];
+            $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'approval_status', 'approval_method', 'search', 'item_id', 'supplier', 'start_tgl_datang', 'end_tgl_datang'];
             $redirectParams = $request->only($preservationKeys);
 
             if ($request->ajax() || $request->wantsJson()) {

@@ -62,6 +62,7 @@
             '.ips-detail { color:#4e73df !important; font-size:10px !important; }',
             '.ips-select-managed { margin-top: 4px !important; width: 100% !important; min-width: 280px !important; display: block !important; }',
             '.ips-wrapper.ips-hide-select, .ips-wrapper.ips-hide-select .ips-input { min-width: 0 !important; width: 100% !important; }',
+            '.custom-filter-wrapper.unified-ips-field .ips-input { border: 0 !important; border-radius: 0 3px 3px 0 !important; height: 24px !important; }',
         ].join('\n');
         document.head.appendChild(style);
     }
@@ -412,5 +413,44 @@
         };
     }
 
+    function initUnifiedFilterSwitchers() {
+        document.querySelectorAll('[data-unified-switcher]').forEach(function (selectEl) {
+            if (selectEl.dataset.unifiedSwitcherInit) return;
+            selectEl.dataset.unifiedSwitcherInit = '1';
+
+            selectEl.addEventListener('change', function () {
+                var mode = selectEl.value;
+                var box = selectEl.closest('[data-unified-box]');
+                if (!box) return;
+
+                box.querySelectorAll('[data-switcher-pane]').forEach(function (pane) {
+                    var isActive = pane.getAttribute('data-switcher-pane') === mode;
+                    pane.classList.toggle('d-none', !isActive);
+
+                    if (!isActive) {
+                        pane.querySelectorAll('select, input').forEach(function (el) {
+                            if (el.classList.contains('ips-input')) return;
+                            el.value = '';
+                            if (typeof el._ipsReset === 'function') {
+                                el._ipsReset();
+                            }
+                            el.dispatchEvent(new Event('change', { bubbles: true }));
+                        });
+                    } else {
+                        var focusEl = pane.querySelector('.ips-input, input:not([type="hidden"]), select:not(.d-none)');
+                        if (focusEl) focusEl.focus();
+                    }
+                });
+            });
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initUnifiedFilterSwitchers);
+    } else {
+        initUnifiedFilterSwitchers();
+    }
+
     global.initItemSearch = initItemSearch;
+    global.initUnifiedFilterSwitchers = initUnifiedFilterSwitchers;
 })(window);

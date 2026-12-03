@@ -71,7 +71,7 @@ class IncomingSubPartController extends Controller
         $plantFilter = $request->get('plant', auth()->user()->plant_id);
         $plantId = Plant::resolveId($plantFilter);
 
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'approval_method', 'item_id', 'search', 'entry_method', 'view_mode']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'start_tgl_datang', 'end_tgl_datang', 'approval_status', 'approval_method', 'item_id', 'search', 'entry_method', 'view_mode']);
         if ($request->get('view_mode') !== 'verifikasi' && empty($filters['entry_method'])) {
             $filters['entry_method'] = 'manual';
         }
@@ -201,7 +201,7 @@ class IncomingSubPartController extends Controller
         $this->checksheetService->deleteChecksheet($id);
         ActivityLogger::log('deleted', null, "Menghapus checksheet Incoming Sub-Part: {$itemName}");
 
-        $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'approval_status', 'search', 'item_id', 'entry_method', 'view_mode'];
+        $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'start_tgl_datang', 'end_tgl_datang', 'approval_status', 'approval_method', 'search', 'item_id', 'entry_method', 'view_mode'];
         $redirectParams = $request->only($preservationKeys);
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -255,7 +255,7 @@ class IncomingSubPartController extends Controller
                 ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Incoming Sub-Part: {$checksheet->item->name}");
             }
 
-            $preservationKeys = ['page', 'plant', 'start_date', 'end_date', 'approval_status', 'search', 'item_id', 'entry_method', 'view_mode'];
+            $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'start_tgl_datang', 'end_tgl_datang', 'approval_status', 'approval_method', 'search', 'item_id', 'entry_method', 'view_mode'];
             $redirectParams = $request->only($preservationKeys);
 
             if ($request->ajax() || $request->wantsJson()) {
@@ -280,7 +280,7 @@ class IncomingSubPartController extends Controller
 
     public function exportPdf(Request $request)
     {
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'item_id', 'search']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'start_tgl_datang', 'end_tgl_datang', 'approval_status', 'approval_method', 'item_id', 'search', 'entry_method', 'view_mode']);
         $query = $this->checksheetService->getQuery($filters)->latest();
 
         if ($request->has('page')) {
@@ -301,7 +301,7 @@ class IncomingSubPartController extends Controller
 
     public function printView(Request $request)
     {
-        $filters = $request->only(['id', 'plant', 'start_date', 'end_date', 'approval_status', 'item_id', 'search', 'entry_method', 'view_mode']);
+        $filters = $request->only(['id', 'plant', 'date_type', 'start_date', 'end_date', 'start_tgl_datang', 'end_tgl_datang', 'approval_status', 'approval_method', 'item_id', 'search', 'entry_method', 'view_mode']);
         $query = $this->checksheetService->getQuery($filters)->latest();
         $checksheets = $query->get();
 

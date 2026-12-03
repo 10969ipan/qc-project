@@ -249,56 +249,80 @@
                     <input type="hidden" name="view_mode" value="{{ request('view_mode') }}">
                 @endif
 
-                <!-- 1. Field: Part Name -->
+                @php
+                    $activePartCustomerType = request('customer') && !request('item_id') ? 'customer' : 'part';
+                @endphp
+                <!-- 1. Field: Unified Part / Customer -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part Name</label>
-                    <div style="width: 200px;" class="custom-filter-wrapper">
-                        <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">All Part Names</option>
-                            @foreach($items as $item)
-                                <option value="{{ $item->id }}" data-name="{{ $item->name }}" data-part-number="{{ $item->part_number }}" {{ request('item_id') == $item->id ? 'selected' : '' }}>
-                                    {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
-                                </option>
-                            @endforeach
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part / Customer</label>
+                    <div class="d-flex align-items-center rounded bg-white" data-unified-box style="border: 1px solid #cbd5e1; height: 26px;">
+                        <select id="filterPartCustomerType" data-unified-switcher class="border-0 font-weight-bold text-dark"
+                            style="width: 82px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; border-radius: 3px 0 0 3px; outline: none; cursor: pointer;"
+                            title="Filter by Part Name or Customer">
+                            <option value="part" {{ $activePartCustomerType !== 'customer' ? 'selected' : '' }}>Part</option>
+                            <option value="customer" {{ $activePartCustomerType === 'customer' ? 'selected' : '' }}>Customer</option>
                         </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <div id="filterItemWrap" data-switcher-pane="part" style="width: 195px;" class="custom-filter-wrapper unified-ips-field {{ $activePartCustomerType === 'customer' ? 'd-none' : '' }}">
+                            <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-none d-none">
+                                <option value="">All Part Names</option>
+                                @foreach($items as $item)
+                                    <option value="{{ $item->id }}"
+                                        data-name="{{ $item->name }}"
+                                        data-part-number="{{ $item->part_number }}"
+                                        data-customer="{{ $item->customer ?? '' }}"
+                                        {{ request('item_id') == $item->id ? 'selected' : '' }}>
+                                        {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div id="filterCustomerWrap" data-switcher-pane="customer" style="width: 195px;" class="custom-filter-wrapper unified-ips-field {{ $activePartCustomerType !== 'customer' ? 'd-none' : '' }}">
+                            <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-none d-none">
+                                <option value="">All Customers</option>
+                                @foreach($customers as $customer)
+                                    <option value="{{ $customer }}" {{ request('customer') == $customer ? 'selected' : '' }}>{{ $customer }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 2. Field: Customer -->
+                <!-- 3. Field: Unified Date / Shift / Lot No (QC / Plating / Injection) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Customer</label>
-                    <div style="width: 140px;" class="custom-filter-wrapper">
-                        <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">All Customers</option>
-                            @foreach($customers as $customer)
-                                <option value="{{ $customer }}" {{ request('customer') == $customer ? 'selected' : '' }}>{{ $customer }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <!-- 3. Field: Date (from - to) -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Date</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">
+                        {{ request('view_mode') !== 'verifikasi' ? 'Date / Shift / Lot No' : 'Date & Shift' }}
+                    </label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
+                        @if(request('view_mode') !== 'verifikasi')
+                            <select name="date_type" id="filterDateType" class="border-0 font-weight-bold text-dark"
+                                style="width: 82px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
+                                title="Filter by QC, Plating, or Injection Date & Shift">
+                                <option value="qc" {{ !in_array(request('date_type'), ['plating', 'injection'], true) ? 'selected' : '' }}>QC</option>
+                                <option value="plating" {{ request('date_type') === 'plating' ? 'selected' : '' }}>Plating</option>
+                                <option value="injection" {{ request('date_type') === 'injection' ? 'selected' : '' }}>Injection</option>
+                            </select>
+                            <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        @endif
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Start Date">
-                        <span class="px-2 text-gray-500 font-weight-bold small">to</span>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('start_date') }}" title="Start Date">
+                        <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">to</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="End Date">
-                    </div>
-                </div>
-
-                <!-- 4. Field: Shift -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Shift</label>
-                    <div style="width: 95px;" class="custom-filter-wrapper">
-                        <select name="shift" id="filterShift" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
-                            <option value="">All</option>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('end_date') }}" title="End Date">
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <select name="shift" id="filterShift" class="border-0 bg-white text-dark"
+                            style="width: 74px; font-size: 0.68rem; height: 24px; padding: 0 4px; outline: none; cursor: pointer;" title="Shift">
+                            <option value="">All Shift</option>
                             <option value="1" {{ request('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
                             <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
                             <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
                         </select>
+                        @if(request('view_mode') !== 'verifikasi')
+                            <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                            <input type="text" name="no_lot" id="filterPlatingNoLot" class="form-control form-control-sm border-0 shadow-none text-center text-dark"
+                                style="width: 68px; font-size: 0.68rem; height: 24px; padding: 0 6px;" value="{{ request('no_lot') }}"
+                                placeholder="Lot No" inputmode="numeric" autocomplete="off" title="Plating Lot No">
+                        @endif
                     </div>
                 </div>
 
@@ -346,6 +370,7 @@
                     <style>
                         .custom-filter-wrapper .ips-wrapper { margin-bottom: 0 !important; }
                         .custom-filter-wrapper .ips-input { padding: 2px 18px 2px 6px !important; font-size: 0.68rem !important; border: 1px solid #cbd5e1 !important; border-radius: 4px !important; box-shadow: none !important; height: 26px !important; }
+                        .custom-filter-wrapper.unified-ips-field .ips-input { border: 0 !important; border-radius: 0 3px 3px 0 !important; height: 24px !important; }
                         .custom-filter-wrapper .ips-clear { right: 5px; font-size: 10px; }
                         .custom-filter-wrapper { position: relative; top: 0px; }
                         #filterFormPlating label { white-space: nowrap; }
@@ -589,9 +614,9 @@
                                 <td class="align-middle text-success font-weight-bold">
                                     {{ $checksheet->total_ok }}
                                     @if(($checksheet->qty_from_balance ?? 0) > 0)
-                                        <div class="text-primary font-weight-normal" style="font-size: 0.52rem; line-height: 1.05;"
+                                        <div class="text-dark font-weight-normal text-nowrap" style="font-size: 0.52rem; line-height: 1.05;"
                                             title="Termasuk {{ $checksheet->qty_from_balance }} pcs dari Balance Part lot sebelumnya">
-                                            (+{{ $checksheet->qty_from_balance }} bal)
+                                            (+{{ $checksheet->qty_from_balance }})
                                         </div>
                                     @endif
                                 </td>
@@ -1137,9 +1162,9 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/vendor/item-search.js') }}?v=1.4"></script>
+    <script src="{{ asset('js/vendor/item-search.js') }}?v={{ filemtime(public_path('js/vendor/item-search.js')) }}"></script>
     <script src="{{ asset('js/vendor/qr-scanner.min.js') }}" type="text/javascript"></script>
-    <script src="{{ asset('js/checksheet/plating.js') }}"></script>
+    <script src="{{ asset('js/checksheet/plating.js') }}?v={{ filemtime(public_path('js/checksheet/plating.js')) }}"></script>
     <script src="{{ asset('js/checksheet/plating-lot-guard.js') }}?v={{ filemtime(public_path('js/checksheet/plating-lot-guard.js')) }}"></script>
     <script src="{{ asset('js/traceability/lot-trace.js') }}?v={{ filemtime(public_path('js/traceability/lot-trace.js')) }}"></script>
     <script>

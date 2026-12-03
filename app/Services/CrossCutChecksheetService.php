@@ -44,12 +44,18 @@ class CrossCutChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
+        $dateType = $filters['date_type'] ?? 'qc';
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'production' => ['cross_cut_checksheets.production_datetime', 'cross_cut_checksheets.production_shift'],
+            default => ['cross_cut_checksheets.qc_datetime', 'cross_cut_checksheets.qc_shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('cross_cut_checksheets.qc_datetime', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', $filters['start_date'] . ' 00:00:00');
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('cross_cut_checksheets.qc_datetime', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', $filters['end_date'] . ' 23:59:59');
         }
         if (!empty($filters['item_id'])) {
             $query->where('item_id', $filters['item_id']);
@@ -95,7 +101,11 @@ class CrossCutChecksheetService extends BaseService
         }
 
         if (!empty($filters['shift'])) {
-            $query->where('qc_shift', $filters['shift']);
+            $query->where($shiftCol, $filters['shift']);
+        }
+
+        if (isset($filters['no_lot']) && trim((string) $filters['no_lot']) !== '') {
+            $query->where('cross_cut_checksheets.no_lot', trim((string) $filters['no_lot']));
         }
 
         if (!empty($filters['approval_method'])) {

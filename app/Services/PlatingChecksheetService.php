@@ -42,12 +42,19 @@ class PlatingChecksheetService extends BaseService
             $query->where($query->getModel()->getTable() . '.plant_id', $this->resolvePlantId($filters['plant']));
         }
 
+        $dateType = strtolower(trim((string) ($filters['date_type'] ?? 'qc')));
+        [$dateCol, $shiftCol] = match ($dateType) {
+            'plating' => ['plating_checksheets.plating_date', 'plating_checksheets.plating_shift'],
+            'injection' => ['plating_checksheets.injection_date', 'plating_checksheets.injection_shift'],
+            default => ['plating_checksheets.date', 'plating_checksheets.shift'],
+        };
+
         if (!empty($filters['start_date'])) {
-            $query->whereDate('plating_checksheets.date', '>=', $filters['start_date']);
+            $query->where($dateCol, '>=', trim((string) $filters['start_date']));
         }
 
         if (!empty($filters['end_date'])) {
-            $query->whereDate('plating_checksheets.date', '<=', $filters['end_date']);
+            $query->where($dateCol, '<=', trim((string) $filters['end_date']));
         }
 
         if (!empty($filters['approval_status'])) {
@@ -70,7 +77,11 @@ class PlatingChecksheetService extends BaseService
         }
 
         if (!empty($filters['shift'])) {
-            $query->where('shift', $filters['shift']);
+            $query->where($shiftCol, trim((string) $filters['shift']));
+        }
+
+        if (isset($filters['no_lot']) && trim((string) $filters['no_lot']) !== '') {
+            $query->where('plating_checksheets.no_lot', trim((string) $filters['no_lot']));
         }
 
         if (!empty($filters['search'])) {

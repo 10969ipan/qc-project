@@ -1,6 +1,7 @@
 $(document).ready(function () {
     if (typeof initItemSearch === 'function') {
         initItemSearch('filterItem', { placeholder: 'Ketik Nama / Part No...' });
+        initItemSearch('filterCustomerName', { placeholder: 'Ketik Customer...', maxResults: 30 });
     }
 
     const config = window.__DURABILITY_PLATING_REPORT__ || {};

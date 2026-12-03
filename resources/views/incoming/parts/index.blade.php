@@ -272,52 +272,58 @@
                     <input type="hidden" name="entry_method" value="{{ request('entry_method') }}">
                 @endif
                 
-                <!-- 1. Field: Part Name -->
+                @php
+                    $activePartCustomerType = request('customer') && !request('item_id') ? 'customer' : 'part';
+                @endphp
+                <!-- 1. Field: Unified Part / Customer -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part Name</label>
-                    <div style="width: 180px;" class="custom-filter-wrapper">
-                        <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Item / Part No.</option>
-                            @foreach($items as $item)
-                                <option value="{{ $item->id }}" data-name="{{ $item->name }}" data-part-number="{{ $item->part_number }}" {{ request('item_id') == $item->id ? 'selected' : '' }}>
-                                    {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
-                                </option>
-                            @endforeach
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Part / Customer</label>
+                    <div class="d-flex align-items-center rounded bg-white" data-unified-box style="border: 1px solid #cbd5e1; height: 26px;">
+                        <select id="filterPartCustomerType" data-unified-switcher class="border-0 font-weight-bold text-dark"
+                            style="width: 82px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; border-radius: 3px 0 0 3px; outline: none; cursor: pointer;"
+                            title="Filter berdasarkan Part Name atau Customer">
+                            <option value="part" {{ $activePartCustomerType !== 'customer' ? 'selected' : '' }}>Part</option>
+                            <option value="customer" {{ $activePartCustomerType === 'customer' ? 'selected' : '' }}>Customer</option>
                         </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <div id="filterItemWrap" data-switcher-pane="part" style="width: 195px;" class="custom-filter-wrapper unified-ips-field {{ $activePartCustomerType === 'customer' ? 'd-none' : '' }}">
+                            <select name="item_id" id="filterItem" class="form-control form-control-sm border-0 shadow-none d-none">
+                                <option value="">Semua Item / Part No.</option>
+                                @foreach($items as $item)
+                                    <option value="{{ $item->id }}"
+                                        data-name="{{ $item->name }}"
+                                        data-part-number="{{ $item->part_number }}"
+                                        data-customer="{{ $item->customer ?? '' }}"
+                                        {{ request('item_id') == $item->id ? 'selected' : '' }}>
+                                        {{ $item->name }} {{ $item->part_number ? '- '.$item->part_number : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div id="filterCustomerWrap" data-switcher-pane="customer" style="width: 195px;" class="custom-filter-wrapper unified-ips-field {{ $activePartCustomerType !== 'customer' ? 'd-none' : '' }}">
+                            <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-none d-none">
+                                <option value="">Semua Customer</option>
+                                @foreach($customers ?? [] as $customer)
+                                    <option value="{{ $customer }}" {{ request('customer') == $customer ? 'selected' : '' }}>{{ $customer }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 2. Field: Customer -->
+                <!-- 3. Field: Unified Tanggal & Shift -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Customer</label>
-                    <div style="width: 110px;" class="custom-filter-wrapper">
-                        <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Customer</option>
-                            @foreach($customers ?? [] as $customer)
-                                <option value="{{ $customer }}" {{ request('customer') == $customer ? 'selected' : '' }}>{{ $customer }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <!-- 3. Field: Tanggal -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal & Shift</label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Dari Tanggal">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('start_date') }}" title="Dari Tanggal">
+                        <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">s/d</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
-                    </div>
-                </div>
-
-                <!-- 4. Field: Shift -->
-                <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Shift</label>
-                    <div style="width: 90px;" class="custom-filter-wrapper">
-                        <select name="shift" id="filterShift" class="form-control form-control-sm border-0 shadow-sm" style="font-size: 0.70rem; height: 26px;">
-                            <option value="">Semua</option>
+                            style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <select name="shift" id="filterShift" class="border-0 bg-white text-dark"
+                            style="width: 84px; font-size: 0.68rem; height: 24px; padding: 0 4px; outline: none; cursor: pointer;" title="Shift">
+                            <option value="">Semua Shift</option>
                             <option value="1" {{ request('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
                             <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
                             <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
@@ -1140,7 +1146,7 @@
             });
         });
     </script>
-<script src="{{ asset('js/vendor/item-search.js') }}?v=1.4"></script>
+<script src="{{ asset('js/vendor/item-search.js') }}?v={{ filemtime(public_path('js/vendor/item-search.js')) }}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         // Initialize Smart Autocomplete Search Dropdowns (Matches Sub Assy behavior)

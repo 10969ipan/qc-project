@@ -743,25 +743,41 @@ class StandardPerformanceTestController extends Controller
                     $q->where('category', $category);
                 });
             }
-            if ($request->filled('start_date')) {
-                if ($testType === 'porecount') {
-                    $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '>=', $request->start_date);
-                } else {
-                    $query->whereDate('tanggal_cek', '>=', $request->start_date);
+            $dateType = $request->input('date_type', 'qc');
+            if ($dateType === 'production') {
+                if ($request->filled('start_date')) {
+                    $query->where('production_date', '>=', $request->start_date);
+                }
+                if ($request->filled('end_date')) {
+                    $query->where('production_date', '<=', $request->end_date);
+                }
+                if ($request->filled('shift_qc')) {
+                    $query->where('shift', $request->shift_qc);
+                }
+            } else {
+                if ($request->filled('start_date')) {
+                    if ($testType === 'porecount') {
+                        $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '>=', $request->start_date);
+                    } else {
+                        $query->where('tanggal_cek', '>=', $request->start_date);
+                    }
+                }
+                if ($request->filled('end_date')) {
+                    if ($testType === 'porecount') {
+                        $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '<=', $request->end_date);
+                    } else {
+                        $query->where('tanggal_cek', '<=', $request->end_date);
+                    }
+                }
+                if ($request->filled('shift_qc')) {
+                    $query->where('shift_qc', $request->shift_qc);
                 }
             }
-            if ($request->filled('end_date')) {
-                if ($testType === 'porecount') {
-                    $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '<=', $request->end_date);
-                } else {
-                    $query->whereDate('tanggal_cek', '<=', $request->end_date);
-                }
+            if ($request->filled('lot_no')) {
+                $query->where('lot_no', trim((string) $request->lot_no));
             }
             if ($request->filled('result_judgment')) {
                 $this->applyResultJudgmentFilter($query, $testType, $request->result_judgment);
-            }
-            if ($request->filled('shift_qc')) {
-                $query->where('shift_qc', $request->shift_qc);
             }
         }
 
@@ -2111,25 +2127,41 @@ class StandardPerformanceTestController extends Controller
                 }
             });
 
-            if ($request->filled('start_date')) {
-                if ($testType === 'porecount') {
-                    $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '>=', $request->start_date);
-                } else {
-                    $query->whereDate('tanggal_cek', '>=', $request->start_date);
+            $dateType = $request->input('date_type', 'qc');
+            if ($dateType === 'production') {
+                if ($request->filled('start_date')) {
+                    $query->where('production_date', '>=', $request->start_date);
+                }
+                if ($request->filled('end_date')) {
+                    $query->where('production_date', '<=', $request->end_date);
+                }
+                if ($request->filled('shift_qc')) {
+                    $query->where('shift', $request->shift_qc);
+                }
+            } else {
+                if ($request->filled('start_date')) {
+                    if ($testType === 'porecount') {
+                        $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '>=', $request->start_date);
+                    } else {
+                        $query->where('tanggal_cek', '>=', $request->start_date);
+                    }
+                }
+                if ($request->filled('end_date')) {
+                    if ($testType === 'porecount') {
+                        $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '<=', $request->end_date);
+                    } else {
+                        $query->where('tanggal_cek', '<=', $request->end_date);
+                    }
+                }
+                if ($request->filled('shift_qc')) {
+                    $query->where('shift_qc', $request->shift_qc);
                 }
             }
-            if ($request->filled('end_date')) {
-                if ($testType === 'porecount') {
-                    $query->whereDate(\Illuminate\Support\Facades\DB::raw('COALESCE(tanggal_cek_porecount, tanggal_cek)'), '<=', $request->end_date);
-                } else {
-                    $query->whereDate('tanggal_cek', '<=', $request->end_date);
-                }
+            if ($request->filled('lot_no')) {
+                $query->where('lot_no', trim((string) $request->lot_no));
             }
             if ($request->filled('result_judgment')) {
                 $this->applyResultJudgmentFilter($query, $testType, $request->result_judgment);
-            }
-            if ($request->filled('shift_qc')) {
-                $query->where('shift_qc', $request->shift_qc);
             }
             if ($request->filled('item_id')) {
                 $query->where('standard_performance_test_id', $request->item_id);

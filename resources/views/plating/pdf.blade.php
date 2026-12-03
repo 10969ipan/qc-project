@@ -213,7 +213,7 @@
                     <td class="text-success">
                         {{ $checksheet->total_ok }}
                         @if(($checksheet->qty_from_balance ?? 0) > 0)
-                            <div style="font-size: 6px; color: #333;">(+{{ $checksheet->qty_from_balance }} bal)</div>
+                            <div style="font-size: 6px; color: #333;">(+{{ $checksheet->qty_from_balance }})</div>
                         @endif
                     </td>
                     <td class="text-danger">{{ $checksheet->total_ng }}</td>
