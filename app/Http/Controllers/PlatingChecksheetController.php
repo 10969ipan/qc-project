@@ -214,12 +214,25 @@ class PlatingChecksheetController extends Controller
         if ($request->get('view_mode') !== 'verifikasi') {
             $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating($checksheets);
 
+            $leftoverChecksheetIds = $checksheets
+                ->filter(fn ($cs) => ($cs->qty_leftover_out ?? 0) > 0)
+                ->pluck('id')
+                ->all();
+            $usedSourceIds = !empty($leftoverChecksheetIds)
+                ? \App\Models\PlatingBalanceUsage::whereIn('source_checksheet_id', $leftoverChecksheetIds)
+                    ->distinct()
+                    ->pluck('source_checksheet_id')
+                    ->flip()
+                    ->all()
+                : [];
+
             foreach ($checksheets as $cs) {
                 $item = $cs->item;
                 $key = $item
                     ? $traceService->makeKey($cs->plating_date, $cs->plating_shift, $cs->no_lot, $item->name, $item->part_number)
                     : null;
                 $cs->durability_trace_count = ($key !== null && isset($durabilityLinks[$key])) ? $durabilityLinks[$key] : 0;
+                $cs->has_used_leftover = isset($usedSourceIds[$cs->id]);
             }
         }
 

@@ -575,7 +575,7 @@
                                     </td>
                                     <td class="align-middle text-nowrap">
                                         @php
-                                            $hasBalanceLink = ($checksheet->qty_from_balance ?? 0) > 0 || ($checksheet->qty_leftover_out ?? 0) > 0;
+                                            $hasBalanceLink = ($checksheet->qty_from_balance ?? 0) > 0 || !empty($checksheet->has_used_leftover);
                                             $canTraceLot = (($checksheet->durability_trace_count ?? 0) > 0 || $hasBalanceLink) && $checksheet->item && $checksheet->plating_date && $checksheet->plating_shift && filled($checksheet->no_lot);
                                         @endphp
                                         @if($canTraceLot)
