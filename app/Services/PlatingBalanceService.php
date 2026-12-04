@@ -160,6 +160,14 @@ class PlatingBalanceService
                 'created_by' => auth()->id(),
             ]);
 
+            $this->closeSupersededOpenBalances(
+                $plantId,
+                (string) $item->id,
+                (int) $balance->id,
+                "Digantikan oleh Input Manual terbaru Lot {$noLot} ({$qtySisa} pcs)",
+                $item
+            );
+
             PlatingPartBalanceLog::insert([
                 PlatingPartBalanceLog::buildLogRow(
                     $balance,
@@ -171,14 +179,6 @@ class PlatingBalanceService
                     $item
                 ),
             ]);
-
-            $this->closeSupersededOpenBalances(
-                $plantId,
-                (string) $item->id,
-                (int) $balance->id,
-                "Digantikan oleh Input Manual terbaru Lot {$noLot} ({$qtySisa} pcs)",
-                $item
-            );
 
             return $balance->load(['item' => fn ($q) => $q->withoutGlobalScope('plant')->select('id', 'name', 'part_number', 'customer')]);
         });
@@ -207,6 +207,14 @@ class PlatingBalanceService
                 $balance->remarks = $data['remarks'] ?? 'Dibatalkan manual';
                 $balance->save();
 
+                $this->closeSupersededOpenBalances(
+                    $plantId,
+                    (string) $balance->item_id,
+                    (int) $balance->id,
+                    "Ditutup otomatis karena saldo terbaru Lot {$noLot} di-void",
+                    $balance->item
+                );
+
                 PlatingPartBalanceLog::insert([
                     PlatingPartBalanceLog::buildLogRow(
                         $balance,
@@ -219,14 +227,6 @@ class PlatingBalanceService
                     ),
                 ]);
 
-                $this->closeSupersededOpenBalances(
-                    $plantId,
-                    (string) $balance->item_id,
-                    (int) $balance->id,
-                    "Ditutup otomatis karena saldo terbaru Lot {$noLot} di-void",
-                    $balance->item
-                );
-
                 return ['deleted' => false, 'no_lot' => $noLot, 'balance' => $balance];
             }
 
@@ -238,6 +238,14 @@ class PlatingBalanceService
                 $itemId = (string) $balance->item_id;
                 $itemModel = $balance->item;
                 $deletedId = (int) $balance->id;
+
+                $this->closeSupersededOpenBalances(
+                    $plantId,
+                    $itemId,
+                    $deletedId,
+                    "Ditutup otomatis karena saldo terbaru Lot {$noLot} dihapus (qty 0)",
+                    $itemModel
+                );
 
                 PlatingPartBalanceLog::insert([
                     PlatingPartBalanceLog::buildLogRow(
@@ -259,14 +267,6 @@ class PlatingBalanceService
 
                 $balance->delete();
 
-                $this->closeSupersededOpenBalances(
-                    $plantId,
-                    $itemId,
-                    $deletedId,
-                    "Ditutup otomatis karena saldo terbaru Lot {$noLot} dihapus (qty 0)",
-                    $itemModel
-                );
-
                 return ['deleted' => true, 'no_lot' => $noLot, 'balance' => null];
             }
 
@@ -286,6 +286,16 @@ class PlatingBalanceService
                     ->update(['qty_leftover_out' => $balance->qty_awal_sisa]);
             }
 
+            $this->closeSupersededOpenBalances(
+                $plantId,
+                (string) $balance->item_id,
+                (int) $balance->id,
+                $newSisa === 0
+                    ? "Ditutup otomatis karena saldo terbaru Lot {$noLot} diubah menjadi 0 pcs"
+                    : "Digantikan oleh koreksi saldo terbaru Lot {$noLot} ({$newSisa} pcs)",
+                $balance->item
+            );
+
             PlatingPartBalanceLog::insert([
                 PlatingPartBalanceLog::buildLogRow(
                     $balance,
@@ -299,16 +309,6 @@ class PlatingBalanceService
                     $balance->item
                 ),
             ]);
-
-            $this->closeSupersededOpenBalances(
-                $plantId,
-                (string) $balance->item_id,
-                (int) $balance->id,
-                $newSisa === 0
-                    ? "Ditutup otomatis karena saldo terbaru Lot {$noLot} diubah menjadi 0 pcs"
-                    : "Digantikan oleh koreksi saldo terbaru Lot {$noLot} ({$newSisa} pcs)",
-                $balance->item
-            );
 
             return ['deleted' => $newSisa === 0, 'no_lot' => $noLot, 'balance' => $balance];
         });
@@ -457,6 +457,14 @@ class PlatingBalanceService
             $existing->status = 'OPEN';
             $existing->save();
 
+            $this->closeSupersededOpenBalances(
+                $plantId,
+                (string) $sourceChecksheet->item_id,
+                (int) $existing->id,
+                "Digantikan oleh saldo terbaru Checksheet #{$sourceChecksheet->id} Lot {$noLot} ({$existing->qty_sisa} pcs)",
+                $item
+            );
+
             PlatingPartBalanceLog::insert([
                 PlatingPartBalanceLog::buildLogRow(
                     $existing,
@@ -468,14 +476,6 @@ class PlatingBalanceService
                     $item
                 ),
             ]);
-
-            $this->closeSupersededOpenBalances(
-                $plantId,
-                (string) $sourceChecksheet->item_id,
-                (int) $existing->id,
-                "Digantikan oleh saldo terbaru Checksheet #{$sourceChecksheet->id} Lot {$noLot} ({$existing->qty_sisa} pcs)",
-                $item
-            );
 
             return $existing;
         }
@@ -495,6 +495,14 @@ class PlatingBalanceService
             'created_by' => auth()->id(),
         ]);
 
+        $this->closeSupersededOpenBalances(
+            $plantId,
+            (string) $sourceChecksheet->item_id,
+            (int) $balance->id,
+            "Digantikan oleh saldo terbaru Checksheet #{$sourceChecksheet->id} Lot {$noLot} ({$qtyLeftoverOut} pcs)",
+            $item
+        );
+
         PlatingPartBalanceLog::insert([
             PlatingPartBalanceLog::buildLogRow(
                 $balance,
@@ -506,14 +514,6 @@ class PlatingBalanceService
                 $item
             ),
         ]);
-
-        $this->closeSupersededOpenBalances(
-            $plantId,
-            (string) $sourceChecksheet->item_id,
-            (int) $balance->id,
-            "Digantikan oleh saldo terbaru Checksheet #{$sourceChecksheet->id} Lot {$noLot} ({$qtyLeftoverOut} pcs)",
-            $item
-        );
 
         return $balance;
     }
@@ -597,6 +597,16 @@ class PlatingBalanceService
                     $balance->save();
                 }
 
+                if ($balance->status === 'OPEN' && $balance->qty_sisa > 0 && ($deltaOut !== 0 || $identityChanged)) {
+                    $this->closeSupersededOpenBalances(
+                        $plantId,
+                        (string) $balance->item_id,
+                        (int) $balance->id,
+                        "Digantikan oleh update Checksheet #{$checksheet->id} Lot {$balance->no_lot} ({$balance->qty_sisa} pcs)",
+                        $syncItem ?: $balance->item
+                    );
+                }
+
                 if ($deltaOut !== 0) {
                     PlatingPartBalanceLog::insert([
                         PlatingPartBalanceLog::buildLogRow(
@@ -609,16 +619,6 @@ class PlatingBalanceService
                             $syncItem ?: $balance->item
                         ),
                     ]);
-                }
-
-                if ($balance->status === 'OPEN' && $balance->qty_sisa > 0 && ($deltaOut !== 0 || $identityChanged)) {
-                    $this->closeSupersededOpenBalances(
-                        $plantId,
-                        (string) $balance->item_id,
-                        (int) $balance->id,
-                        "Digantikan oleh update Checksheet #{$checksheet->id} Lot {$balance->no_lot} ({$balance->qty_sisa} pcs)",
-                        $syncItem ?: $balance->item
-                    );
                 }
             }
         } elseif ($newLeftoverOut > 0) {
