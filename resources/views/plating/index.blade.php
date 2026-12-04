@@ -1515,14 +1515,16 @@
                                             <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Customer</th>
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Prod. Date / Shift / Lot No</th>
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Balance Qty</th>
+                                            <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Remarks</th>
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Updated At</th>
                                         </tr>
                                     </thead>
                                     <tbody id="platingBalanceOpenTbody">
-                                        <tr><td colspan="6" class="text-center py-3 text-muted">Loading data...</td></tr>
+                                        <tr><td colspan="7" class="text-center py-3 text-muted">Loading data...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
+                            <div id="balanceOpenPagination" class="d-flex justify-content-between align-items-center mt-2"></div>
                         </div>
 
                         <div class="tab-pane fade" id="tabBalanceLogs" role="tabpanel">
@@ -1551,10 +1553,11 @@
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Before</th>
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Change</th>
                                             <th style="background-color:#f8fafc !important; color:#475569 !important;">Balance</th>
+                                            <th class="text-left" style="background-color:#f8fafc !important; color:#475569 !important;">Remarks</th>
                                         </tr>
                                     </thead>
                                     <tbody id="platingBalanceLogsTbody">
-                                        <tr><td colspan="8" class="text-center py-3 text-muted">Loading history...</td></tr>
+                                        <tr><td colspan="9" class="text-center py-3 text-muted">Loading history...</td></tr>
                                     </tbody>
                                 </table>
                             </div>

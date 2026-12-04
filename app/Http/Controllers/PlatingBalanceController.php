@@ -62,10 +62,17 @@ class PlatingBalanceController extends Controller
         ]);
     }
 
-    public function indexOpen(): JsonResponse
+    public function indexOpen(Request $request): JsonResponse
     {
         $plantId = $this->resolveKarawangPlantId();
-        $balances = $this->balanceService->getAllOpenBalances($plantId)
+        $perPage = max(10, min(100, (int) $request->query('per_page', 10)));
+        $allBalances = $this->balanceService->getAllOpenBalances($plantId);
+        $total = $allBalances->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, (int) $request->query('page', 1)), $lastPage);
+        $offset = ($page - 1) * $perPage;
+
+        $balances = $allBalances->slice($offset, $perPage)
             ->map(fn ($b) => [
                 'id' => (int) $b->id,
                 'item_id' => (string) $b->item_id,
@@ -87,6 +94,11 @@ class PlatingBalanceController extends Controller
             'success' => true,
             'balances' => $balances,
             'can_manage' => $this->canManageBalance(),
+            'current_page' => $page,
+            'last_page' => $lastPage,
+            'from' => $total > 0 ? $offset + 1 : 0,
+            'to' => $total > 0 ? $offset + $balances->count() : 0,
+            'total' => $total,
         ]);
     }
 

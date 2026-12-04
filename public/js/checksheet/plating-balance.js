@@ -426,21 +426,66 @@
         if (!cfg || !modalEl || typeof jQuery === 'undefined') return;
 
         const $ = jQuery;
+        let currentOpenPage = 1;
         let currentLogPage = 1;
         let logSearchTimer = null;
 
-        function loadOpenList() {
-            const $tbody = $('#platingBalanceOpenTbody');
-            $tbody.html('<tr><td colspan="6" class="text-center py-3 text-muted">Loading Balance Part data...</td></tr>');
+        function renderPagination($container, btnClass, res) {
+            const cur = Number(res.current_page || 1);
+            const last = Number(res.last_page || 1);
+            const from = Number(res.from || 0);
+            const to = Number(res.to || 0);
+            const total = Number(res.total || 0);
 
-            $.get(cfg.listUrl)
+            let itemsHtml = '';
+            itemsHtml += '<li class="page-item ' + (cur <= 1 ? 'disabled' : '') + '">' +
+                '<a class="page-link ' + btnClass + '" href="#" data-page="' + (cur - 1) + '" aria-label="Previous">&lsaquo;</a></li>';
+
+            const pages = [];
+            for (let p = 1; p <= last; p++) {
+                if (p === 1 || p === last || (p >= cur - 2 && p <= cur + 2)) {
+                    pages.push(p);
+                } else if (pages[pages.length - 1] !== '...') {
+                    pages.push('...');
+                }
+            }
+
+            pages.forEach(function (p) {
+                if (p === '...') {
+                    itemsHtml += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                } else if (p === cur) {
+                    itemsHtml += '<li class="page-item active"><span class="page-link">' + p + '</span></li>';
+                } else {
+                    itemsHtml += '<li class="page-item"><a class="page-link ' + btnClass + '" href="#" data-page="' + p + '">' + p + '</a></li>';
+                }
+            });
+
+            itemsHtml += '<li class="page-item ' + (cur >= last ? 'disabled' : '') + '">' +
+                '<a class="page-link ' + btnClass + '" href="#" data-page="' + (cur + 1) + '" aria-label="Next">&rsaquo;</a></li>';
+
+            $container.html(
+                '<div class="small text-muted">Showing ' + from + ' - ' + to + ' of ' + total + ' entries</div>' +
+                '<nav><ul class="pagination pagination-sm mb-0">' + itemsHtml + '</ul></nav>'
+            );
+        }
+
+        function loadOpenList(page) {
+            currentOpenPage = page || 1;
+            const $tbody = $('#platingBalanceOpenTbody');
+            $tbody.html('<tr><td colspan="7" class="text-center py-3 text-muted">Loading Balance Part data...</td></tr>');
+
+            $.get(cfg.listUrl, { page: currentOpenPage, per_page: 10 })
                 .done(function (res) {
                     const rows = (res && res.balances) ? res.balances : [];
                     const canManage = Boolean(res && res.can_manage);
                     if (!rows.length) {
-                        $tbody.html('<tr><td colspan="6" class="text-center py-4 text-muted">No Balance Part data available.</td></tr>');
+                        $tbody.html('<tr><td colspan="7" class="text-center py-4 text-muted">No Balance Part data available.</td></tr>');
+                        $('#balanceOpenPagination').html('');
                         return;
                     }
+
+                    currentOpenPage = Number(res.current_page || currentOpenPage);
+                    const startNo = Number(res.from || 1);
 
                     const html = rows.map(function (b, idx) {
                         const qtyCellHtml = canManage
@@ -453,23 +498,22 @@
                             '</div>'
                             : '<span class="font-weight-bold text-dark">' + b.qty_sisa + ' pcs</span>';
 
-                        const manualBadge = b.is_manual
-                            ? ' <span class="badge badge-light border text-primary ml-1" style="font-size: 0.6rem;" title="' + escapeHtml(b.remarks || 'Input manual saldo awal') + '">Manual</span>'
-                            : '';
-
                         return '<tr>' +
-                            '<td>' + (idx + 1) + '</td>' +
+                            '<td>' + (startNo + idx) + '</td>' +
                             '<td class="text-left"><strong>' + escapeHtml(b.item_name) + '</strong><br><small class="text-muted">' + escapeHtml(b.part_number) + '</small></td>' +
                             '<td class="text-left">' + escapeHtml(b.customer || '-') + '</td>' +
-                            '<td>' + escapeHtml(b.plating_date) + ' / ' + escapeHtml(b.plating_shift) + ' / <strong>' + escapeHtml(b.no_lot) + '</strong>' + manualBadge + '</td>' +
+                            '<td>' + escapeHtml(b.plating_date) + ' / ' + escapeHtml(b.plating_shift) + ' / <strong>' + escapeHtml(b.no_lot) + '</strong></td>' +
                             '<td>' + qtyCellHtml + '</td>' +
+                            '<td class="text-left text-muted" style="max-width: 190px; white-space: normal;">' + escapeHtml(b.remarks || '-') + '</td>' +
                             '<td class="text-nowrap">' + escapeHtml(b.updated_at || '-') + '</td>' +
                             '</tr>';
                     }).join('');
                     $tbody.html(html);
+                    renderPagination($('#balanceOpenPagination'), 'btn-open-page', res);
                 })
                 .fail(function () {
-                    $tbody.html('<tr><td colspan="6" class="text-center py-3 text-danger">Failed to load balance data.</td></tr>');
+                    $tbody.html('<tr><td colspan="7" class="text-center py-3 text-danger">Failed to load balance data.</td></tr>');
+                    $('#balanceOpenPagination').html('');
                 });
         }
 
@@ -486,7 +530,7 @@
         function loadLogs(page) {
             currentLogPage = page || 1;
             const $tbody = $('#platingBalanceLogsTbody');
-            $tbody.html('<tr><td colspan="8" class="text-center py-3 text-muted">Loading history...</td></tr>');
+            $tbody.html('<tr><td colspan="9" class="text-center py-3 text-muted">Loading history...</td></tr>');
 
             $.get(cfg.logsUrl, {
                 page: currentLogPage,
@@ -496,7 +540,7 @@
             }).done(function (res) {
                 const logs = (res && res.logs) ? res.logs : [];
                 if (!logs.length) {
-                    $tbody.html('<tr><td colspan="8" class="text-center py-4 text-muted">No Balance Part update logs yet.</td></tr>');
+                    $tbody.html('<tr><td colspan="9" class="text-center py-4 text-muted">No Balance Part update logs yet.</td></tr>');
                     $('#balanceLogsPagination').html('');
                     return;
                 }
@@ -514,46 +558,11 @@
                         '<td>' + escapeHtml(l.qty_before) + ' pcs</td>' +
                         '<td class="font-weight-bold ' + cls + '">' + escapeHtml(l.qty_change) + ' pcs</td>' +
                         '<td class="font-weight-bold">' + escapeHtml(l.qty_after) + ' pcs</td>' +
+                        '<td class="text-left text-muted" style="max-width: 220px; white-space: normal;">' + escapeHtml(l.description || '-') + '</td>' +
                         '</tr>';
                 }).join('');
                 $tbody.html(html);
-
-                const cur = Number(res.current_page || 1);
-                const last = Number(res.last_page || 1);
-                const from = Number(res.from || 0);
-                const to = Number(res.to || 0);
-                const total = Number(res.total || 0);
-
-                let itemsHtml = '';
-                itemsHtml += '<li class="page-item ' + (cur <= 1 ? 'disabled' : '') + '">' +
-                    '<a class="page-link btn-log-page" href="#" data-page="' + (cur - 1) + '" aria-label="Previous">&lsaquo;</a></li>';
-
-                const pages = [];
-                for (let p = 1; p <= last; p++) {
-                    if (p === 1 || p === last || (p >= cur - 2 && p <= cur + 2)) {
-                        pages.push(p);
-                    } else if (pages[pages.length - 1] !== '...') {
-                        pages.push('...');
-                    }
-                }
-
-                pages.forEach(function (p) {
-                    if (p === '...') {
-                        itemsHtml += '<li class="page-item disabled"><span class="page-link">...</span></li>';
-                    } else if (p === cur) {
-                        itemsHtml += '<li class="page-item active"><span class="page-link">' + p + '</span></li>';
-                    } else {
-                        itemsHtml += '<li class="page-item"><a class="page-link btn-log-page" href="#" data-page="' + p + '">' + p + '</a></li>';
-                    }
-                });
-
-                itemsHtml += '<li class="page-item ' + (cur >= last ? 'disabled' : '') + '">' +
-                    '<a class="page-link btn-log-page" href="#" data-page="' + (cur + 1) + '" aria-label="Next">&rsaquo;</a></li>';
-
-                $('#balanceLogsPagination').html(
-                    '<div class="small text-muted">Showing ' + from + ' - ' + to + ' of ' + total + ' entries</div>' +
-                    '<nav><ul class="pagination pagination-sm mb-0">' + itemsHtml + '</ul></nav>'
-                );
+                renderPagination($('#balanceLogsPagination'), 'btn-log-page', res);
             });
         }
 
@@ -705,7 +714,14 @@
         });
 
         $(modalEl).on('shown.bs.modal', function () {
-            loadOpenList();
+            loadOpenList(1);
+        });
+
+        $(document).on('click', '.btn-open-page', function (e) {
+            e.preventDefault();
+            if ($(this).closest('.page-item').hasClass('disabled')) return;
+            const page = parseInt($(this).data('page') || '1', 10);
+            if (page >= 1) loadOpenList(page);
         });
 
         $(modalEl).on('hidden.bs.modal', function () {
@@ -750,14 +766,14 @@
             }).done(function (res) {
                 if (res && res.deleted) {
                     Swal.fire({ icon: 'success', title: 'Dihapus', text: res.message, timer: 1200, showConfirmButton: false });
-                    loadOpenList();
+                    loadOpenList(currentOpenPage);
                 } else {
                     $input.data('orig', newQty).attr('data-orig', newQty);
                     $input.addClass('border-success');
                     setTimeout(function () {
                         $input.removeClass('border-success');
                     }, 900);
-                    loadOpenList();
+                    loadOpenList(currentOpenPage);
                 }
             }).fail(function (xhr) {
                 $input.val(origQty);
