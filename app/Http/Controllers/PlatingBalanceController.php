@@ -34,6 +34,11 @@ class PlatingBalanceController extends Controller
         return PlatingBalanceService::canManageBalance(auth()->user());
     }
 
+    private function canEditBalanceQty(): bool
+    {
+        return PlatingBalanceService::canEditBalanceQty(auth()->user());
+    }
+
     public function getOpenByItem(Request $request): JsonResponse
     {
         $plantId = $this->resolveKarawangPlantId();
@@ -86,7 +91,7 @@ class PlatingBalanceController extends Controller
                 'qty_sisa' => (int) $b->qty_sisa,
                 'is_manual' => $b->source_checksheet_id === null,
                 'updated_at' => $b->updated_at ? $b->updated_at->format('d/m/Y H:i') : '-',
-                'remarks' => $b->remarks ?? '-',
+                'remarks' => filled($b->remarks) ? $b->remarks : '-',
             ])
             ->values();
 
@@ -94,6 +99,7 @@ class PlatingBalanceController extends Controller
             'success' => true,
             'balances' => $balances,
             'can_manage' => $this->canManageBalance(),
+            'can_edit_qty' => $this->canEditBalanceQty(),
             'current_page' => $page,
             'last_page' => $lastPage,
             'from' => $total > 0 ? $offset + 1 : 0,
@@ -134,23 +140,33 @@ class PlatingBalanceController extends Controller
     public function updateOrVoid(Request $request, int $id): JsonResponse
     {
         $plantId = $this->resolveKarawangPlantId();
-        abort_unless($this->canManageBalance(), 403, 'Hanya Karu/Kashift QC ke atas yang dapat mengubah saldo part sisa.');
+        $action = strtolower(trim((string) $request->input('action', 'adjust')));
+        if ($action === 'void') {
+            abort_unless($this->canManageBalance(), 403, 'Hanya Karu/Kashift QC ke atas yang dapat melakukan void saldo part sisa.');
+        } else {
+            abort_unless($this->canEditBalanceQty(), 403, 'Anda tidak memiliki akses untuk mengubah Balance Qty.');
+        }
 
         $validated = $request->validate([
             'action' => 'required|in:adjust,void',
             'qty_sisa' => 'required_if:action,adjust|nullable|integer|min:0|max:1000000',
-            'remarks' => 'nullable|string|max:255',
+            'remarks' => 'required_if:action,adjust|nullable|string|min:3|max:255',
+        ], [
+            'remarks.required_if' => 'Alasan perubahan Balance Qty wajib diisi.',
+            'remarks.min' => 'Alasan perubahan minimal 3 karakter.',
         ]);
 
         try {
             $result = $this->balanceService->adjustOrVoidBalance($id, $validated, $plantId);
             $noLot = $result['no_lot'] ?? '-';
+            $reason = trim((string) ($validated['remarks'] ?? ''));
+            $reasonSuffix = $reason !== '' ? " — {$reason}" : '';
             ActivityLogger::log(
                 $result['deleted'] ? 'deleted' : 'updated',
                 $result['balance'],
                 $result['deleted']
-                    ? "Menghapus saldo Balance Part Plating Lot {$noLot} (qty 0)"
-                    : "Koreksi saldo Balance Part Plating Lot {$noLot}"
+                    ? "Menghapus saldo Balance Part Plating Lot {$noLot} (qty 0){$reasonSuffix}"
+                    : "Koreksi saldo Balance Part Plating Lot {$noLot}{$reasonSuffix}"
             );
 
             $message = $result['deleted']

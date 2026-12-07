@@ -236,11 +236,12 @@
                                 <!-- Injection -->
                                 <td class="align-middle" id="tdInjection">
                                     <input type="date" class="form-control form-control-sm mb-1" style="min-width: 120px;"
-                                        name="injection_date" id="injectionDateInput" value="{{ $defaultDate }}" data-scan-optional="1">
+                                        name="injection_date" id="injectionDateInput" data-scan-optional="1">
                                     <select class="form-control form-control-sm mb-1" name="injection_shift" id="injectionShiftInput" data-scan-optional="1">
-                                        <option value="1" {{ $defaultShift == 1 ? 'selected' : '' }}>Shift 1</option>
-                                        <option value="2" {{ $defaultShift == 2 ? 'selected' : '' }}>Shift 2</option>
-                                        <option value="3" {{ $defaultShift == 3 ? 'selected' : '' }}>Shift 3</option>
+                                        <option value="" selected>Shift</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                     <input type="text" class="form-control form-control-sm text-left font-weight-normal" name="injection_initials" id="injectionInitialsInput"
                                         style="min-width: 80px; font-weight: normal !important;" placeholder="Initials" data-scan-optional="1">
@@ -249,11 +250,12 @@
                                 <!-- Plating -->
                                  <td class="align-middle" id="tdPlating">
                                     <input type="date" class="form-control form-control-sm mb-1" style="min-width: 120px;"
-                                        name="plating_date" id="platingDateInput" value="{{ $defaultDate }}" data-scan-optional="1">
+                                        name="plating_date" id="platingDateInput" data-scan-optional="1">
                                     <select class="form-control form-control-sm mb-1" name="plating_shift" id="platingShiftInput" data-scan-optional="1">
-                                        <option value="1" {{ $defaultShift == 1 ? 'selected' : '' }}>Shift 1</option>
-                                        <option value="2" {{ $defaultShift == 2 ? 'selected' : '' }}>Shift 2</option>
-                                        <option value="3" {{ $defaultShift == 3 ? 'selected' : '' }}>Shift 3</option>
+                                        <option value="" selected>Shift</option>
+                                        <option value="1">Shift 1</option>
+                                        <option value="2">Shift 2</option>
+                                        <option value="3">Shift 3</option>
                                     </select>
                                     <input type="text" class="form-control form-control-sm" name="no_lot" id="noLotInput"
                                         placeholder="Lot No (Numeric)..." inputmode="numeric" pattern="[0-9]*" autocomplete="off"
@@ -288,21 +290,15 @@
                                         <div id="balanceIncomingHint" class="text-dark" style="font-size: 0.70rem; line-height: 1.35;"></div>
                                         <div class="custom-control custom-checkbox mt-1">
                                             <input type="checkbox" class="custom-control-input" id="useBalanceCheckbox" value="1">
-                                            <label class="custom-control-label font-weight-bold text-primary" for="useBalanceCheckbox" style="font-size: 0.70rem; cursor: pointer;">
+                                            <label class="custom-control-label font-weight-bold text-dark" for="useBalanceCheckbox" style="font-size: 0.70rem; cursor: pointer;">
                                                 Gabung Balance Part
                                             </label>
                                         </div>
                                         <div id="balanceQtyInputWrapper" class="mt-1 d-none">
-                                            <div class="input-group input-group-sm">
-                                                <input type="number" class="form-control form-control-sm text-center font-weight-bold"
-                                                    id="qtyFromBalanceInput" value="0" min="1" placeholder="0" data-scan-optional="1">
-                                                <div class="input-group-append">
-                                                    <span class="input-group-text" style="font-size: 0.68rem;">pcs</span>
-                                                </div>
-                                            </div>
+                                            <input type="hidden" id="qtyFromBalanceInput" value="0" data-scan-optional="1">
                                             <small id="balanceIncomingError" class="text-danger font-weight-bold d-none d-block mt-1" style="font-size: 0.65rem;"></small>
-                                            <small class="text-primary d-block mt-1" style="font-size: 0.62rem; line-height: 1.25; white-space: normal;">
-                                                Isi <strong>Total Qty</strong> di atas khusus <strong>Lot Baru</strong> saja (belum termasuk Balance).
+                                            <small class="text-dark d-block mt-1" style="font-size: 0.62rem; line-height: 1.25; white-space: normal;">
+                                                Qty gabungan wajib penuh (FIFO). Isi <strong>Total Qty</strong> di atas khusus <strong>Lot Baru</strong> saja (belum termasuk Balance).
                                             </small>
                                         </div>
                                         <div id="balanceHiddenInputs"></div>
@@ -640,74 +636,6 @@
                 qrUniqueUrl: "{{ route('items.check-qr-unique') }}"
             });
             window.initItemSearch('itemSelect');
-
-            // --- Auto-fill Logic ---
-            const lastDataUrl = "{{ route('plating.last_data') }}";
-
-            const itemSelect = document.getElementById('itemSelect');
-            const initialsInput = document.getElementById('operatorInitialsInput');
-
-            const injectionDateInput = document.getElementById('injectionDateInput');
-            const injectionShiftInput = document.getElementById('injectionShiftInput');
-            const injectionInitialsInput = document.getElementById('injectionInitialsInput');
-
-            function debounce(func, wait) {
-                let timeout;
-                return function() {
-                    const context = this,
-                        args = arguments;
-                    clearTimeout(timeout);
-                    timeout = setTimeout(function() {
-                        func.apply(context, args);
-                    }, wait);
-                };
-            }
-
-            function fetchLastData() {
-                // Jangan timpa data Injection yang sudah dikunci saat Mode Lanjutan Lot aktif
-                const continuedEl = document.getElementById('continuedFromIdInput');
-                if (continuedEl && continuedEl.value) return;
-
-                const itemId = itemSelect ? itemSelect.value : '';
-                const initials = initialsInput ? initialsInput.value : '';
-
-                if (!itemId || !initials) return;
-
-                const params = new URLSearchParams({
-                    item_id: itemId,
-                    operator_initials: initials
-                });
-
-                fetch(lastDataUrl + '?' + params.toString())
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data.success) {
-                            if (data.injection_date) injectionDateInput.value = data.injection_date;
-                            if (data.injection_shift) injectionShiftInput.value = data.injection_shift;
-                            if (data.injection_initials && injectionInitialsInput) injectionInitialsInput.value = data.injection_initials;
-                            // Meja tidak otomatis terpilih
-                        }
-                    })
-                    .catch(e => console.error('Error fetching last data:', e));
-            }
-
-            const debouncedFetch = debounce(() => {
-                fetchLastData();
-            }, 500);
-
-            if (itemSelect) {
-                $(itemSelect).on('change', () => {
-                    fetchLastData();
-                });
-            }
-            if (initialsInput) initialsInput.addEventListener('input', debouncedFetch);
-
-            // Initial trigger
-            setTimeout(() => {
-                if (itemSelect && itemSelect.value) {
-                    fetchLastData();
-                }
-            }, 500);
         });
     </script>
     <script>

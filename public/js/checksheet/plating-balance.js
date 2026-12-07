@@ -50,6 +50,7 @@
         let lastFetchKey = '';
         let lastFetchAt = 0;
         let lastScanMode = isScanMode();
+        balanceInInput.readOnly = true;
 
         function isScanMode() {
             const isScannedEl = document.getElementById('isScannedInput');
@@ -103,15 +104,12 @@
 
             if (!isUseBalanceEnabled()) return;
 
-            const requested = Math.max(0, parseInt(balanceInInput.value || '0', 10) || 0);
             const eligible = getEligibleBalances();
-            let remaining = requested;
             let idx = 0;
 
-            for (let i = 0; i < eligible.length && remaining > 0; i++) {
+            for (let i = 0; i < eligible.length; i++) {
                 const bal = eligible[i];
-                const take = Math.min(remaining, bal.qty_sisa);
-                if (take > 0) {
+                if (bal.qty_sisa > 0) {
                     const idInput = document.createElement('input');
                     idInput.type = 'hidden';
                     idInput.name = 'balance_usages[' + idx + '][balance_id]';
@@ -120,11 +118,10 @@
                     const qtyInput = document.createElement('input');
                     qtyInput.type = 'hidden';
                     qtyInput.name = 'balance_usages[' + idx + '][qty_used]';
-                    qtyInput.value = String(take);
+                    qtyInput.value = String(bal.qty_sisa);
 
                     balanceHiddenInputs.appendChild(idInput);
                     balanceHiddenInputs.appendChild(qtyInput);
-                    remaining -= take;
                     idx++;
                 }
             }
@@ -140,16 +137,20 @@
             }
 
             const maxAvail = getTotalAvailable();
-            const val = parseInt(balanceInInput.value || '0', 10) || 0;
-
-            if (val < 1 || val > maxAvail) {
+            if (maxAvail < 1) {
+                balanceInInput.value = '0';
                 balanceInInput.classList.add('is-invalid');
                 if (balanceInError) {
-                    balanceInError.textContent = val < 1
-                        ? 'Min. 1 pcs (atau lepas centang)'
-                        : 'Max. ' + maxAvail + ' pcs';
+                    balanceInError.textContent = 'Saldo Balance Part tidak tersedia.';
                     balanceInError.classList.remove('d-none');
                 }
+                if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
+                return false;
+            }
+
+            balanceInInput.value = String(maxAvail);
+            if (parseInt(balanceInInput.value || '0', 10) !== maxAvail) {
+                balanceInInput.classList.add('is-invalid');
                 if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
                 return false;
             }
@@ -230,6 +231,8 @@
                             '<div class="text-muted mt-1">' + lotLines + '</div>';
                     }
 
+                    balanceInInput.readOnly = true;
+                    balanceInInput.setAttribute('min', String(totalAvail));
                     balanceInInput.setAttribute('max', String(totalAvail));
                     if (resetSelection && useBalanceCb) {
                         useBalanceCb.checked = false;
@@ -239,14 +242,7 @@
                     if (balanceQtyWrapper) {
                         balanceQtyWrapper.classList.toggle('d-none', !checked);
                     }
-                    if (checked) {
-                        const curVal = parseInt(balanceInInput.value || '0', 10) || 0;
-                        if (curVal < 1 || curVal > totalAvail) {
-                            balanceInInput.value = String(totalAvail);
-                        }
-                    } else {
-                        balanceInInput.value = '0';
-                    }
+                    balanceInInput.value = checked ? String(totalAvail) : '0';
 
                     balanceInBox.classList.remove('d-none');
                 } else {
@@ -318,11 +314,11 @@
                 if (useBalanceCb.checked && !isScanMode() && totalAvail > 0) {
                     if (balanceQtyWrapper) balanceQtyWrapper.classList.remove('d-none');
                     balanceInInput.value = String(totalAvail);
+                    balanceInInput.setAttribute('min', String(totalAvail));
                     balanceInInput.setAttribute('max', String(totalAvail));
                     validateBalanceIn();
                     triggerJudgmentRecalc();
                     setTimeout(validateLeftover, 10);
-                    if (!balanceInInput.disabled) balanceInInput.focus();
                 } else {
                     if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
                     balanceInInput.value = '0';
@@ -396,14 +392,10 @@
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 const maxAvail = getTotalAvailable();
-                const val = parseInt(balanceInInput.value || '0', 10) || 0;
                 showWarn(
                     'Balance Part Tidak Valid',
-                    val < 1
-                        ? 'Isi jumlah Balance Part minimal 1 pcs, atau lepas centang "Gabung Balance Part" jika tidak digabungkan.'
-                        : 'Qty Balance Part tidak boleh melebihi stok tersedia (' + maxAvail + ' pcs).'
+                    'Sesuai aturan FIFO, Qty Balance Part wajib digabung penuh (' + maxAvail + ' pcs), tidak boleh diambil sebagian.'
                 );
-                balanceInInput.focus();
                 return;
             }
 
@@ -426,6 +418,10 @@
         if (!cfg || !modalEl || typeof jQuery === 'undefined') return;
 
         const $ = jQuery;
+        // Cegah Bootstrap 4 modal focus-trap membajak input di dalam SweetAlert2
+        if ($.fn.modal && $.fn.modal.Constructor) {
+            $.fn.modal.Constructor.prototype._enforceFocus = function () {};
+        }
         let currentOpenPage = 1;
         let currentLogPage = 1;
         let logSearchTimer = null;
@@ -477,7 +473,7 @@
             $.get(cfg.listUrl, { page: currentOpenPage, per_page: 10 })
                 .done(function (res) {
                     const rows = (res && res.balances) ? res.balances : [];
-                    const canManage = Boolean(res && res.can_manage);
+                    const canEditQty = Boolean(res && (res.can_edit_qty !== undefined ? res.can_edit_qty : res.can_manage));
                     if (!rows.length) {
                         $tbody.html('<tr><td colspan="7" class="text-center py-4 text-muted">No Balance Part data available.</td></tr>');
                         $('#balanceOpenPagination').html('');
@@ -488,7 +484,7 @@
                     const startNo = Number(res.from || 1);
 
                     const html = rows.map(function (b, idx) {
-                        const qtyCellHtml = canManage
+                        const qtyCellHtml = canEditQty
                             ? '<div class="d-inline-flex align-items-center justify-content-center" style="gap: 4px;">' +
                             '<input type="number" class="form-control form-control-sm text-center font-weight-bold inline-balance-qty" ' +
                             'style="width: 72px; height: 24px; font-size: 0.72rem;" min="0" value="' + b.qty_sisa + '" ' +
@@ -753,7 +749,7 @@
             }, 350);
         });
 
-        function submitInlineBalanceQty($input, id, newQty, origQty) {
+        function submitInlineBalanceQty($input, id, newQty, origQty, remarks) {
             $input.prop('disabled', true);
             $.ajax({
                 url: cfg.updateUrlPattern.replace('BALANCE_ID', id),
@@ -761,7 +757,8 @@
                 data: {
                     _token: cfg.csrfToken,
                     action: 'adjust',
-                    qty_sisa: newQty
+                    qty_sisa: newQty,
+                    remarks: remarks
                 }
             }).done(function (res) {
                 if (res && res.deleted) {
@@ -777,7 +774,15 @@
                 }
             }).fail(function (xhr) {
                 $input.val(origQty);
-                Swal.fire({ icon: 'error', title: 'Gagal', text: xhr.responseJSON?.message || 'Gagal memperbarui saldo.' });
+                let msg = xhr.responseJSON?.message || 'Gagal memperbarui saldo.';
+                const errors = xhr.responseJSON?.errors;
+                if (errors && typeof errors === 'object') {
+                    const firstKey = Object.keys(errors)[0];
+                    if (firstKey && Array.isArray(errors[firstKey]) && errors[firstKey][0]) {
+                        msg = errors[firstKey][0];
+                    }
+                }
+                Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
             }).always(function () {
                 $input.prop('disabled', false);
             });
@@ -807,38 +812,46 @@
                 return;
             }
 
-            if (newQty === 0) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Hapus Balance Part Lot ' + noLot + '?',
-                    text: 'Mengubah Qty menjadi 0 akan menghapus lot ini dari daftar Balance Part.',
-                    showCancelButton: true,
-                    confirmButtonColor: '#e74a3b',
-                    cancelButtonColor: '#858796',
-                    confirmButtonText: 'Ya, Hapus',
-                    cancelButtonText: 'Batal'
-                }).then(function (result) {
-                    if (result.isConfirmed) {
-                        submitInlineBalanceQty($input, id, 0, origQty);
-                    } else {
-                        $input.val(origQty);
-                    }
-                });
-                return;
-            }
-
+            const isDelete = newQty === 0;
             Swal.fire({
-                icon: 'question',
-                title: 'Koreksi Balance Part Lot ' + noLot + '?',
-                text: 'Ubah Qty sisa dari ' + origQty + ' pcs menjadi ' + newQty + ' pcs?',
+                icon: isDelete ? 'warning' : 'question',
+                title: isDelete
+                    ? 'Hapus Balance Part Lot ' + noLot + '?'
+                    : 'Koreksi Balance Part Lot ' + noLot + '?',
+                text: isDelete
+                    ? 'Mengubah Qty menjadi 0 akan menghapus lot ini dari daftar Balance Part.'
+                    : 'Ubah Qty sisa dari ' + origQty + ' pcs menjadi ' + newQty + ' pcs?',
+                input: 'text',
+                inputLabel: 'Alasan Perubahan (Wajib)',
+                inputPlaceholder: isDelete
+                    ? 'Contoh: Part NG/jatuh, salah input, habis dipakai...'
+                    : 'Contoh: Salah hitung fisik, part NG/jatuh, ambil sample...',
+                inputAttributes: {
+                    maxlength: 255,
+                    autocomplete: 'off'
+                },
+                inputValidator: function (value) {
+                    if (String(value || '').trim().length < 3) {
+                        return 'Alasan perubahan wajib diisi (minimal 3 karakter).';
+                    }
+                    return null;
+                },
                 showCancelButton: true,
-                confirmButtonColor: '#4e73df',
+                focusConfirm: false,
+                confirmButtonColor: isDelete ? '#e74a3b' : '#4e73df',
                 cancelButtonColor: '#858796',
-                confirmButtonText: 'Ya, Simpan',
-                cancelButtonText: 'Batal'
+                confirmButtonText: isDelete ? 'Ya, Hapus' : 'Ya, Simpan',
+                cancelButtonText: 'Batal',
+                didOpen: function () {
+                    $(document).off('focusin.bs.modal');
+                    const swalInput = Swal.getInput ? Swal.getInput() : null;
+                    if (swalInput) {
+                        swalInput.focus();
+                    }
+                }
             }).then(function (result) {
                 if (result.isConfirmed) {
-                    submitInlineBalanceQty($input, id, newQty, origQty);
+                    submitInlineBalanceQty($input, id, newQty, origQty, String(result.value || '').trim());
                 } else {
                     $input.val(origQty);
                 }

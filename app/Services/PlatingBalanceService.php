@@ -42,6 +42,16 @@ class PlatingBalanceService
         return in_array($role, self::MANAGE_ROLES, true);
     }
 
+    public static function canEditBalanceQty(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $role = strtolower(trim((string) ($user->role ?? '')));
+        return $role === 'inspector' || in_array($role, self::MANAGE_ROLES, true);
+    }
+
     public function getOpenBalancesForItem(string $plantId, string $itemId): Collection
     {
         return PlatingPartBalance::withoutGlobalScope('plant')
@@ -196,6 +206,7 @@ class PlatingBalanceService
             $qtyBefore = $balance->qty_sisa;
             $noLot = $balance->no_lot;
             $action = strtolower((string) ($data['action'] ?? 'adjust'));
+            $reason = trim((string) ($data['remarks'] ?? ''));
 
             if ($action === 'void') {
                 if ($balance->usages()->exists()) {
@@ -254,7 +265,7 @@ class PlatingBalanceService
                         $qtyBefore,
                         -$qtyBefore,
                         0,
-                        "Hapus saldo Balance Part lot {$noLot} (qty diubah menjadi 0)",
+                        "Hapus saldo Balance Part lot {$noLot} (qty diubah menjadi 0)" . ($reason !== '' ? " — {$reason}" : ''),
                         $itemModel
                     ),
                 ]);
@@ -275,9 +286,7 @@ class PlatingBalanceService
             $balance->qty_sisa = $newSisa;
             $balance->qty_awal_sisa = $newAwalSisa;
             $balance->status = $newSisa <= 0 ? 'COMPLETED' : 'OPEN';
-            if (isset($data['remarks'])) {
-                $balance->remarks = $data['remarks'];
-            }
+            $balance->remarks = null;
             $balance->save();
 
             if ($balance->source_checksheet_id) {
@@ -303,9 +312,10 @@ class PlatingBalanceService
                     $qtyBefore,
                     $diff,
                     $newSisa,
-                    $newSisa === 0
+                    ($newSisa === 0
                         ? "Tutup saldo Balance Part lot {$noLot} ({$qtyBefore} -> 0 pcs)"
-                        : "Koreksi inline saldo Balance Part lot {$noLot} ({$qtyBefore} -> {$newSisa} pcs)",
+                        : "Koreksi inline saldo Balance Part lot {$noLot} ({$qtyBefore} -> {$newSisa} pcs)")
+                    . ($reason !== '' ? " — {$reason}" : ''),
                     $balance->item
                 ),
             ]);
@@ -378,8 +388,11 @@ class PlatingBalanceService
             if ((string) $balance->item_id !== (string) $targetChecksheet->item_id) {
                 throw new \RuntimeException("Saldo lot {$balance->no_lot} tidak sesuai dengan Item Part yang dipilih.");
             }
-            if ($balance->status !== 'OPEN' || $balance->qty_sisa < $qtyUsed) {
-                throw new \RuntimeException("Stok part sisa lot {$balance->no_lot} tidak mencukupi (tersisa {$balance->qty_sisa} pcs, diminta {$qtyUsed} pcs). Silakan periksa kembali saldo terbaru.");
+            if ($balance->status !== 'OPEN' || $balance->qty_sisa <= 0) {
+                throw new \RuntimeException("Saldo part sisa lot {$balance->no_lot} sudah tidak tersedia (tersisa {$balance->qty_sisa} pcs). Silakan periksa kembali saldo terbaru.");
+            }
+            if ($qtyUsed !== (int) $balance->qty_sisa) {
+                throw new \RuntimeException("Sesuai aturan FIFO, saldo Balance Part lot {$balance->no_lot} ({$balance->qty_sisa} pcs) wajib digabung penuh dan tidak boleh diambil sebagian (diminta {$qtyUsed} pcs).");
             }
 
             $srcDate = $balance->plating_date ? $balance->plating_date->format('Y-m-d') : '';
@@ -455,6 +468,7 @@ class PlatingBalanceService
             $existing->qty_awal_sisa += $qtyLeftoverOut;
             $existing->qty_sisa += $qtyLeftoverOut;
             $existing->status = 'OPEN';
+            $existing->remarks = null;
             $existing->save();
 
             $this->closeSupersededOpenBalances(
@@ -594,6 +608,7 @@ class PlatingBalanceService
                 }
 
                 if ($deltaOut !== 0 || $identityChanged) {
+                    $balance->remarks = null;
                     $balance->save();
                 }
 

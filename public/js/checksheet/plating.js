@@ -635,7 +635,7 @@ class PlatingCreate {
             // Kosongkan nilai dan hapus required pada field-field opsional saat scan
             $scanOptionalFields.each(function() {
                 $(this).removeAttr('required');
-                if (this.tagName === 'INPUT') {
+                if (this.tagName === 'INPUT' || this.tagName === 'SELECT') {
                     $(this).val('');
                 }
             });
@@ -659,16 +659,6 @@ class PlatingCreate {
             $tdProcess2.show();
             $thProcess1.show();
             $thProcess2.show();
-
-            // Pulihkan tanggal default jika sebelumnya dikosongkan oleh mode scan
-            const platDateEl = document.getElementById('platingDateInput');
-            if (platDateEl && !platDateEl.value && platDateEl.defaultValue) {
-                platDateEl.value = platDateEl.defaultValue;
-            }
-            const injDateEl = document.getElementById('injectionDateInput');
-            if (injDateEl && !injDateEl.value && injDateEl.defaultValue) {
-                injDateEl.value = injDateEl.defaultValue;
-            }
 
             // Sembunyikan badge info scan mode
             $('#scanModeInfo').hide();
@@ -1849,16 +1839,16 @@ class PlatingCreate {
                 if (!platingDate || !platingShift || !noLot) {
                     Swal.fire({
                         icon: "warning",
-                        title: !noLot ? "No Lot Wajib Diisi" : "Data Plating Belum Lengkap",
-                        text: !noLot
-                            ? "Silahkan isi No Lot Plating terlebih dahulu."
-                            : "Silahkan lengkapi Tanggal dan Shift Plating terlebih dahulu.",
+                        title: (!platingDate || !platingShift) ? "Data Plating Belum Lengkap" : "No Lot Wajib Diisi",
+                        text: (!platingDate || !platingShift)
+                            ? "Silahkan lengkapi Tanggal dan Shift Plating terlebih dahulu."
+                            : "Silahkan isi No Lot Plating terlebih dahulu.",
                         confirmButtonText: "Perbaiki Input",
                         confirmButtonColor: "#e74a3b"
                     });
-                    if (!noLot) $("#noLotInput").addClass("is-invalid").focus();
-                    else if (!platingDate) $("#platingDateInput").addClass("is-invalid").focus();
+                    if (!platingDate) $("#platingDateInput").addClass("is-invalid").focus();
                     else if (!platingShift) $("#platingShiftInput").addClass("is-invalid").focus();
+                    else if (!noLot) $("#noLotInput").addClass("is-invalid").focus();
                     setTimeout(() => {
                         $("#platingDateInput, #platingShiftInput, #noLotInput").removeClass("is-invalid");
                     }, 3000);
