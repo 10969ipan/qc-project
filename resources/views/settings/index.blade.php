@@ -941,6 +941,23 @@
                                     <i class="fas fa-sync-alt mr-1"></i> Restore Database
                                 </button>
                             </form>
+
+                            <!-- Restore Progress Bar Container (Hidden by default) -->
+                            <div id="restoreProgressContainer" class="p-3 mt-3 rounded-lg bg-white border border-danger d-none slide-in" style="border-left: 5px solid #e74a3b !important;">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="font-weight-bold text-dark small" id="restoreProgressStatus">
+                                        <i class="fas fa-spinner fa-spin text-danger mr-2"></i>Mempersiapkan proses restore...
+                                    </span>
+                                    <span class="badge badge-danger px-2 py-1 font-weight-bold" id="restoreProgressPercent">0%</span>
+                                </div>
+                                <div class="progress shadow-sm" style="height: 16px; border-radius: 8px; background-color: #e2e8f0;">
+                                    <div id="restoreProgressBar" class="progress-bar bg-danger progress-bar-striped progress-bar-animated font-weight-bold text-white" role="progressbar" style="width: 0%; font-size: 0.72rem;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                                    <small id="restoreProgressDetail"><i class="fas fa-info-circle mr-1 text-info"></i>Mohon jangan menutup atau me-refresh halaman ini...</small>
+                                    <small id="restoreElapsedTime" class="font-weight-bold">00:00</small>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Tabel Riwayat Backup -->

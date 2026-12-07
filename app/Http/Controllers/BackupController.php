@@ -38,14 +38,18 @@ class BackupController extends Controller
             $backups = [];
 
             foreach ($files as $file) {
+                $name = basename($file);
+                if (str_starts_with($name, 'restore_progress_')) {
+                    continue;
+                }
                 $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
                 if ($ext === 'sql' || $ext === 'json') {
                     $backups[] = [
-                        'filename' => basename($file),
+                        'filename' => $name,
                         'path' => $file,
                         'size' => $this->formatBytes(Storage::disk('local')->size($file)),
                         'created_at' => date('Y-m-d H:i:s', Storage::disk('local')->lastModified($file)),
-                        'type' => str_contains(basename($file), 'module_') ? 'Per-Menu' : 'Full Database',
+                        'type' => str_contains($name, 'module_') ? 'Per-Menu' : 'Full Database',
                     ];
                 }
             }
@@ -68,10 +72,28 @@ class BackupController extends Controller
     }
 
     /**
-     * Buat Full Backup Database (.sql) dengan Streaming Memory-Efficient
+     * Buat Full Backup Database (.sql) dengan Streaming Memory-Efficient + Realtime Progress
      */
-    public function createFullBackup()
+    public function createFullBackup(Request $request)
     {
+        $backupId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('backup_id', ''));
+
+        if (app()->bound('debugbar')) {
+            app('debugbar')->disable();
+        }
+
+        // Lepas session lock agar polling progress tidak terblokir selama proses mysqldump
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_write_close();
+        }
+
+        $progressFile = $backupId !== ''
+            ? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qc_backup_progress_' . $backupId . '.json'
+            : null;
+
         try {
             @ini_set('memory_limit', '2048M');
             @set_time_limit(0);
@@ -80,11 +102,38 @@ class BackupController extends Controller
             $relativeFilePath = $this->backupDir . '/' . $filename;
             $fullPath = Storage::disk('local')->path($relativeFilePath);
 
+            if ($progressFile !== null) {
+                $dbName = DB::getDatabaseName();
+                $estRow = DB::selectOne(
+                    'SELECT COALESCE(SUM(DATA_LENGTH), 0) AS total_bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?',
+                    [$dbName]
+                );
+                $estimatedBytes = (int) ($estRow->total_bytes ?? 0);
+
+                @file_put_contents($progressFile, json_encode([
+                    'stage' => 'dumping',
+                    'percent' => 5,
+                    'target_file' => $fullPath,
+                    'estimated_bytes' => $estimatedBytes,
+                    'message' => 'Menjalankan dump database...',
+                ]), LOCK_EX);
+            }
+
             $this->generateDatabaseDumpToFile($fullPath);
 
             $size = Storage::disk('local')->size($relativeFilePath);
             $sizeInGB = $size / (1024 * 1024 * 1024);
             $isLarge = $sizeInGB >= 2.0;
+
+            if ($progressFile !== null) {
+                @file_put_contents($progressFile, json_encode([
+                    'stage' => 'completed',
+                    'percent' => 100,
+                    'target_file' => $fullPath,
+                    'estimated_bytes' => $size,
+                    'message' => 'Backup database selesai!',
+                ]), LOCK_EX);
+            }
 
             $message = 'Full Database Backup berhasil dibuat!';
             if ($isLarge) {
@@ -100,12 +149,66 @@ class BackupController extends Controller
                 'size_bytes' => $size
             ]);
         } catch (\Throwable $e) {
+            if ($progressFile !== null) {
+                @file_put_contents($progressFile, json_encode([
+                    'stage' => 'failed',
+                    'percent' => 100,
+                    'message' => $e->getMessage(),
+                ]), LOCK_EX);
+            }
             Log::error('Full Backup Error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal membuat backup: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Pantau progress backup secara realtime dengan membaca ukuran file output (0 query tambahan).
+     */
+    public function backupProgress(string $backupId)
+    {
+        $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '', $backupId);
+        if ($safeId === '') {
+            return response()->json(['stage' => 'waiting', 'percent' => 0, 'message' => 'Menyiapkan backup...']);
+        }
+
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qc_backup_progress_' . $safeId . '.json';
+        if (!is_file($path)) {
+            return response()->json(['stage' => 'waiting', 'percent' => 5, 'message' => 'Menyiapkan koneksi database...']);
+        }
+
+        $data = json_decode((string) @file_get_contents($path), true);
+        if (!is_array($data)) {
+            return response()->json(['stage' => 'waiting', 'percent' => 5, 'message' => 'Memproses backup...']);
+        }
+
+        if (($data['stage'] ?? '') === 'dumping' && !empty($data['target_file'])) {
+            $targetFile = (string) $data['target_file'];
+            clearstatcache(true, $targetFile);
+            $written = is_file($targetFile) ? (int) @filesize($targetFile) : 0;
+            $estimated = (int) ($data['estimated_bytes'] ?? 0);
+
+            $percent = $estimated > 0
+                ? min(95, max(5, (int) round(($written / $estimated) * 95)))
+                : ($written > 0 ? 50 : 5);
+
+            $writtenText = $this->formatBytes($written);
+            $estText = $estimated > 0 ? ' / ~' . $this->formatBytes($estimated) : '';
+
+            return response()->json([
+                'stage' => 'dumping',
+                'percent' => $percent,
+                'message' => "Menulis file SQL: {$writtenText}{$estText}",
+            ]);
+        }
+
+        return response()->json([
+            'stage' => $data['stage'] ?? 'waiting',
+            'percent' => (int) ($data['percent'] ?? 0),
+            'message' => (string) ($data['message'] ?? ''),
+        ]);
     }
 
     /**
@@ -169,6 +272,45 @@ class BackupController extends Controller
         return response()->json(['status' => 'error', 'message' => 'File tidak ditemukan.'], 404);
     }
 
+    public function restoreProgress(string $restoreId)
+    {
+        $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '', $restoreId);
+        if ($safeId === '') {
+            return response()->json(['stage' => 'waiting', 'percent' => 0, 'message' => 'Menunggu proses...']);
+        }
+
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qc_restore_progress_' . $safeId . '.json';
+        if (!is_file($path)) {
+            return response()->json(['stage' => 'waiting', 'percent' => 0, 'message' => 'Menunggu proses...']);
+        }
+
+        $data = json_decode((string) @file_get_contents($path), true);
+        if (!is_array($data)) {
+            return response()->json(['stage' => 'waiting', 'percent' => 0, 'message' => 'Memproses...']);
+        }
+
+        return response()->json($data);
+    }
+
+    protected function writeRestoreProgress(?string $restoreId, string $stage, int $percent, string $message): void
+    {
+        if (!$restoreId) {
+            return;
+        }
+        $safeId = preg_replace('/[^a-zA-Z0-9_-]/', '', $restoreId);
+        if ($safeId === '') {
+            return;
+        }
+
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qc_restore_progress_' . $safeId . '.json';
+        @file_put_contents($path, json_encode([
+            'stage' => $stage,
+            'percent' => max(0, min(100, $percent)),
+            'message' => $message,
+            'updated_at' => time(),
+        ]), LOCK_EX);
+    }
+
     /**
      * Restore Full System Database dengan Pre-Restore Snapshot otomatis.
      * Memprioritaskan binary native `mysql` CLI (10-50x lebih cepat untuk file ratusan MB)
@@ -178,27 +320,49 @@ class BackupController extends Controller
     {
         $request->validate([
             'backup_file' => 'required|file|max:2097152', // max 2GB (2097152 KB)
+            'restore_id'  => 'nullable|string|max:64',
         ], [
             'backup_file.max' => 'Ukuran file restore melebihi batas maksimal 2GB. Gunakan per-menu import atau MySQL CLI server untuk restore file raksasa.'
         ]);
+
+        $restoreId = $request->input('restore_id');
+
+        if (app()->bound('debugbar')) {
+            app('debugbar')->disable();
+        }
+
+        // Lepas session lock agar polling progress tidak terblokir selama proses restore
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_write_close();
+        }
 
         try {
             @ini_set('memory_limit', '2048M');
             @set_time_limit(0);
             DB::disableQueryLog();
 
+            $this->writeRestoreProgress($restoreId, 'snapshot', 25, 'Membuat pre-restore snapshot cadangan otomatis...');
+
             // 1. Buat Pre-Restore Snapshot otomatis untuk keamanan data existing
             $snapshotFilename = 'pre_restore_snapshot_' . date('Y-m-d_H-i-s') . '.sql';
             $snapshotPath = Storage::disk('local')->path($this->backupDir . '/' . $snapshotFilename);
             $this->generateDatabaseDumpToFile($snapshotPath);
 
-            // 2. Restore file SQL (prioritas native mysql CLI, fallback ke PHP batched streaming)
+            // 2. Restore file SQL (prioritas native mysql CLI, fallback ke PHP batched streaming jika binary tidak ada)
             $file = $request->file('backup_file');
             $realPath = $file->getRealPath();
+            $totalSizeText = $this->formatBytes((int) @filesize($realPath));
 
-            if (!$this->restoreDatabaseViaCli($realPath)) {
-                $this->restoreDatabaseViaPhp($realPath);
+            $this->writeRestoreProgress($restoreId, 'restoring', 40, "Memulihkan database ({$totalSizeText})...");
+
+            if (!$this->restoreDatabaseViaCli($realPath, $restoreId)) {
+                $this->restoreDatabaseViaPhp($realPath, $restoreId);
             }
+
+            $this->writeRestoreProgress($restoreId, 'completed', 100, 'Database berhasil di-restore!');
 
             return response()->json([
                 'status' => 'success',
@@ -211,6 +375,7 @@ class BackupController extends Controller
                 DB::statement('SET FOREIGN_KEY_CHECKS=1;');
             } catch (\Throwable $ignored) {
             }
+            $this->writeRestoreProgress($restoreId, 'failed', 100, $e->getMessage());
             Log::error('Restore Full Backup Error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
@@ -258,7 +423,7 @@ class BackupController extends Controller
     /**
      * Restore cepat menggunakan native `mysql` CLI dengan streaming 1MB chunk (hemat RAM, 20-50x lebih cepat).
      */
-    protected function restoreDatabaseViaCli(string $sqlFilePath): bool
+    protected function restoreDatabaseViaCli(string $sqlFilePath, ?string $restoreId = null): bool
     {
         $mysqlBin = $this->resolveMysqlBinary('mysql');
         if (!$mysqlBin || !function_exists('proc_open')) {
@@ -298,33 +463,144 @@ class BackupController extends Controller
             return false;
         }
 
+        $totalBytes = max(1, (int) @filesize($sqlFilePath));
+        $totalText = $this->formatBytes($totalBytes);
+        $bytesRead = 0;
+        $lastReportedPct = 40;
+        $pipeError = false;
+
+        $generatedTables = [];
+        $inCreateTable = null;
+        $createColIdx = 0;
+        $createKeepIndices = [];
+        $createKeepCols = [];
+        $pendingGenInsert = null;
+        $pendingGenTable = null;
+        $writeBuffer = '';
+
         try {
-            fwrite($pipes[0], "SET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\nSET AUTOCOMMIT=0;\n");
+            @fwrite($pipes[0], "SET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\nSET AUTOCOMMIT=0;\n");
             $fh = fopen($sqlFilePath, 'rb');
             if ($fh) {
-                while (!feof($fh)) {
-                    $chunk = fread($fh, 1024 * 1024);
-                    if ($chunk !== false && $chunk !== '') {
-                        fwrite($pipes[0], $chunk);
+                while (($line = fgets($fh)) !== false) {
+                    $bytesRead += strlen($line);
+
+                    // Deteksi CREATE TABLE untuk mencatat kolom GENERATED ALWAYS AS
+                    if ($inCreateTable !== null) {
+                        $trimmed = ltrim($line);
+                        if (str_starts_with($trimmed, ')')) {
+                            if (count($createKeepIndices) < $createColIdx && !empty($createKeepCols)) {
+                                $generatedTables[$inCreateTable] = [
+                                    'keepIndices' => $createKeepIndices,
+                                    'colList' => '`' . implode('`,`', $createKeepCols) . '`',
+                                ];
+                            }
+                            $inCreateTable = null;
+                        } elseif (preg_match('/^`([^`]+)`\s+/i', $trimmed, $colMatch)) {
+                            if (!str_contains(strtoupper($trimmed), 'GENERATED ALWAYS AS')) {
+                                $createKeepIndices[] = $createColIdx;
+                                $createKeepCols[] = $colMatch[1];
+                            }
+                            $createColIdx++;
+                        }
+                    } elseif (preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`/i', $line, $tblMatch)) {
+                        $inCreateTable = $tblMatch[1];
+                        $createColIdx = 0;
+                        $createKeepIndices = [];
+                        $createKeepCols = [];
+                    }
+
+                    // Tangani INSERT INTO `table` VALUES (...) jika tabel punya generated columns
+                    if ($pendingGenInsert !== null) {
+                        $pendingGenInsert .= $line;
+                        if (str_ends_with(rtrim($line), ';')) {
+                            $meta = $generatedTables[$pendingGenTable];
+                            $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
+                                $pendingGenInsert,
+                                $pendingGenTable,
+                                $meta['keepIndices'],
+                                $meta['colList']
+                            );
+                            $pendingGenInsert = null;
+                            $pendingGenTable = null;
+                        }
+                    } elseif (!empty($generatedTables) && preg_match('/^\s*INSERT\s+INTO\s+`([^`]+)`\s+VALUES\s+/i', $line, $insMatch) && isset($generatedTables[$insMatch[1]])) {
+                        $tName = $insMatch[1];
+                        if (str_ends_with(rtrim($line), ';')) {
+                            $meta = $generatedTables[$tName];
+                            $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
+                                $line,
+                                $tName,
+                                $meta['keepIndices'],
+                                $meta['colList']
+                            );
+                        } else {
+                            $pendingGenInsert = $line;
+                            $pendingGenTable = $tName;
+                        }
+                    } else {
+                        $writeBuffer .= $line;
+                    }
+
+                    if (strlen($writeBuffer) >= 1048576) {
+                        $written = @fwrite($pipes[0], $writeBuffer);
+                        $writeBuffer = '';
+                        if ($written === false || $written === 0) {
+                            $pipeError = true;
+                            break;
+                        }
+                        $pct = 40 + (int) round(($bytesRead / $totalBytes) * 58);
+                        if ($pct > $lastReportedPct) {
+                            $lastReportedPct = min(98, $pct);
+                            $sentText = $this->formatBytes($bytesRead);
+                            $this->writeRestoreProgress(
+                                $restoreId,
+                                'restoring',
+                                $lastReportedPct,
+                                "Memulihkan via MySQL CLI: {$sentText} / {$totalText}"
+                            );
+                        }
                     }
                 }
                 fclose($fh);
             }
-            fwrite($pipes[0], "\nCOMMIT;\nSET AUTOCOMMIT=1;\nSET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n");
-            fclose($pipes[0]);
+
+            if ($pendingGenInsert !== null && !$pipeError) {
+                $meta = $generatedTables[$pendingGenTable];
+                $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
+                    $pendingGenInsert,
+                    $pendingGenTable,
+                    $meta['keepIndices'],
+                    $meta['colList']
+                );
+            }
+            if ($writeBuffer !== '' && !$pipeError) {
+                $written = @fwrite($pipes[0], $writeBuffer);
+                if ($written === false || $written === 0) {
+                    $pipeError = true;
+                }
+                $writeBuffer = '';
+            }
+
+            if (!$pipeError) {
+                @fwrite($pipes[0], "\nCOMMIT;\nSET AUTOCOMMIT=1;\nSET UNIQUE_CHECKS=1;\nSET FOREIGN_KEY_CHECKS=1;\n");
+            }
+            @fclose($pipes[0]);
 
             stream_get_contents($pipes[1]);
-            fclose($pipes[1]);
+            @fclose($pipes[1]);
             $stderr = trim((string) stream_get_contents($pipes[2]));
-            fclose($pipes[2]);
+            @fclose($pipes[2]);
 
             $exitCode = proc_close($proc);
-            if ($exitCode !== 0) {
-                Log::warning('Native mysql CLI restore failed (fallback ke PHP): ' . $stderr);
-                return false;
+            if ($exitCode !== 0 || $pipeError) {
+                $errMsg = $stderr !== '' ? $stderr : 'Proses MySQL CLI terhenti sebelum selesai.';
+                throw new \RuntimeException('MySQL CLI error: ' . $errMsg);
             }
 
             return true;
+        } catch (\RuntimeException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::warning('Native mysql CLI restore exception (fallback ke PHP): ' . $e->getMessage());
             return false;
@@ -332,13 +608,111 @@ class BackupController extends Controller
     }
 
     /**
+     * Hapus nilai kolom generated dari statement `INSERT INTO table VALUES (...)`
+     * agar file backup lama tetap dapat di-restore tanpa MySQL Error 3105.
+     */
+    protected function stripGeneratedColumnsFromInsert(string $sql, string $tableName, array $keepIndices, string $colListSql): string
+    {
+        if (!preg_match('/^\s*INSERT\s+INTO\s+`' . preg_quote($tableName, '/') . '`\s+VALUES\s+/i', $sql, $match)) {
+            return $sql;
+        }
+
+        $len = strlen($sql);
+        $i = strlen($match[0]);
+        $out = "INSERT INTO `{$tableName}` ({$colListSql}) VALUES ";
+        $keepLookup = array_flip($keepIndices);
+        $firstTuple = true;
+
+        while ($i < $len) {
+            while ($i < $len && ($sql[$i] === ' ' || $sql[$i] === "\t" || $sql[$i] === ',' || $sql[$i] === "\r" || $sql[$i] === "\n")) {
+                $i++;
+            }
+            if ($i >= $len || $sql[$i] === ';') {
+                break;
+            }
+            if ($sql[$i] !== '(') {
+                return $sql;
+            }
+
+            $i++;
+            $colIdx = 0;
+            $keptValues = [];
+            $valStart = $i;
+            $inString = false;
+            $parenDepth = 0;
+
+            while ($i < $len) {
+                $ch = $sql[$i];
+                if ($inString) {
+                    if ($ch === '\\') {
+                        $i += 2;
+                        continue;
+                    }
+                    if ($ch === "'") {
+                        if ($i + 1 < $len && $sql[$i + 1] === "'") {
+                            $i += 2;
+                            continue;
+                        }
+                        $inString = false;
+                    }
+                    $i++;
+                    continue;
+                }
+
+                if ($ch === "'") {
+                    $inString = true;
+                    $i++;
+                    continue;
+                }
+                if ($ch === '(') {
+                    $parenDepth++;
+                    $i++;
+                    continue;
+                }
+                if ($ch === ')' && $parenDepth > 0) {
+                    $parenDepth--;
+                    $i++;
+                    continue;
+                }
+
+                if ($parenDepth === 0 && ($ch === ',' || $ch === ')')) {
+                    if (isset($keepLookup[$colIdx])) {
+                        $keptValues[] = substr($sql, $valStart, $i - $valStart);
+                    }
+                    $colIdx++;
+                    $i++;
+                    $valStart = $i;
+                    if ($ch === ')') {
+                        break;
+                    }
+                    continue;
+                }
+                $i++;
+            }
+
+            if (!$firstTuple) {
+                $out .= ',';
+            }
+            $out .= '(' . implode(',', $keptValues) . ')';
+            $firstTuple = false;
+        }
+
+        return $out . ";\n";
+    }
+
+    /**
      * Fallback restore via PHP PDO yang sudah dioptimasi (AUTOCOMMIT=0, UNIQUE_CHECKS=0, batch COMMIT).
      */
-    protected function restoreDatabaseViaPhp(string $sqlFilePath): void
+    protected function restoreDatabaseViaPhp(string $sqlFilePath, ?string $restoreId = null): void
     {
+        DB::disableQueryLog();
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         DB::statement('SET UNIQUE_CHECKS=0;');
         DB::statement('SET AUTOCOMMIT=0;');
+
+        $totalBytes = max(1, (int) @filesize($sqlFilePath));
+        $totalText = $this->formatBytes($totalBytes);
+        $lastReportedPct = 40;
 
         $handle = fopen($sqlFilePath, 'r');
         if ($handle) {
@@ -357,6 +731,18 @@ class BackupController extends Controller
                     if ($execCount >= 200) {
                         DB::statement('COMMIT;');
                         $execCount = 0;
+                        $pos = (int) ftell($handle);
+                        $pct = 40 + (int) round(($pos / $totalBytes) * 58);
+                        if ($pct > $lastReportedPct) {
+                            $lastReportedPct = min(98, $pct);
+                            $sentText = $this->formatBytes($pos);
+                            $this->writeRestoreProgress(
+                                $restoreId,
+                                'restoring',
+                                $lastReportedPct,
+                                "Memulihkan via PHP streaming: {$sentText} / {$totalText}"
+                            );
+                        }
                     }
                 }
             }
@@ -612,14 +998,32 @@ class BackupController extends Controller
             fwrite($handle, $createSql . ";\n\n");
 
             fwrite($handle, "-- Data dumping for `{$tableName}`\n");
-            
+
+            // Kecualikan generated columns agar tidak memicu MySQL Error 3105 saat restore
+            $columnsInfo = DB::select("SHOW COLUMNS FROM `{$tableName}`");
+            $insertCols = [];
+            foreach ($columnsInfo as $colInfo) {
+                $extra = strtoupper((string) ($colInfo->Extra ?? ''));
+                if (!str_contains($extra, 'GENERATED')) {
+                    $insertCols[] = $colInfo->Field;
+                }
+            }
+
+            if (empty($insertCols)) {
+                fwrite($handle, "\n");
+                continue;
+            }
+
+            $colListSql = '`' . implode('`,`', $insertCols) . '`';
             $pdo = DB::connection()->getPdo();
             $batch = [];
             $batchCount = 0;
 
-            foreach (DB::table($tableName)->cursor() as $row) {
+            foreach (DB::table($tableName)->select($insertCols)->cursor() as $row) {
+                $rowArr = (array) $row;
                 $rowVals = [];
-                foreach ((array)$row as $val) {
+                foreach ($insertCols as $colName) {
+                    $val = $rowArr[$colName] ?? null;
                     if (is_null($val)) {
                         $rowVals[] = 'NULL';
                     } else {
@@ -630,14 +1034,14 @@ class BackupController extends Controller
                 $batchCount++;
 
                 if ($batchCount >= 200) {
-                    fwrite($handle, "INSERT INTO `{$tableName}` VALUES " . implode(',', $batch) . ";\n");
+                    fwrite($handle, "INSERT INTO `{$tableName}` ({$colListSql}) VALUES " . implode(',', $batch) . ";\n");
                     $batch = [];
                     $batchCount = 0;
                 }
             }
 
             if ($batchCount > 0) {
-                fwrite($handle, "INSERT INTO `{$tableName}` VALUES " . implode(',', $batch) . ";\n");
+                fwrite($handle, "INSERT INTO `{$tableName}` ({$colListSql}) VALUES " . implode(',', $batch) . ";\n");
             }
 
             fwrite($handle, "\n");

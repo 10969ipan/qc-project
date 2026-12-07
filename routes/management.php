@@ -77,9 +77,11 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(['role:admin,superadmin,administrator,manager'])->prefix('backup')->name('backup.')->group(function () {
             Route::get('/', [BackupController::class, 'index'])->name('index');
             Route::post('/full', [BackupController::class, 'createFullBackup'])->name('full');
+            Route::get('/backup-progress/{backupId}', [BackupController::class, 'backupProgress'])->name('backup-progress');
             Route::get('/download/{filename}', [BackupController::class, 'downloadBackup'])->name('download');
             Route::delete('/{filename}', [BackupController::class, 'deleteBackup'])->name('delete');
             Route::post('/restore-full', [BackupController::class, 'restoreFullBackup'])->name('restore-full');
+            Route::get('/restore-progress/{restoreId}', [BackupController::class, 'restoreProgress'])->name('restore-progress');
             Route::get('/export-module/{module}', [BackupController::class, 'exportModuleData'])->name('export-module');
             Route::post('/import-module', [BackupController::class, 'importModuleData'])->name('import-module');
         });
