@@ -150,7 +150,7 @@ class CrossCutChecksheetController extends Controller
         if (in_array(auth()->user()->role, ['manager', 'asst_manager'])) {
             abort(403, 'Unauthorized action. Managers can only perform approvals.');
         }
-        $query = Item::byCategory(['Cross Cut Plating', 'Cross Cut Painting'])->orderBy('name');
+        $query = Item::byCategory('Cross Cut Plating')->orderBy('name');
 
         // Filter items based on plant context
         $user = auth()->user();
@@ -158,14 +158,24 @@ class CrossCutChecksheetController extends Controller
         // Roles that can switch between plants via request parameter
         $canSwitchPlants = ['admin', 'supervisor', 'supervisor_plating', 'manager', 'manager_qc', 'manager_plating', 'kashift', 'asst_manager'];
 
+        $plant = null;
         if (in_array($user->role, $canSwitchPlants)) {
-            // These roles can filter by request plant parameter
-            if ($request->has('plant')) {
-                $query->where('plant_id', \App\Models\Plant::resolveId($request->query('plant')));
+            $plantParam = $request->query('plant');
+            if ($plantParam && $plantParam !== 'total' && $plantParam !== 'all') {
+                $plant = \App\Models\Plant::resolveId($plantParam);
+            } elseif (!$plantParam) {
+                $totalPlantId = \App\Models\Plant::resolveId('total');
+                if ($user->plant_id && $user->plant_id !== $totalPlantId) {
+                    $plant = $user->plant_id;
+                }
             }
         } else {
             // Inspector: strictly follow user's assigned plant_id
-            $query->where('plant_id', $user->plant_id);
+            $plant = $user->plant_id;
+        }
+
+        if ($plant) {
+            $query->where('plant_id', $plant);
         }
 
         $items = $query->get();
@@ -174,7 +184,7 @@ class CrossCutChecksheetController extends Controller
         $defaultDate = ShiftHelper::getProductionDate($now);
         $defaultShift = ShiftHelper::getShift($now);
 
-        $plant = \App\Models\Plant::resolveId($request->query('plant') ?? $user->plant_id);
+        $plant = $plant ?? \App\Models\Plant::resolveId($request->query('plant') ?? $user->plant_id);
         $nextProcesses = \App\Models\NextProcess::where('plant_id', $plant)
             ->where('module', 'cross_cut')
             ->where('is_active', true)
@@ -486,10 +496,17 @@ class CrossCutChecksheetController extends Controller
         }
         $checksheet = $query->findOrFail($id);
 
-        $items = Item::byCategory(['Cross Cut Plating', 'Cross Cut Painting'])
+        $items = Item::byCategory('Cross Cut Plating')
             ->where('plant_id', $checksheet->plant_id)
             ->orderBy('name')
             ->get();
+
+        if ($checksheet->item_id && !$items->contains('id', $checksheet->item_id)) {
+            $currentItem = Item::withoutGlobalScope('plant')->find($checksheet->item_id);
+            if ($currentItem) {
+                $items->push($currentItem);
+            }
+        }
 
         $nextProcesses = \App\Models\NextProcess::where('plant_id', $checksheet->plant_id)
             ->where('module', 'cross_cut')
