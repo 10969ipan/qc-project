@@ -269,20 +269,78 @@
         <!-- Action Bar Sleek with Filters -->
         <form action="{{ route('kakotora.index') }}" method="GET"
             class="d-flex flex-wrap align-items-end bg-white p-2 rounded mb-3 border"
-            style="gap: 8px; overflow-x: auto; white-space: nowrap; border-color: #e2e8f0 !important;" id="filterFormKakotora">
+            style="gap: 8px; border-color: #e2e8f0 !important;" id="filterFormKakotora">
             <input type="hidden" name="plant" value="{{ $plant }}">
             
-            <!-- 1. Field: Search (Part Name, Part No, Model) -->
+            <!-- 1. Field: Search (General) -->
             <div class="d-flex flex-column align-items-start">
                 <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Search</label>
                 <input type="text" name="search" class="form-control form-control-sm no-autoupper" 
-                    placeholder="Type to search..." value="{{ request('search') }}" style="width: 220px;">
+                    placeholder="Type to search..." value="{{ request('search') }}" style="width: 170px;">
             </div>
 
-            <!-- 2. Field: Claim -->
+            <!-- 2. Field: Unified Date Range (Entry Date / Issue Date) -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Date</label>
+                <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
+                    <select name="date_type" id="filterKakotoraDateType" class="border-0 font-weight-bold text-dark"
+                        style="width: 96px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
+                        title="Filter by Entry Date or Issue Date">
+                        <option value="entry" {{ request('date_type') !== 'issue' ? 'selected' : '' }}>Entry Date</option>
+                        <option value="issue" {{ request('date_type') === 'issue' ? 'selected' : '' }}>Issue Date</option>
+                    </select>
+                    <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                    <input type="date" name="start_date" id="kakotora_start_date" class="form-control form-control-sm border-0 shadow-none"
+                        style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('start_date') }}" title="Start Date">
+                    <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">to</span>
+                    <input type="date" name="end_date" id="kakotora_end_date" class="form-control form-control-sm border-0 shadow-none"
+                        style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('end_date') }}" title="End Date">
+                </div>
+            </div>
+
+            <!-- 3. Field: Process (Autocomplete with Yellow Highlight) -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Process</label>
+                <div style="width: 135px;" class="custom-filter-wrapper">
+                    <select name="process" id="filterProcessKakotora" class="form-control form-control-sm d-none">
+                        <option value="">All Processes</option>
+                        @foreach($processes as $proc)
+                            <option value="{{ $proc }}" {{ request('process') == $proc ? 'selected' : '' }}>{{ $proc }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- 4. Field: Problem (Autocomplete with Yellow Highlight) -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Problem</label>
+                <div style="width: 155px;" class="custom-filter-wrapper">
+                    <select name="problem" id="filterProblemKakotora" class="form-control form-control-sm d-none">
+                        <option value="">All Problems</option>
+                        @foreach($problems as $prob)
+                            <option value="{{ $prob }}" {{ request('problem') == $prob ? 'selected' : '' }}>{{ $prob }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- 5. Field: Model (Autocomplete with Yellow Highlight) -->
+            <div class="d-flex flex-column align-items-start">
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Model</label>
+                <div style="width: 135px;" class="custom-filter-wrapper">
+                    <select name="model" id="filterModelKakotora" class="form-control form-control-sm d-none">
+                        <option value="">All Models</option>
+                        @foreach($models as $mdl)
+                            <option value="{{ $mdl }}" {{ request('model') == $mdl ? 'selected' : '' }}>{{ $mdl }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- 6. Field: Claim -->
             <div class="d-flex flex-column align-items-start">
                 <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Claim</label>
-                <select name="category_claim" class="form-control form-control-sm" style="width: 140px;">
+                <select name="category_claim" class="form-control form-control-sm" style="width: 110px;">
                     <option value="">All Claims</option>
                     @foreach($claims as $c)
                         <option value="{{ $c }}" {{ request('category_claim') == $c ? 'selected' : '' }}>{{ $c }}</option>
@@ -290,10 +348,10 @@
                 </select>
             </div>
 
-            <!-- 3. Field: Status -->
+            <!-- 7. Field: Status -->
             <div class="d-flex flex-column align-items-start">
                 <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Status</label>
-                <select name="status" class="form-control form-control-sm" style="width: 130px;">
+                <select name="status" class="form-control form-control-sm" style="width: 110px;">
                     <option value="">All Statuses</option>
                     @foreach($statuses as $s)
                         <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ $s }}</option>
@@ -301,8 +359,15 @@
                 </select>
             </div>
 
+            <!-- Reset Button -->
+            <div class="d-flex align-items-center ml-2" style="align-self: center;">
+                <button type="button" id="btnResetKakotora" class="btn btn-secondary btn-sm shadow-sm rounded-pill px-2 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 26px;" title="Reset Filters">
+                    <i class="fas fa-undo fa-sm mr-1"></i> Reset
+                </button>
+            </div>
+
             <!-- Right Action Buttons (Print & Add Data) -->
-            <div class="ml-auto d-flex align-items-center" style="gap: 5px; align-self: flex-end;">
+            <div class="ml-auto d-flex align-items-center" style="gap: 5px; align-self: center;">
                 <button type="button" id="btnCetakKakotora" data-print-url="{{ route('kakotora.print') }}" class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Print Kakotora Database" style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
                     <i class="fas fa-print fa-sm mr-1"></i> Print
                 </button>
@@ -313,8 +378,8 @@
 
             <style>
                 #filterFormKakotora label { white-space: nowrap; }
-                #filterFormKakotora input.form-control-sm,
-                #filterFormKakotora select.form-control-sm {
+                #filterFormKakotora input.form-control-sm:not(.border-0),
+                #filterFormKakotora select.form-control-sm:not(.border-0) {
                     height: 26px !important;
                     font-size: 0.68rem !important;
                     padding: 2px 8px !important;
@@ -322,6 +387,16 @@
                     border-radius: 4px !important;
                     box-shadow: none !important;
                 }
+                .custom-filter-wrapper .ips-wrapper { margin-bottom: 0 !important; }
+                .custom-filter-wrapper .ips-input {
+                    padding: 2px 20px 2px 8px !important;
+                    font-size: 0.68rem !important;
+                    border: 1px solid #cbd5e1 !important;
+                    border-radius: 4px !important;
+                    box-shadow: none !important;
+                    height: 26px !important;
+                }
+                .custom-filter-wrapper .ips-clear { right: 6px; font-size: 12px; }
             </style>
         </form>
 
@@ -1756,7 +1831,8 @@
                 }
             });
 
-            // Prevent form submit on Enter key press on search input
+            window.kakotoraTable = table;
+            window.kakotoraColOffset = colOffset;
             $('#filterFormKakotora input[name="search"]').on('keypress', function (e) {
                 if (e.which == 13) {
                     e.preventDefault();
@@ -2548,6 +2624,8 @@
     <script src="{{ asset('js/kakotora/issue-evidences.js') }}?v={{ filemtime(public_path('js/kakotora/issue-evidences.js')) }}"></script>
     <script src="{{ asset('js/kakotora/rte.js') }}?v={{ filemtime(public_path('js/kakotora/rte.js')) }}"></script>
     <script src="{{ asset('js/kakotora/validation.js') }}?v={{ filemtime(public_path('js/kakotora/validation.js')) }}"></script>
+    <script src="{{ asset('js/vendor/item-search.js') }}?v=1.4"></script>
+    <script src="{{ asset('js/kakotora/filters.js') }}?v={{ filemtime(public_path('js/kakotora/filters.js')) }}"></script>
 @endpush
 
 

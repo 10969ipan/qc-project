@@ -30,10 +30,12 @@ class KakotoraController extends Controller
         $dbStatuses = Kakotora::where('plant', $plant)->whereNotNull('status')->where('status', '!=', '')->distinct()->pluck('status');
         $statuses = collect(['Open', 'Closed', 'On Progress'])->merge($dbStatuses)->unique()->values();
         $problems = KakotoraProblem::where('plant', $plant)->orderBy('name')->pluck('name');
+        $processes = $kakotoras->pluck('process')->map(fn($v) => trim((string) $v))->filter()->unique()->sort()->values();
+        $models = $kakotoras->pluck('model')->map(fn($v) => trim((string) $v))->filter()->unique()->sort()->values();
         
         $similarParts = \App\Models\Item::withoutGlobalScope('plant')->select('name', 'part_number')->distinct()->orderBy('name')->get();
 
-        return view('kakotora.index', compact('kakotoras', 'plant', 'claims', 'statuses', 'problems', 'similarParts'));
+        return view('kakotora.index', compact('kakotoras', 'plant', 'claims', 'statuses', 'problems', 'processes', 'models', 'similarParts'));
     }
 
     public function print(Request $request)
@@ -84,11 +86,36 @@ class KakotoraController extends Controller
             $query->where('status', $request->status);
         }
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('date', '>=', $request->start_date);
+        if ($request->filled('process')) {
+            $query->where('process', 'like', '%' . $request->process . '%');
         }
-        if ($request->filled('end_date')) {
-            $query->whereDate('date', '<=', $request->end_date);
+
+        if ($request->filled('problem')) {
+            $query->where('problem', 'like', '%' . $request->problem . '%');
+        }
+
+        if ($request->filled('model')) {
+            $query->where('model', 'like', '%' . $request->model . '%');
+        }
+
+        if ($request->filled('start_date') || $request->filled('end_date')) {
+            if ($request->input('date_type') === 'issue') {
+                $query->whereHas('issues', function ($q) use ($request) {
+                    if ($request->filled('start_date')) {
+                        $q->whereDate('issue_date', '>=', $request->start_date);
+                    }
+                    if ($request->filled('end_date')) {
+                        $q->whereDate('issue_date', '<=', $request->end_date);
+                    }
+                });
+            } else {
+                if ($request->filled('start_date')) {
+                    $query->whereDate('date', '>=', $request->start_date);
+                }
+                if ($request->filled('end_date')) {
+                    $query->whereDate('date', '<=', $request->end_date);
+                }
+            }
         }
 
         $kakotoras = $query->orderBy('date', 'desc')->get();
