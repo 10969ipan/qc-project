@@ -80,7 +80,7 @@
                 '<span class="text-truncate small font-weight-bold text-gray-700" title="' + escapeHtml(formFileName) + '"><i class="fas fa-file-pdf text-danger mr-1"></i> ' + escapeHtml(formFileName) + '</span>' +
                 '<div class="d-flex align-items-center ml-2" style="gap:4px;">' +
                 '<button type="button" class="btn btn-info btn-sm view-pdf-btn-kakotora" data-src="' + escapeHtml(meta.form_analysis_url) + '" style="font-size:0.72rem; padding:2px 8px;">View</button>' +
-                '<button type="button" class="btn btn-danger btn-sm btn-mark-delete-issue-file" data-target="form" style="font-size:0.72rem; padding:2px 8px;">Hapus</button>' +
+                '<button type="button" class="btn btn-danger btn-sm btn-mark-delete-issue-file" data-target="form" style="font-size:0.72rem; padding:2px 8px;">Delete</button>' +
                 '</div>' +
                 '</div>' +
                 '</div>';
@@ -95,7 +95,7 @@
                 '<span class="text-truncate small font-weight-bold text-gray-700" title="' + escapeHtml(fotoFileName) + '"><i class="fas fa-image text-info mr-1"></i> ' + escapeHtml(fotoFileName) + '</span>' +
                 '<div class="d-flex align-items-center ml-2" style="gap:4px;">' +
                 '<button type="button" class="btn btn-info btn-sm view-foto-btn-kakotora" data-src="' + escapeHtml(meta.foto_url) + '" style="font-size:0.72rem; padding:2px 8px;">View</button>' +
-                '<button type="button" class="btn btn-danger btn-sm btn-mark-delete-issue-file" data-target="foto" style="font-size:0.72rem; padding:2px 8px;">Hapus</button>' +
+                '<button type="button" class="btn btn-danger btn-sm btn-mark-delete-issue-file" data-target="foto" style="font-size:0.72rem; padding:2px 8px;">Delete</button>' +
                 '</div>' +
                 '</div>' +
                 '</div>';
@@ -121,15 +121,15 @@
             '<i class="fas fa-file-pdf text-danger mr-1"></i> Report <small class="text-muted">(Issue ' + escapeHtml(displayVal) + ')</small>' +
             '</label>' +
             '<input type="file" name="issue_items[' + idx + '][form_analysis]" class="form-control-file form-control-sm border-0 shadow-sm issue-form-analysis-input" data-has-file="' + hasForm + '" accept=".pptx,.xlsx,.doc,.docx,.pdf" style="background:#fff;">' +
-            '<small class="text-muted text-xs d-block mt-1">Upload file report. Max 10MB (pptx, xlsx, doc, pdf).</small>' +
+            '<small class="text-muted text-xs d-block mt-1">Upload report file. Max 10MB (pptx, xlsx, doc, pdf).</small>' +
             formPreviewHtml +
             '</div>' +
             '<div>' +
             '<label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">' +
-            '<i class="fas fa-image text-info mr-1"></i> Foto <small class="text-muted">(Issue ' + escapeHtml(displayVal) + ')</small>' +
+            '<i class="fas fa-image text-info mr-1"></i> Photo <small class="text-muted">(Issue ' + escapeHtml(displayVal) + ')</small>' +
             '</label>' +
             '<input type="file" name="issue_items[' + idx + '][foto]" class="form-control-file form-control-sm border-0 shadow-sm issue-foto-input" data-has-file="' + hasFoto + '" accept="image/*" style="background:#fff;">' +
-            '<small class="text-muted text-xs d-block mt-1">Upload foto. Max 5MB (jpeg, png, jpg, gif).</small>' +
+            '<small class="text-muted text-xs d-block mt-1">Upload photo. Max 5MB (jpeg, png, jpg, gif).</small>' +
             fotoPreviewHtml +
             '</div>' +
             '</div>';
@@ -162,7 +162,7 @@
             addIssueDateElement(prefix, val);
             input.value = '';
         } else {
-            Swal.fire('Peringatan', 'Pilih tanggal terlebih dahulu!', 'warning');
+            Swal.fire('Warning', 'Please select a date first!', 'warning');
         }
     }
 
@@ -183,8 +183,8 @@
                 inputEl.value = '';
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Format File Tidak Valid',
-                    text: 'Format file ' + label + ' tidak sesuai. Format yang diperbolehkan: ' + allowedExts.join(', ') + '.'
+                    title: 'Invalid File Format',
+                    text: 'Invalid ' + label + ' file format. Allowed formats: ' + allowedExts.join(', ') + '.'
                 });
                 return false;
             }
@@ -196,8 +196,8 @@
             inputEl.value = '';
             Swal.fire({
                 icon: 'warning',
-                title: 'Ukuran File Melebihi Batas',
-                text: 'Ukuran file ' + label + ' (' + sizeMB + ' MB) melebihi batas maksimal ' + maxMB + ' MB.'
+                title: 'File Size Exceeds Limit',
+                text: label + ' file size (' + sizeMB + ' MB) exceeds the maximum limit of ' + maxMB + ' MB.'
             });
             return false;
         }
@@ -225,7 +225,7 @@
                     // Fallback to original file if compression fails
                 }
             }
-            validateIssueFile(inputEl, 5, 'Foto', ['jpeg', 'jpg', 'png', 'gif']);
+            validateIssueFile(inputEl, 5, 'Photo', ['jpeg', 'jpg', 'png', 'gif']);
         });
         // Clear evidence container when Add/Edit Modal closes
         $('#modalTambahKakotora').on('hidden.bs.modal', function () {

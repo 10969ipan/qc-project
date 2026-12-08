@@ -18,22 +18,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const targetLabel = (targetPlant || '').toUpperCase();
 
         Swal.fire({
-            title: 'Konfirmasi Pindah Plant',
-            text: 'Apakah Anda yakin ingin memindahkan ' + selectedIds.length + ' data terpilih ke plant ' + targetLabel + '?',
+            title: 'Confirm Move Plant',
+            text: 'Are you sure you want to move ' + selectedIds.length + ' selected record(s) to ' + targetLabel + '?',
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#4e73df',
             cancelButtonColor: '#858796',
-            confirmButtonText: 'Ya, Pindahkan!',
-            cancelButtonText: 'Batal'
+            confirmButtonText: 'Yes, Move!',
+            cancelButtonText: 'Cancel'
         }).then(function (result) {
             if (!result.isConfirmed) {
                 return;
             }
 
             Swal.fire({
-                title: 'Memindahkan Data...',
-                html: 'Mohon tunggu sebentar',
+                title: 'Moving Data...',
+                html: 'Please wait a moment',
                 allowOutsideClick: false,
                 didOpen: function () {
                     Swal.showLoading();
@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (response.success) {
                         Swal.fire({
                             icon: 'success',
-                            title: 'Berhasil!',
+                            title: 'Success!',
                             text: response.message,
                             timer: 1500,
                             showConfirmButton: false
@@ -65,13 +65,13 @@ document.addEventListener('DOMContentLoaded', function () {
                             }
                         });
                     } else {
-                        Swal.fire('Gagal!', response.message || 'Gagal memindahkan data.', 'error');
+                        Swal.fire('Failed!', response.message || 'Failed to move data.', 'error');
                     }
                 },
                 error: function (xhr) {
                     const msg = xhr.responseJSON && xhr.responseJSON.message
                         ? xhr.responseJSON.message
-                        : 'Terjadi kesalahan sistem.';
+                        : 'A system error occurred.';
                     Swal.fire('Error!', msg, 'error');
                 }
             });

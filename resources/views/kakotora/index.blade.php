@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Data Kakotora')
+@section('title', 'Kakotora Database')
 
 @section('content')
 <style>
@@ -232,28 +232,28 @@
                 </td>
                 <td style="border:1px solid #dee2e6; border-left:none; padding:5px 8px; text-align:center; vertical-align:middle;">
                     <h1 class="mb-0 font-weight-bold text-uppercase text-gray-800" style="font-size:0.85rem; letter-spacing:0.3px;">
-                        DATABASE KAKOTORA - {{ strtoupper($plantCode) }}
+                        KAKOTORA DATABASE - {{ strtoupper($plantCode) }}
                     </h1>
                 </td>
                 <td style="width:1px; border:1px solid #dee2e6; border-left:none; padding:4px 8px; vertical-align:middle; white-space:nowrap;">
                     <table style="border-collapse:collapse; font-size:0.68rem;">
                         <tr>
-                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">No. Dokumen</td>
+                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Doc. No.</td>
                             <td style="padding:1px 2px;">:</td>
                             <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['no_dokumen'] }}</td>
                         </tr>
                         <tr>
-                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Tgl. Terbit</td>
+                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Issue Date</td>
                             <td style="padding:1px 2px;">:</td>
                             <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['tgl_terbit'] }}</td>
                         </tr>
                         <tr>
-                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Revisi / Tgl</td>
+                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Rev. / Date</td>
                             <td style="padding:1px 2px;">:</td>
                             <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['revisi'] }}</td>
                         </tr>
                         <tr>
-                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Halaman</td>
+                            <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Page</td>
                             <td style="padding:1px 2px;">:</td>
                             <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['halaman'] }}</td>
                         </tr>
@@ -272,18 +272,18 @@
             style="gap: 8px; overflow-x: auto; white-space: nowrap; border-color: #e2e8f0 !important;" id="filterFormKakotora">
             <input type="hidden" name="plant" value="{{ $plant }}">
             
-            <!-- 1. Field: Cari (Part Name, Part No, Model) -->
+            <!-- 1. Field: Search (Part Name, Part No, Model) -->
             <div class="d-flex flex-column align-items-start">
-                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Cari</label>
+                <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Search</label>
                 <input type="text" name="search" class="form-control form-control-sm no-autoupper" 
-                    placeholder="Ketik untuk mencari..." value="{{ request('search') }}" style="width: 220px;">
+                    placeholder="Type to search..." value="{{ request('search') }}" style="width: 220px;">
             </div>
 
             <!-- 2. Field: Claim -->
             <div class="d-flex flex-column align-items-start">
                 <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Claim</label>
                 <select name="category_claim" class="form-control form-control-sm" style="width: 140px;">
-                    <option value="">Semua Claim</option>
+                    <option value="">All Claims</option>
                     @foreach($claims as $c)
                         <option value="{{ $c }}" {{ request('category_claim') == $c ? 'selected' : '' }}>{{ $c }}</option>
                     @endforeach
@@ -294,20 +294,20 @@
             <div class="d-flex flex-column align-items-start">
                 <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Status</label>
                 <select name="status" class="form-control form-control-sm" style="width: 130px;">
-                    <option value="">Semua Status</option>
+                    <option value="">All Statuses</option>
                     @foreach($statuses as $s)
                         <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ $s }}</option>
                     @endforeach
                 </select>
             </div>
 
-            <!-- Tombol Aksi Kanan (Cetak & Tambah Data) -->
+            <!-- Right Action Buttons (Print & Add Data) -->
             <div class="ml-auto d-flex align-items-center" style="gap: 5px; align-self: flex-end;">
-                <button type="button" id="btnCetakKakotora" data-print-url="{{ route('kakotora.print') }}" class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Cetak Database Kakotora" style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
-                    <i class="fas fa-print fa-sm mr-1"></i> Cetak
+                <button type="button" id="btnCetakKakotora" data-print-url="{{ route('kakotora.print') }}" class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader d-flex align-items-center" title="Print Kakotora Database" style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
+                    <i class="fas fa-print fa-sm mr-1"></i> Print
                 </button>
                 <button type="button" class="btn btn-primary btn-sm shadow-sm rounded-pill px-3 py-1 d-flex align-items-center" style="font-size: 0.68rem; height: 26px;" data-toggle="modal" data-target="#modalTambahKakotora">
-                    <i class="fas fa-plus fa-sm mr-1"></i> Tambah Data
+                    <i class="fas fa-plus fa-sm mr-1"></i> Add Data
                 </button>
             </div>
 
@@ -330,7 +330,7 @@
             <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
                 <span class="sr-only">Loading...</span>
             </div>
-            <h6 class="text-muted font-weight-bold">Memuat Data Kakotora...</h6>
+            <h6 class="text-muted font-weight-bold">Loading Kakotora Data...</h6>
         </div>
 
         <!-- Table Container (Hidden until initialized) -->
@@ -341,7 +341,7 @@
                         @if($canMovePlant)
                             <th rowspan="2" width="40" class="text-center align-middle" style="width: 50px;">
                                 <div class="d-flex flex-column align-items-center justify-content-center">
-                                    <span style="font-size: 10px; margin-bottom: 5px; white-space: nowrap;">Semua (<span id="checkedCountDisplay">0</span>)</span>
+                                    <span style="font-size: 10px; margin-bottom: 5px; white-space: nowrap;">All (<span id="checkedCountDisplay">0</span>)</span>
                                     <div class="custom-control custom-checkbox">
                                         <input type="checkbox" class="custom-control-input" id="checkAllRows">
                                         <label class="custom-control-label" for="checkAllRows" style="cursor:pointer;"></label>
@@ -351,8 +351,8 @@
                         @endif
                         <th rowspan="2" width="40" class="align-middle">NO</th>
                         <th rowspan="2" width="50" class="text-center align-middle">DETAIL</th>
-                        <th rowspan="2" class="align-middle">TANGGAL ENTRY</th>
-                        <th rowspan="2" class="align-middle">NO REGISTRASI</th>
+                        <th rowspan="2" class="align-middle">ENTRY DATE</th>
+                        <th rowspan="2" class="align-middle">REG. NO.</th>
                         <th rowspan="2" class="align-middle">ISSUE DATE</th>
                         <th rowspan="2" class="align-middle">NO. REVMODEL</th>
                         <th rowspan="2" class="align-middle">FAMILY</th>
@@ -366,7 +366,7 @@
                         <th rowspan="2" class="d-none align-middle">SIMILAR PART</th>
                         <th rowspan="2" class="align-middle">SECTION</th>
                         <th rowspan="2" class="d-none align-middle">PROBLEM</th>
-                        <th rowspan="2" class="align-middle">PROSES</th>
+                        <th rowspan="2" class="align-middle">PROCESS</th>
                         <th rowspan="2" class="d-none align-middle">CAUSE</th>
                         <th rowspan="2" class="d-none align-middle">COUNTERMEASURE</th>
                         <th rowspan="2" class="align-middle">PIC</th>
@@ -377,7 +377,7 @@
                         <th rowspan="2" width="100" class="align-middle">ACTION</th>
                     </tr>
                     <tr>
-                        <th class="text-center align-middle">FOTO</th>
+                        <th class="text-center align-middle">PHOTO</th>
                         <th class="text-center align-middle">REPORT</th>
                     </tr>
                 </thead>
@@ -448,7 +448,7 @@
                                             <div class="d-inline-flex flex-column" style="gap: 3px;">
                                                 @foreach ($issuesCollection as $iss)
                                                     @php
-                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'Lihat Foto';
+                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'View Photo';
                                                     @endphp
                                                     <div class="d-flex align-items-center justify-content-center" style="min-height: 24px;">
                                                         @if ($iss->foto_path)
@@ -473,7 +473,7 @@
                                         @elseif ($item->foto_path)
                                             @php
                                                 $fotoName = \App\Models\Kakotora::displayFileName($item->foto_path);
-                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'Lihat Foto';
+                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'View Photo';
                                             @endphp
                                             <div class="d-inline-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
                                                 <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-foto-btn-kakotora"
@@ -495,7 +495,7 @@
                                             <div class="d-inline-flex flex-column" style="gap: 3px;">
                                                 @foreach ($issuesCollection as $iss)
                                                     @php
-                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'Lihat Report';
+                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'View Report';
                                                     @endphp
                                                     <div class="d-flex align-items-center justify-content-center" style="min-height: 24px;">
                                                         @if ($iss->form_analysis_path)
@@ -524,7 +524,7 @@
                                             @php
                                                 $reportName = \App\Models\Kakotora::displayFileName($item->form_analysis_path);
                                                 $fileMeta = \App\Models\Kakotora::fileIconMeta($item->form_analysis_path);
-                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'Lihat Report';
+                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'View Report';
                                             @endphp
                                             <div class="d-inline-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
                                                 <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-pdf-btn-kakotora"
@@ -587,7 +587,7 @@
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                     <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;">
-                        Tambah Data Kakotora
+                        Add Kakotora Data
                     </h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -598,17 +598,17 @@
                     <input type="hidden" name="plant" value="{{ $plant }}">
                     <div class="modal-body px-4 py-4" style="background-color: #f8fafc; max-height: 65vh; overflow-y: auto;">
                         <!-- Section 1 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">GENERAL INFORMATION</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Tanggal Entry</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Entry Date</label>
                                     <div class="col-sm-9">
                                         <input type="date" name="date" class="form-control form-control-sm border-0 shadow-sm" value="{{ date('Y-m-d') }}">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">No Registrasi</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Reg. No.</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="no_reg" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -620,7 +620,7 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
                                             <input type="date" id="add_issue_date_input" class="form-control form-control-sm border-0 shadow-sm">
-                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="appendIssueDate('add')" title="Tambahkan ke list"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="appendIssueDate('add')" title="Add to list"><i class="fas fa-plus"></i></button>
                                         </div>
                                         <div id="add_issue_date_container" class="w-100 mt-2"></div>
                                         <input type="hidden" name="issue_date" id="add_issue_date_hidden">
@@ -636,14 +636,14 @@
                         </div>
 
                         <!-- Section 2 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PART & CATEGORY DETAILS</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Family</label>
                                     <div class="col-sm-9">
                                         <select name="family" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Family -</option>
+                                            <option value="">- Select Family -</option>
                                             <option value="M">M</option>
                                             <option value="C">C</option>
                                             <option value="S">S</option>
@@ -654,7 +654,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Category</label>
                                     <div class="col-sm-9">
                                         <select name="category_nm_mp" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Kategori -</option>
+                                            <option value="">- Select Category -</option>
                                             <option value="NM">NM</option>
                                             <option value="MP">MP</option>
                                         </select>
@@ -664,7 +664,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Claim</label>
                                     <div class="col-sm-9">
                                         <select name="category_claim" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Claim -</option>
+                                            <option value="">- Select Claim -</option>
                                             <option value="External">External</option>
                                             <option value="Internal">Internal</option>
                                         </select>
@@ -679,13 +679,13 @@
                                 <div class="form-group row align-items-center mb-2">
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Part No.</label>
                                     <div class="col-sm-9">
-                                        <input type="text" name="part_number" id="add_part_number" list="partNumberList" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Cari / ketik Part No." autocomplete="off">
+                                        <input type="text" name="part_number" id="add_part_number" list="partNumberList" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Search / type Part No." autocomplete="off">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Part Name</label>
                                     <div class="col-sm-9">
-                                        <input type="text" name="part_name" id="add_part_name" list="partNameList" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Cari / ketik Part Name" autocomplete="off">
+                                        <input type="text" name="part_name" id="add_part_name" list="partNameList" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Search / type Part Name" autocomplete="off">
                                     </div>
                                 </div>
                             </div>
@@ -694,8 +694,8 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
-                                            <input type="text" id="add_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Cari / ketik part..." autocomplete="off">
-                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="appendSimilarPart('add_similar_part_search', 'add')" title="Tambahkan ke list"><i class="fas fa-plus"></i></button>
+                                            <input type="text" id="add_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Search / type part..." autocomplete="off">
+                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="appendSimilarPart('add_similar_part_search', 'add')" title="Add to list"><i class="fas fa-plus"></i></button>
                                         </div>
                                         <div id="add_similar_part_container" class="w-100 mt-2"></div>
                                         <input type="hidden" name="similar_part" id="add_similar_part_hidden">
@@ -717,7 +717,7 @@
                         </div>
 
                         <!-- Section 3 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PROBLEM ANALYSIS & ACTIONS</div>
                         <div class="row mb-2">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -727,7 +727,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Proses</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Process</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="process" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -737,13 +737,13 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100">
                                             <select class="form-control form-control-sm border-0 shadow-sm" name="problem" id="add_problem_select">
-                                                <option value="">- Pilih Problem -</option>
+                                                <option value="">- Select Problem -</option>
                                                 @foreach($problems as $p)
                                                     <option value="{{ $p }}">{{ $p }}</option>
                                                 @endforeach
                                             </select>
-                                            <button type="button" class="btn btn-sm btn-danger shadow-sm ml-1" onclick="deleteProblem('add_problem_select')" title="Hapus Problem Terpilih dari Master"><i class="fas fa-times"></i></button>
-                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="addNewProblem('add_problem_select')" title="Tambah Problem Baru"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-danger shadow-sm ml-1" onclick="deleteProblem('add_problem_select')" title="Delete Selected Problem from Master"><i class="fas fa-times"></i></button>
+                                            <button type="button" class="btn btn-sm btn-primary shadow-sm ml-1" onclick="addNewProblem('add_problem_select')" title="Add New Problem"><i class="fas fa-plus"></i></button>
                                         </div>
                                     </div>
                                 </div>
@@ -751,7 +751,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark mb-1" id="add_cause_4m" style="width: 120px;" onchange="updateHiddenCause('add')">
-                                            <option value="">Pilih 4M</option>
+                                            <option value="">Select 4M</option>
                                             <option value="Man">Man</option>
                                             <option value="Material">Material</option>
                                             <option value="Method">Method</option>
@@ -768,7 +768,7 @@
                                                 <span class="lvl-rte-sep"></span>
                                                 <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
                                             </div>
-                                            <div id="add_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#add_cause_text" data-placeholder="Ketik deskripsi cause..."></div>
+                                            <div id="add_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#add_cause_text" data-placeholder="Enter cause description..."></div>
                                         </div>
                                         <textarea id="add_cause_text" class="d-none" oninput="updateHiddenCause('add')"></textarea>
                                         <input type="hidden" name="cause" id="add_cause_hidden">
@@ -779,13 +779,13 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex align-items-center mb-2" style="gap: 6px;">
                                             <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="add_cm_4m" style="width: 120px;">
-                                                <option value="">Pilih 4M</option>
+                                                <option value="">Select 4M</option>
                                                 <option value="Man">Man</option>
                                                 <option value="Material">Material</option>
                                                 <option value="Method">Method</option>
                                                 <option value="Machine">Machine</option>
                                             </select>
-                                            <button type="button" class="btn btn-sm btn-primary shadow-sm" onclick="appendCountermeasure('add')" title="Tambahkan"><i class="fas fa-plus mr-1"></i> Tambah</button>
+                                            <button type="button" class="btn btn-sm btn-primary shadow-sm" onclick="appendCountermeasure('add')" title="Add"><i class="fas fa-plus mr-1"></i> Add</button>
                                         </div>
                                         <div class="mb-2">
                                             <small class="font-weight-bold text-gray-700 d-block mb-1">Corrective</small>
@@ -840,7 +840,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Kategori Defect</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Defect Category</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="defect_category" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -871,7 +871,7 @@
                                         </div>
                                     </div>
                                     <div class="form-group row align-items-start mb-2">
-                                        <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Foto</label>
+                                        <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Photo</label>
                                         <div class="col-sm-9">
                                             <input type="file" name="foto" id="add_foto" class="form-control-file border-0 p-1 shadow-sm rounded" style="background:#fff;" accept="image/*">
                                             <small class="text-muted">Max 5MB (jpeg, png, jpg, gif)</small>
@@ -882,8 +882,8 @@
                         </div>
                     </div>
                     <div class="modal-footer bg-white border-top py-3 px-4" style="border-radius: 0 0 12px 12px;">
-                        <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary px-4 font-weight-bold shadow-sm"><i class="fas fa-save mr-1"></i> Simpan Data</button>
+                        <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary px-4 font-weight-bold shadow-sm"><i class="fas fa-save mr-1"></i> Save Data</button>
                     </div>
                 </form>
             </div>
@@ -913,7 +913,7 @@
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                     <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;">
-                        Edit Data Kakotora
+                        Edit Kakotora Data
                     </h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -925,17 +925,17 @@
                     <input type="hidden" name="plant" value="{{ $plant }}">
                     <div class="modal-body px-4 py-4" style="background-color: #f8fafc; max-height: 65vh; overflow-y: auto;">
                         <!-- Section 1 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">GENERAL INFORMATION</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Tanggal Entry</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Entry Date</label>
                                     <div class="col-sm-9">
                                         <input type="date" name="date" id="edit_date" class="form-control form-control-sm border-0 shadow-sm">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">No Registrasi</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Reg. No.</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="no_reg" id="edit_no_reg" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -947,7 +947,7 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
                                             <input type="date" id="edit_issue_date_input" class="form-control form-control-sm border-0 shadow-sm">
-                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="appendIssueDate('edit')" title="Tambahkan ke list"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="appendIssueDate('edit')" title="Add to list"><i class="fas fa-plus"></i></button>
                                         </div>
                                         <div id="edit_issue_date_container" class="w-100 mt-2"></div>
                                         <input type="hidden" name="issue_date" id="edit_issue_date_hidden">
@@ -964,14 +964,14 @@
                         </div>
 
                         <!-- Section 2 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PART & CATEGORY DETAILS</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Family</label>
                                     <div class="col-sm-9">
                                         <select name="family" id="edit_family" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Family -</option>
+                                            <option value="">- Select Family -</option>
                                             <option value="M">M (Matic)</option>
                                             <option value="C">C (Cube)</option>
                                             <option value="S">S (Sport)</option>
@@ -982,7 +982,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Category</label>
                                     <div class="col-sm-9">
                                         <select name="category_nm_mp" id="edit_category_nm_mp" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Kategori -</option>
+                                            <option value="">- Select Category -</option>
                                             <option value="NM">NM (New Model)</option>
                                             <option value="MP">MP (Mass Pro)</option>
                                         </select>
@@ -992,7 +992,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Claim</label>
                                     <div class="col-sm-9">
                                         <select name="category_claim" id="edit_category_claim" class="form-control form-control-sm border-0 shadow-sm">
-                                            <option value="">- Pilih Claim -</option>
+                                            <option value="">- Select Claim -</option>
                                             <option value="External">External</option>
                                             <option value="Internal">Internal</option>
                                         </select>
@@ -1022,8 +1022,8 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
-                                            <input type="text" id="edit_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Cari / ketik part..." autocomplete="off">
-                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="appendSimilarPart('edit_similar_part_search', 'edit')" title="Tambahkan ke list"><i class="fas fa-plus"></i></button>
+                                            <input type="text" id="edit_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Search / type part..." autocomplete="off">
+                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="appendSimilarPart('edit_similar_part_search', 'edit')" title="Add to list"><i class="fas fa-plus"></i></button>
                                         </div>
                                         <div id="edit_similar_part_container" class="w-100 mt-2"></div>
                                         <input type="hidden" name="similar_part" id="edit_similar_part_hidden">
@@ -1045,7 +1045,7 @@
                         </div>
 
                         <!-- Section 3 -->
-                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PROBLEM ANALYSIS & ACTIONS</div>
                         <div class="row mb-2">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -1055,7 +1055,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Proses</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Process</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="process" id="edit_process" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -1065,13 +1065,13 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100">
                                             <select class="form-control form-control-sm border-0 shadow-sm" name="problem" id="edit_problem_select">
-                                                <option value="">- Pilih Problem -</option>
+                                                <option value="">- Select Problem -</option>
                                                 @foreach($problems as $p)
                                                     <option value="{{ $p }}">{{ $p }}</option>
                                                 @endforeach
                                             </select>
-                                            <button type="button" class="btn btn-sm btn-danger shadow-sm ml-1" onclick="deleteProblem('edit_problem_select')" title="Hapus Problem Terpilih dari Master"><i class="fas fa-times"></i></button>
-                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="addNewProblem('edit_problem_select')" title="Tambah Problem Baru"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-danger shadow-sm ml-1" onclick="deleteProblem('edit_problem_select')" title="Delete Selected Problem from Master"><i class="fas fa-times"></i></button>
+                                            <button type="button" class="btn btn-sm btn-info shadow-sm ml-1" onclick="addNewProblem('edit_problem_select')" title="Add New Problem"><i class="fas fa-plus"></i></button>
                                         </div>
                                     </div>
                                 </div>
@@ -1079,7 +1079,7 @@
                                     <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark mb-1" id="edit_cause_4m" style="width: 120px;" onchange="updateHiddenCause('edit')">
-                                            <option value="">Pilih 4M</option>
+                                            <option value="">Select 4M</option>
                                             <option value="Man">Man</option>
                                             <option value="Material">Material</option>
                                             <option value="Method">Method</option>
@@ -1096,7 +1096,7 @@
                                                 <span class="lvl-rte-sep"></span>
                                                 <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
                                             </div>
-                                            <div id="edit_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#edit_cause_text" data-placeholder="Ketik deskripsi cause..."></div>
+                                            <div id="edit_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#edit_cause_text" data-placeholder="Enter cause description..."></div>
                                         </div>
                                         <textarea id="edit_cause_text" class="d-none" oninput="updateHiddenCause('edit')"></textarea>
                                         <input type="hidden" name="cause" id="edit_cause_hidden">
@@ -1107,13 +1107,13 @@
                                     <div class="col-sm-9">
                                         <div class="d-flex align-items-center mb-2" style="gap: 6px;">
                                             <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="edit_cm_4m" style="width: 120px;">
-                                                <option value="">Pilih 4M</option>
+                                                <option value="">Select 4M</option>
                                                 <option value="Man">Man</option>
                                                 <option value="Material">Material</option>
                                                 <option value="Method">Method</option>
                                                 <option value="Machine">Machine</option>
                                             </select>
-                                            <button type="button" class="btn btn-sm btn-info shadow-sm" onclick="appendCountermeasure('edit')" title="Tambahkan"><i class="fas fa-plus mr-1"></i> Tambah</button>
+                                            <button type="button" class="btn btn-sm btn-info shadow-sm" onclick="appendCountermeasure('edit')" title="Add"><i class="fas fa-plus mr-1"></i> Add</button>
                                         </div>
                                         <div class="mb-2">
                                             <small class="font-weight-bold text-gray-700 d-block mb-1">Corrective</small>
@@ -1168,7 +1168,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Kategori Defect</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700">Defect Category</label>
                                     <div class="col-sm-9">
                                         <input type="text" name="defect_category" id="edit_defect_category" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                     </div>
@@ -1202,14 +1202,14 @@
                                                     <i class="fas fa-times"></i>
                                                 </button>
                                             </div>
-                                            <small class="text-muted text-xs d-block mt-1">Upload file report. Max 10MB (pptx, xlsx, doc, pdf).</small>
+                                            <small class="text-muted text-xs d-block mt-1">Upload report file. Max 10MB (pptx, xlsx, doc, pdf).</small>
                                             <div id="edit_file_preview" class="mt-2"></div>
                                         </div>
                                     </div>
                                     <div class="mb-3" style="border: 1px solid #e9ecef; border-radius: 6px;">
                                         <div class="p-3">
                                             <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
-                                                <i class="fas fa-image text-info mr-1"></i> Foto
+                                                <i class="fas fa-image text-info mr-1"></i> Photo
                                             </label>
                                             <div class="d-flex align-items-center">
                                                 <input type="file" name="foto" id="edit_foto" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" accept="image/*">
@@ -1217,7 +1217,7 @@
                                                     <i class="fas fa-times"></i>
                                                 </button>
                                             </div>
-                                            <small class="text-muted text-xs d-block mt-1">Upload foto. Max 5MB (jpeg, png, jpg, gif).</small>
+                                            <small class="text-muted text-xs d-block mt-1">Upload photo. Max 5MB (jpeg, png, jpg, gif).</small>
                                             <div id="edit_foto_preview" class="mt-2"></div>
                                         </div>
                                     </div>
@@ -1226,7 +1226,7 @@
                         </div>
                     </div>
                     <div class="modal-footer bg-white border-top py-3 px-4" style="border-radius: 0 0 12px 12px;">
-                        <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Batal</button>
+                        <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Cancel</button>
                         <button type="submit" class="btn btn-info px-4 font-weight-bold shadow-sm"><i class="fas fa-save mr-1"></i> Update Data</button>
                     </div>
                 </form>
@@ -1239,16 +1239,16 @@
     @if($canMovePlant)
     <div id="bulkActionMenu" class="position-fixed shadow-lg rounded" style="bottom: 80px; left: 50%; transform: translateX(-50%); display: none; z-index: 1050; background: white; padding: 15px; border: 1px solid #e3e6f0;">
         <div class="d-flex align-items-center" style="gap: 8px;">
-            <span class="mr-2 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Data Terpilih</span>
+            <span class="mr-2 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Selected</span>
             @php
                 $targetPlant = strtolower($plant ?: 'jakarta') === 'jakarta' ? 'karawang' : 'jakarta';
             @endphp
             <button class="btn btn-primary btn-sm shadow-sm" id="btnBulkMovePlant" data-target-plant="{{ $targetPlant }}">
-                <i class="fas fa-exchange-alt mr-1"></i> Pindah ke {{ strtoupper($targetPlant) }}
+                <i class="fas fa-exchange-alt mr-1"></i> Move to {{ strtoupper($targetPlant) }}
             </button>
             @if($isAdmin)
             <button class="btn btn-danger btn-sm shadow-sm" id="btnBulkDelete">
-                <i class="fas fa-trash-alt mr-1"></i> Hapus Data
+                <i class="fas fa-trash-alt mr-1"></i> Delete Data
             </button>
             @endif
         </div>
@@ -1260,7 +1260,7 @@
         <div class="modal-dialog modal-lg" role="document" style="max-width: 90%;">
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
-                    <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;"><i class="fas fa-file-pdf mr-2 text-danger"></i> Lihat File</h5>
+                    <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;"><i class="fas fa-file-pdf mr-2 text-danger"></i> View File</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -1277,7 +1277,7 @@
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
-                    <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;"><i class="fas fa-image mr-2 text-info"></i> Lihat Foto</h5>
+                    <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;"><i class="fas fa-image mr-2 text-info"></i> View Photo</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>

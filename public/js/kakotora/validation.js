@@ -55,13 +55,13 @@
         const similarHidden = document.getElementById(prefix + '_similar_part_hidden');
         const similarInput = document.getElementById(prefix + '_similar_part_input');
         if (!similarHidden || !similarHidden.value.trim()) {
-            recordError(similarInput, 'Similar Part harus diisi dan klik tombol (+).', 'Similar Part');
+            recordError(similarInput, 'Similar Part is required. Please enter and click (+).', 'Similar Part');
         }
 
         // 2. Problem
         const problemSelect = document.getElementById(prefix + '_problem_select');
         if (!problemSelect || !problemSelect.value.trim()) {
-            recordError(problemSelect, 'Problem wajib dipilih.', 'Problem');
+            recordError(problemSelect, 'Problem is required.', 'Problem');
         }
 
         // 3. Cause
@@ -74,10 +74,10 @@
 
         if (!causeHidden || !causeHidden.value.trim() || !hasCauseText) {
             if (cause4m && !cause4m.value.trim()) {
-                recordError(cause4m, 'Pilih kategori 4M.', 'Cause (4M)');
+                recordError(cause4m, 'Select 4M category.', 'Cause (4M)');
             }
             if (!hasCauseText) {
-                recordError(causeWrapper || causeText, 'Deskripsi Cause wajib diisi.', 'Cause');
+                recordError(causeWrapper || causeText, 'Cause description is required.', 'Cause');
             }
         }
 
@@ -93,19 +93,19 @@
 
         if (!cmHidden || !cmHidden.value.trim()) {
             if (cm4m && !cm4m.value.trim()) {
-                recordError(cm4m, 'Pilih 4M lalu klik (+ Tambah).', 'Countermeasure');
+                recordError(cm4m, 'Select 4M then click (+ Add).', 'Countermeasure');
             }
             if ((!cmCorr || !cmCorr.value.trim()) && (!cmPrev || !cmPrev.value.trim())) {
-                recordError(cmCorrWrapper, 'Isi Corrective atau Preventive lalu klik (+ Tambah).', 'Countermeasure');
+                recordError(cmCorrWrapper, 'Enter Corrective or Preventive then click (+ Add).', 'Countermeasure');
             } else {
-                recordError(cmCorrWrapper, 'Anda sudah mengetik, silakan klik tombol (+ Tambah).', 'Countermeasure');
+                recordError(cmCorrWrapper, 'You have typed text, please click (+ Add) button.', 'Countermeasure');
             }
         } else if ((cmCorr && cmCorr.value.trim() !== '') || (cmPrev && cmPrev.value.trim() !== '')) {
             if (cmCorr && cmCorr.value.trim() !== '') {
-                recordError(cmCorrWrapper, 'Belum ditambahkan! Klik tombol (+ Tambah) dahulu.', 'Countermeasure');
+                recordError(cmCorrWrapper, 'Not added yet! Click (+ Add) button first.', 'Countermeasure');
             }
             if (cmPrev && cmPrev.value.trim() !== '') {
-                recordError(cmPrevWrapper, 'Belum ditambahkan! Klik tombol (+ Tambah) dahulu.', 'Countermeasure');
+                recordError(cmPrevWrapper, 'Not added yet! Click (+ Add) button first.', 'Countermeasure');
             }
         }
 
@@ -115,8 +115,8 @@
                 firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             Swal.fire({
-                title: 'Data Belum Lengkap!',
-                html: 'Field berikut harus diisi / dilengkapi:<br><strong class="text-danger">' + errors.join(', ') + '</strong>',
+                title: 'Incomplete Data!',
+                html: 'The following fields are required:<br><strong class="text-danger">' + errors.join(', ') + '</strong>',
                 icon: 'warning'
             });
             return false;
