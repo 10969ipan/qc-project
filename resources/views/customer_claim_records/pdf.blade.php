@@ -205,7 +205,7 @@
                     <td>{{ $record->no_report }}</td>
                     <td>{{ $record->project }}</td>
                     <td style="text-transform: uppercase;">{{ $record->nama_part }}</td>
-                    <td>{{ Str::title($record->problem) }}</td>
+                    <td>{!! preg_match('/<[^>]+>/', (string) $record->problem) ? $record->problem : e(Str::title($record->problem)) !!}</td>
                     <td>{{ $record->qty }}</td>
                     <td>{{ Str::title($record->kategori_defect) }}</td>
                     <td style="text-transform: uppercase;">{{ $record->kategori_penyimpangan }}</td>
@@ -214,7 +214,7 @@
                     <td class="text-right">{{ number_format($record->total_akomodasi, 0, ',', '.') }}</td>
                     <td class="text-right">{{ number_format($record->total_overtime, 0, ',', '.') }}</td>
                     <td>{{ Str::title($record->action_taken) }}</td>
-                    <td>{{ Str::title($record->feedback) }}</td>
+                    <td>{!! preg_match('/<[^>]+>/', (string) $record->feedback) ? $record->feedback : e(Str::title($record->feedback)) !!}</td>
                     <td>{{ $record->status_feedback }}</td>
                     <td>{{ Str::title($record->status_cm) }}</td>
                     <td class="text-center">{{ $record->evaluasi_formatted }}</td>

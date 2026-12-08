@@ -424,6 +424,7 @@
         }
         let currentOpenPage = 1;
         let currentLogPage = 1;
+        let openSearchTimer = null;
         let logSearchTimer = null;
 
         function renderPagination($container, btnClass, res) {
@@ -470,7 +471,11 @@
             const $tbody = $('#platingBalanceOpenTbody');
             $tbody.html('<tr><td colspan="7" class="text-center py-3 text-muted">Loading Balance Part data...</td></tr>');
 
-            $.get(cfg.listUrl, { page: currentOpenPage, per_page: 10 })
+            $.get(cfg.listUrl, {
+                page: currentOpenPage,
+                per_page: 10,
+                search: $('#filterBalanceOpenSearch').val() || ''
+            })
                 .done(function (res) {
                     const rows = (res && res.balances) ? res.balances : [];
                     const canEditQty = Boolean(res && (res.can_edit_qty !== undefined ? res.can_edit_qty : res.can_manage));
@@ -740,6 +745,13 @@
 
         $('#filterBalanceLogAction').on('change', function () {
             loadLogs(1);
+        });
+
+        $('#filterBalanceOpenSearch').on('input', function () {
+            clearTimeout(openSearchTimer);
+            openSearchTimer = setTimeout(function () {
+                loadOpenList(1);
+            }, 350);
         });
 
         $('#filterBalanceLogSearch').on('input', function () {

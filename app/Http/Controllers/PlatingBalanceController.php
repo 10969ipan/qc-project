@@ -71,7 +71,8 @@ class PlatingBalanceController extends Controller
     {
         $plantId = $this->resolveKarawangPlantId();
         $perPage = max(10, min(100, (int) $request->query('per_page', 10)));
-        $allBalances = $this->balanceService->getAllOpenBalances($plantId);
+        $search = $request->query('search');
+        $allBalances = $this->balanceService->getAllOpenBalances($plantId, is_string($search) ? $search : null);
         $total = $allBalances->count();
         $lastPage = max(1, (int) ceil($total / $perPage));
         $page = min(max(1, (int) $request->query('page', 1)), $lastPage);

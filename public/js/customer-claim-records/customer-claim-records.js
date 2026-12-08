@@ -2,7 +2,7 @@ $(document).ready(function () {
     const config = window.__CUSTOMER_CLAIM_RECORDS__ || {};
 
     if (typeof initItemSearch === 'function') {
-        initItemSearch('filterCustomer', { placeholder: 'Semua Customer', maxResults: 30, hideSelect: true });
+        initItemSearch('filterCustomer', { placeholder: 'All Customers', maxResults: 30, hideSelect: true });
     }
 
     const CLAIM_STOP_WORDS = [
@@ -43,15 +43,15 @@ $(document).ready(function () {
     const table = $('#dataTable').DataTable({
         dom: "<'row'<'col-sm-12'<'table-responsive'tr>>>" +
              "<'row px-2'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-        order: [],
+        order: [[1, 'desc']],
         autoWidth: false,
         pageLength: 10,
         columnDefs: [
             { orderable: false, targets: [0, 26] }
         ],
         language: {
-            emptyTable: 'Belum ada data claim',
-            zeroRecords: 'Tidak ada data claim yang cocok dengan filter',
+            emptyTable: 'No claim data available',
+            zeroRecords: 'No matching claim records found',
             info: 'Showing _START_ to _END_ of _TOTAL_ entries',
             infoEmpty: 'Showing 0 to 0 of 0 entries',
             infoFiltered: '(filtered from _MAX_ total records)',
@@ -135,6 +135,33 @@ $(document).ready(function () {
         }
     }
 
+    // Direct Print Cetak without opening a new tab (same as Kakotora)
+    $('#btnPrintClaim').on('click', function (e) {
+        e.preventDefault();
+        const baseUrl = $(this).data('print-url') || config.printUrl;
+        if (!baseUrl) return;
+
+        const query = $('#filterFormClaim').serialize();
+        const printUrl = baseUrl + (query ? '?' + query : '');
+
+        const oldIframe = document.getElementById('silentPrintIframe');
+        if (oldIframe && oldIframe.parentNode) {
+            oldIframe.parentNode.removeChild(oldIframe);
+        }
+
+        const iframe = document.createElement('iframe');
+        iframe.id = 'silentPrintIframe';
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        iframe.style.opacity = '0';
+        iframe.src = printUrl;
+        document.body.appendChild(iframe);
+    });
+
     // Prevent Enter key & normal submit on filter form (live client-side filtering)
     $('#filterFormClaim input[name="search"]').on('keypress', function (e) {
         if (e.which === 13) {
@@ -173,8 +200,8 @@ $(document).ready(function () {
         if (startDate && endDate && startDate > endDate) {
             Swal.fire({
                 icon: 'warning',
-                title: 'Rentang Tanggal Tidak Valid',
-                text: 'Tanggal awal tidak boleh lebih besar dari tanggal akhir!',
+                title: 'Invalid Date Range',
+                text: 'Start date cannot be later than end date!',
                 confirmButtonColor: '#4e73df'
             });
             return;
@@ -215,12 +242,23 @@ $(document).ready(function () {
     function updateEvaluasiDate(inputSelector, targetSelector) {
         const dateVal = $(inputSelector).val();
         if (dateVal) {
-            const date = new Date(dateVal);
-            date.setMonth(date.getMonth() + 6);
+            const parts = dateVal.split('-');
+            const date = parts.length === 3
+                ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+                : new Date(dateVal);
+            date.setMonth(date.getMonth() + 4);
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
             const day = String(date.getDate()).padStart(2, '0');
             $(targetSelector).val(`${day}-${month}-${year}`);
+
+            // Auto-close monitoring_status if today has passed 4 months from Tgl Claim
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const $modal = $(inputSelector).closest('.modal');
+            if (today > date) {
+                $modal.find('select[name="monitoring_status"]').val('Close');
+            }
         }
     }
 
@@ -260,10 +298,10 @@ $(document).ready(function () {
             previewBody.html(`
                 <div class="text-center p-5 text-white">
                     <i class="fas fa-file-alt fa-4x mb-3 text-light"></i>
-                    <h5>Preview tidak tersedia</h5>
-                    <p>Format file <strong>.${extension}</strong> tidak dapat dipratinjau secara langsung.</p>
+                    <h5>Preview not available</h5>
+                    <p>File format <strong>.${extension}</strong> cannot be previewed directly.</p>
                     <a href="${url}" download class="btn btn-primary btn-sm mt-2 px-4">
-                        <i class="fas fa-download mr-1"></i> Download untuk melihat
+                        <i class="fas fa-download mr-1"></i> Download to view
                     </a>
                 </div>
             `);
@@ -301,7 +339,8 @@ $(document).ready(function () {
         form.find('[name="project"]').val(data.project);
         form.find('[name="plant_id"]').val(data.plant_id);
         form.find('[name="nama_part"]').val(data.nama_part);
-        form.find('[name="problem"]').val(data.problem);
+        form.find('[name="problem"]').val(data.problem || '');
+        form.find('[name="problem"]').closest('div').find('.lvl-rte-editor').html(data.problem || '');
         form.find('[name="kategori_defect"]').val(data.kategori_defect);
         form.find('[name="kategori_penyimpangan"]').val(data.kategori_penyimpangan);
         form.find('[name="qty"]').val(data.qty);
@@ -318,7 +357,8 @@ $(document).ready(function () {
         form.find('[name="total_overtime"]').val(formatNumber(data.total_overtime));
         form.find('[name="total_irregular"]').val(formatNumber(data.total_irregular));
         form.find('[name="total_cost"]').val(formatNumber(data.total_cost));
-        form.find('[name="feedback"]').val(data.feedback);
+        form.find('[name="feedback"]').val(data.feedback || '');
+        form.find('[name="feedback"]').closest('div').find('.lvl-rte-editor').html(data.feedback || '');
         form.find('[name="status_feedback"]').val(data.status_feedback);
         form.find('[name="status_cm"]').val(data.status_cm);
         form.find('[name="monitoring"]').val(data.monitoring);
@@ -337,22 +377,17 @@ $(document).ready(function () {
             data.attachments.forEach((path, index) => {
                 const fileName = path.split('/').pop().replace(/^\d+_/, '');
                 attachmentList.append(`
-                    <div class="d-flex align-items-center justify-content-between p-2 mb-1 bg-white border rounded small">
-                        <span class="text-truncate mr-2" title="${fileName}">${fileName}</span>
-                        <div class="btn-group">
-                            <a href="/storage/${path}" target="_blank" class="btn btn-info btn-xs" title="View">
-                                <i class="fas fa-eye fa-xs"></i>
-                            </a>
-                            <button type="button" class="btn btn-danger btn-xs btn-delete-attachment" 
-                                    data-id="${id}" data-index="${index}" title="Delete">
-                                <i class="fas fa-trash fa-xs"></i>
-                            </button>
+                    <div class="d-flex align-items-center justify-content-between p-2 mb-1 rounded" style="background:#f8fafc; border:1px solid #e2e8f0;">
+                        <span class="text-truncate small font-weight-bold text-gray-700" title="${fileName}"><i class="fas fa-file-pdf text-danger mr-1"></i> ${fileName}</span>
+                        <div class="d-flex align-items-center ml-2" style="gap:4px;">
+                            <button type="button" class="btn btn-info btn-sm btn-preview-file" data-url="/storage/${path}" data-name="${fileName}" style="font-size:0.72rem; padding:2px 8px;">View</button>
+                            <button type="button" class="btn btn-danger btn-sm btn-delete-attachment" data-id="${id}" data-index="${index}" style="font-size:0.72rem; padding:2px 8px;">Delete</button>
                         </div>
                     </div>
                 `);
             });
         } else {
-            attachmentList.append('<div class="text-muted small italic">No files uploaded</div>');
+            attachmentList.append('<div class="text-muted small font-italic">No files uploaded</div>');
         }
     });
 
@@ -363,14 +398,14 @@ $(document).ready(function () {
         const index = btn.data('index');
 
         Swal.fire({
-            title: 'Hapus file?',
-            text: "File akan dihapus secara permanen!",
+            title: 'Delete file?',
+            text: "This file will be permanently deleted!",
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
-            cancelButtonText: 'Batal'
+            confirmButtonText: 'Yes, Delete!',
+            cancelButtonText: 'Cancel'
         }).then((result) => {
             if (result.isConfirmed) {
                 if (config.deleteAttachmentUrl) {
@@ -391,14 +426,14 @@ $(document).ready(function () {
                                         $('#edit_attachments_list').append('<div class="text-muted small italic">No files uploaded</div>');
                                     }
                                 });
-                                Swal.fire('Terhapus!', 'File telah dihapus.', 'success');
+                                Swal.fire('Deleted!', 'File has been deleted.', 'success');
                             }
                         },
                         error: function (xhr) {
-                            let message = 'Terjadi kesalahan saat menghapus file.';
-                            if (xhr.status === 404) message = 'File atau record tidak ditemukan.';
-                            else if (xhr.status === 403) message = 'Anda tidak memiliki akses untuk menghapus file ini.';
-                            Swal.fire('Gagal!', message, 'error');
+                            let message = 'An error occurred while deleting the file.';
+                            if (xhr.status === 404) message = 'File or record not found.';
+                            else if (xhr.status === 403) message = 'You do not have permission to delete this file.';
+                            Swal.fire('Failed!', message, 'error');
                         }
                     });
                 }
@@ -411,14 +446,14 @@ $(document).ready(function () {
         const form = $(this).closest('form');
         
         Swal.fire({
-            title: 'Hapus data claim?',
-            text: "Data yang dihapus tidak dapat dikembalikan!",
+            title: 'Delete claim data?',
+            text: "Deleted data cannot be recovered!",
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#d33',
             cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Ya, Hapus!',
-            cancelButtonText: 'Batal'
+            confirmButtonText: 'Yes, Delete!',
+            cancelButtonText: 'Cancel'
         }).then((result) => {
             if (result.isConfirmed) {
                 form.submit();
@@ -444,10 +479,10 @@ $(document).ready(function () {
     function showOversizedModal(oversizedList) {
         Swal.fire({
             icon: 'warning',
-            title: 'Ukuran File Melebihi 10MB',
-            html: `<div style="text-align: left; font-size: 0.9em;">File Evidence berikut melebihi batas maksimal <strong>10 MB</strong> per file:<ul style="margin-top: 10px; padding-left: 20px;">${oversizedList.join('')}</ul>Silakan pilih file dengan ukuran maksimal 10 MB.</div>`,
+            title: 'File Size Exceeds 10MB',
+            html: `<div style="text-align: left; font-size: 0.9em;">The following evidence files exceed the maximum limit of <strong>10 MB</strong> per file:<ul style="margin-top: 10px; padding-left: 20px;">${oversizedList.join('')}</ul>Please choose files up to 10 MB.</div>`,
             confirmButtonColor: '#3085d6',
-            confirmButtonText: 'Mengerti'
+            confirmButtonText: 'OK'
         });
     }
 
@@ -459,8 +494,84 @@ $(document).ready(function () {
         }
     });
 
+    // Rich Text Editor (Problem & Feedback)
+    function isClaimRteEmpty(html) {
+        return String(html || '')
+            .replace(/<br\s*\/?>/gi, '')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .trim() === '';
+    }
+
+    function syncClaimRte($editor) {
+        if (!$editor || !$editor.length) return;
+        const $wrapper = $editor.closest('.lvl-rte-wrapper');
+        const $textarea = $wrapper.siblings('textarea');
+        if (!$textarea.length) return;
+
+        const rawHtml = $editor.html();
+        const val = isClaimRteEmpty(rawHtml) ? '' : rawHtml.replace(/\r?\n/g, '');
+        $textarea.val(val).trigger('input');
+
+        if (val !== '') {
+            $wrapper.removeClass('claim-field-invalid');
+            const $next = $wrapper.next('.claim-invalid-msg');
+            if ($next.length) $next.remove();
+        }
+    }
+
+    $(document).on('mousedown', '.lvl-rte-wrapper .js-rte-cmd', function (e) {
+        e.preventDefault();
+    });
+
+    $(document).on('click', '.lvl-rte-wrapper .js-rte-cmd', function () {
+        const cmd = $(this).data('cmd');
+        const $ed = $(this).closest('.lvl-rte-wrapper').find('.lvl-rte-editor');
+        if (!cmd || !$ed.length) return;
+        $ed.trigger('focus');
+        document.execCommand(cmd, false, null);
+        syncClaimRte($ed);
+    });
+
+    $(document).on('input blur keyup', '.lvl-rte-wrapper .lvl-rte-editor', function () {
+        syncClaimRte($(this));
+    });
+
+    $('#modalTambahRecord').on('hidden.bs.modal', function () {
+        $(this).find('.lvl-rte-editor').html('');
+        clearClaimValidation($(this));
+    });
+
+    $('#modalEditRecord').on('hidden.bs.modal show.bs.modal', function () {
+        clearClaimValidation($(this));
+    });
+
+    $('#modalTambahRecord').on('show.bs.modal', function () {
+        clearClaimValidation($(this));
+    });
+
+    function clearClaimValidation($container) {
+        $container.find('.claim-field-invalid').removeClass('claim-field-invalid');
+        $container.find('.claim-invalid-msg').remove();
+    }
+
+    $(document).on('input change', '#formTambahRecord input, #formTambahRecord select, #formEditRecord input, #formEditRecord select', function () {
+        const $el = $(this);
+        $el.removeClass('claim-field-invalid');
+        const $next = $el.next('.claim-invalid-msg');
+        if ($next.length) $next.remove();
+    });
+
     $('#formTambahRecord, #formEditRecord').on('submit', function(e) {
-        const fileInput = $(this).find('input[name="attachments[]"]')[0];
+        const $form = $(this);
+        clearClaimValidation($form);
+
+        // Ensure all RTE editors are synced before validation
+        $form.find('.lvl-rte-editor').each(function () {
+            syncClaimRte($(this));
+        });
+
+        const fileInput = $form.find('input[name="attachments[]"]')[0];
         const oversized = getOversizedFiles(fileInput);
         if (oversized.length > 0) {
             e.preventDefault();
@@ -469,32 +580,52 @@ $(document).ready(function () {
         }
 
         let emptyFields = [];
-        
-        $(this).find('input[required], select[required], textarea[required]').each(function() {
-            if (!$(this).prop('disabled') && ($(this).val() === '' || $(this).val() === null)) {
-                let label = $(this).closest('.form-group').find('label').text().replace(/\*/g, '').trim();
+        let firstInvalidEl = null;
+
+        $form.find('input[required], select[required], textarea[required]').each(function() {
+            const $field = $(this);
+            if ($field.prop('disabled')) return;
+
+            const val = $field.val();
+            if (val === '' || val === null || String(val).trim() === '') {
+                let label = $field.closest('.form-group').find('label').first().text().replace(/\*/g, '').trim();
                 if (!label) {
-                    label = $(this).attr('name') || 'Field';
+                    label = $field.attr('name') || 'Field';
                 }
                 emptyFields.push(label);
+
+                const $target = $field.hasClass('d-none') && $field.siblings('.lvl-rte-wrapper').length
+                    ? $field.siblings('.lvl-rte-wrapper')
+                    : $field;
+
+                $target.addClass('claim-field-invalid');
+                if (!$target.next('.claim-invalid-msg').length) {
+                    $target.after('<div class="claim-invalid-msg text-danger font-weight-bold mt-1" style="font-size:0.72rem;"><i class="fas fa-exclamation-circle mr-1"></i>' + label + ' is required.</div>');
+                }
+                if (!firstInvalidEl) {
+                    firstInvalidEl = $target[0];
+                }
             }
         });
 
         if (emptyFields.length > 0) {
             e.preventDefault();
-            
+            if (firstInvalidEl) {
+                firstInvalidEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
             let uniqueFields = [...new Set(emptyFields)];
             let displayList = uniqueFields.slice(0, 5).map(f => `<li>${f}</li>`).join('');
             if (uniqueFields.length > 5) {
-                displayList += `<li>... dan ${uniqueFields.length - 5} field lainnya</li>`;
+                displayList += `<li>... and ${uniqueFields.length - 5} more fields</li>`;
             }
-            
+
             Swal.fire({
                 icon: 'warning',
-                title: 'Data Belum Lengkap',
-                html: `<div style="text-align: left; font-size: 0.9em;">Harap isi field wajib berikut sebelum menyimpan data:<ul style="margin-top: 10px; padding-left: 20px;">${displayList}</ul></div>`,
+                title: 'Incomplete Data',
+                html: `<div style="text-align: left; font-size: 0.9em;">Please fill in the following required fields before saving:<ul style="margin-top: 10px; padding-left: 20px;">${displayList}</ul></div>`,
                 confirmButtonColor: '#3085d6',
-                confirmButtonText: 'Mengerti'
+                confirmButtonText: 'OK'
             });
         }
     });

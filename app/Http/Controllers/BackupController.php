@@ -34,6 +34,8 @@ class BackupController extends Controller
                 Storage::disk('local')->makeDirectory($this->backupDir);
             }
 
+            $this->cleanupStaleProgressFiles();
+
             $files = Storage::disk('local')->files($this->backupDir);
             $backups = [];
 
@@ -78,9 +80,7 @@ class BackupController extends Controller
     {
         $backupId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $request->input('backup_id', ''));
 
-        if (app()->bound('debugbar')) {
-            app('debugbar')->disable();
-        }
+        $this->disableDebugbarAndQueryLog();
 
         // Lepas session lock agar polling progress tidak terblokir selama proses mysqldump
         if ($request->hasSession()) {
@@ -90,17 +90,20 @@ class BackupController extends Controller
             @session_write_close();
         }
 
+        $this->cleanupStaleProgressFiles();
+
         $progressFile = $backupId !== ''
             ? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qc_backup_progress_' . $backupId . '.json'
             : null;
 
+        $filename = 'backup_full_' . date('Y-m-d_H-i-s') . '.sql';
+        $relativeFilePath = $this->backupDir . '/' . $filename;
+        $fullPath = Storage::disk('local')->path($relativeFilePath);
+        $tmpPath = $fullPath . '.tmp';
+
         try {
             @ini_set('memory_limit', '2048M');
             @set_time_limit(0);
-
-            $filename = 'backup_full_' . date('Y-m-d_H-i-s') . '.sql';
-            $relativeFilePath = $this->backupDir . '/' . $filename;
-            $fullPath = Storage::disk('local')->path($relativeFilePath);
 
             if ($progressFile !== null) {
                 $dbName = DB::getDatabaseName();
@@ -113,13 +116,17 @@ class BackupController extends Controller
                 @file_put_contents($progressFile, json_encode([
                     'stage' => 'dumping',
                     'percent' => 5,
-                    'target_file' => $fullPath,
+                    'target_file' => $tmpPath,
                     'estimated_bytes' => $estimatedBytes,
                     'message' => 'Menjalankan dump database...',
                 ]), LOCK_EX);
             }
 
-            $this->generateDatabaseDumpToFile($fullPath);
+            $this->generateDatabaseDumpToFile($tmpPath);
+
+            if (!is_file($tmpPath) || !@rename($tmpPath, $fullPath)) {
+                throw new \RuntimeException('Gagal memindahkan file backup sementara ke lokasi final.');
+            }
 
             $size = Storage::disk('local')->size($relativeFilePath);
             $sizeInGB = $size / (1024 * 1024 * 1024);
@@ -149,6 +156,9 @@ class BackupController extends Controller
                 'size_bytes' => $size
             ]);
         } catch (\Throwable $e) {
+            if (is_file($tmpPath)) {
+                @unlink($tmpPath);
+            }
             if ($progressFile !== null) {
                 @file_put_contents($progressFile, json_encode([
                     'stage' => 'failed',
@@ -195,7 +205,9 @@ class BackupController extends Controller
                 : ($written > 0 ? 50 : 5);
 
             $writtenText = $this->formatBytes($written);
-            $estText = $estimated > 0 ? ' / ~' . $this->formatBytes($estimated) : '';
+            $estText = ($estimated > 0 && $written <= $estimated)
+                ? ' / ~' . $this->formatBytes($estimated)
+                : '';
 
             return response()->json([
                 'stage' => 'dumping',
@@ -311,6 +323,34 @@ class BackupController extends Controller
         ]), LOCK_EX);
     }
 
+    protected function disableDebugbarAndQueryLog(): void
+    {
+        if (app()->bound('debugbar')) {
+            app('debugbar')->disable();
+        }
+        DB::disableQueryLog();
+    }
+
+    protected function cleanupStaleProgressFiles(int $maxAgeSeconds = 300): void
+    {
+        $tmpDir = sys_get_temp_dir();
+        $cutoff = time() - $maxAgeSeconds;
+        $patterns = [
+            $tmpDir . DIRECTORY_SEPARATOR . 'qc_backup_progress_*.json',
+            $tmpDir . DIRECTORY_SEPARATOR . 'qc_restore_progress_*.json',
+            $tmpDir . DIRECTORY_SEPARATOR . 'qc_mysql_out_*',
+            $tmpDir . DIRECTORY_SEPARATOR . 'qc_mysql_err_*',
+        ];
+        foreach ($patterns as $pattern) {
+            foreach (glob($pattern) ?: [] as $file) {
+                $mtime = @filemtime($file);
+                if ($mtime !== false && $mtime < $cutoff) {
+                    @unlink($file);
+                }
+            }
+        }
+    }
+
     /**
      * Restore Full System Database dengan Pre-Restore Snapshot otomatis.
      * Memprioritaskan binary native `mysql` CLI (10-50x lebih cepat untuk file ratusan MB)
@@ -327,9 +367,7 @@ class BackupController extends Controller
 
         $restoreId = $request->input('restore_id');
 
-        if (app()->bound('debugbar')) {
-            app('debugbar')->disable();
-        }
+        $this->disableDebugbarAndQueryLog();
 
         // Lepas session lock agar polling progress tidak terblokir selama proses restore
         if ($request->hasSession()) {
@@ -339,17 +377,23 @@ class BackupController extends Controller
             @session_write_close();
         }
 
+        $this->cleanupStaleProgressFiles();
+
+        $snapshotFilename = 'pre_restore_snapshot_' . date('Y-m-d_H-i-s') . '.sql';
+        $snapshotPath = Storage::disk('local')->path($this->backupDir . '/' . $snapshotFilename);
+        $snapshotTmpPath = $snapshotPath . '.tmp';
+
         try {
             @ini_set('memory_limit', '2048M');
             @set_time_limit(0);
-            DB::disableQueryLog();
 
             $this->writeRestoreProgress($restoreId, 'snapshot', 25, 'Membuat pre-restore snapshot cadangan otomatis...');
 
-            // 1. Buat Pre-Restore Snapshot otomatis untuk keamanan data existing
-            $snapshotFilename = 'pre_restore_snapshot_' . date('Y-m-d_H-i-s') . '.sql';
-            $snapshotPath = Storage::disk('local')->path($this->backupDir . '/' . $snapshotFilename);
-            $this->generateDatabaseDumpToFile($snapshotPath);
+            // 1. Buat Pre-Restore Snapshot otomatis ke file .tmp lalu rename saat sukses
+            $this->generateDatabaseDumpToFile($snapshotTmpPath);
+            if (!is_file($snapshotTmpPath) || !@rename($snapshotTmpPath, $snapshotPath)) {
+                throw new \RuntimeException('Gagal menyimpan file pre-restore snapshot.');
+            }
 
             // 2. Restore file SQL (prioritas native mysql CLI, fallback ke PHP batched streaming jika binary tidak ada)
             $file = $request->file('backup_file');
@@ -369,6 +413,9 @@ class BackupController extends Controller
                 'message' => 'Database berhasil di-restore! Pre-restore snapshot otomatis disimpan sebagai: ' . $snapshotFilename
             ]);
         } catch (\Throwable $e) {
+            if (is_file($snapshotTmpPath)) {
+                @unlink($snapshotTmpPath);
+            }
             try {
                 DB::statement('SET AUTOCOMMIT=1;');
                 DB::statement('SET UNIQUE_CHECKS=1;');
@@ -452,14 +499,24 @@ class BackupController extends Controller
             $env['MYSQL_PWD'] = $pass;
         }
 
+        $stdoutFile = @tempnam(sys_get_temp_dir(), 'qc_mysql_out_') ?: null;
+        $stderrFile = @tempnam(sys_get_temp_dir(), 'qc_mysql_err_') ?: null;
+
+        // Tulis stdout/stderr ke file sementara agar tidak deadlock pada buffer pipe OS
         $descriptors = [
             0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
+            1 => $stdoutFile ? ['file', $stdoutFile, 'w'] : ['pipe', 'w'],
+            2 => $stderrFile ? ['file', $stderrFile, 'w'] : ['pipe', 'w'],
         ];
 
         $proc = @proc_open($cmd, $descriptors, $pipes, null, $env);
         if (!is_resource($proc)) {
+            if ($stdoutFile) {
+                @unlink($stdoutFile);
+            }
+            if ($stderrFile) {
+                @unlink($stderrFile);
+            }
             return false;
         }
 
@@ -468,14 +525,7 @@ class BackupController extends Controller
         $bytesRead = 0;
         $lastReportedPct = 40;
         $pipeError = false;
-
-        $generatedTables = [];
-        $inCreateTable = null;
-        $createColIdx = 0;
-        $createKeepIndices = [];
-        $createKeepCols = [];
-        $pendingGenInsert = null;
-        $pendingGenTable = null;
+        $genState = $this->newGeneratedColumnParserState();
         $writeBuffer = '';
 
         try {
@@ -484,62 +534,9 @@ class BackupController extends Controller
             if ($fh) {
                 while (($line = fgets($fh)) !== false) {
                     $bytesRead += strlen($line);
-
-                    // Deteksi CREATE TABLE untuk mencatat kolom GENERATED ALWAYS AS
-                    if ($inCreateTable !== null) {
-                        $trimmed = ltrim($line);
-                        if (str_starts_with($trimmed, ')')) {
-                            if (count($createKeepIndices) < $createColIdx && !empty($createKeepCols)) {
-                                $generatedTables[$inCreateTable] = [
-                                    'keepIndices' => $createKeepIndices,
-                                    'colList' => '`' . implode('`,`', $createKeepCols) . '`',
-                                ];
-                            }
-                            $inCreateTable = null;
-                        } elseif (preg_match('/^`([^`]+)`\s+/i', $trimmed, $colMatch)) {
-                            if (!str_contains(strtoupper($trimmed), 'GENERATED ALWAYS AS')) {
-                                $createKeepIndices[] = $createColIdx;
-                                $createKeepCols[] = $colMatch[1];
-                            }
-                            $createColIdx++;
-                        }
-                    } elseif (preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`/i', $line, $tblMatch)) {
-                        $inCreateTable = $tblMatch[1];
-                        $createColIdx = 0;
-                        $createKeepIndices = [];
-                        $createKeepCols = [];
-                    }
-
-                    // Tangani INSERT INTO `table` VALUES (...) jika tabel punya generated columns
-                    if ($pendingGenInsert !== null) {
-                        $pendingGenInsert .= $line;
-                        if (str_ends_with(rtrim($line), ';')) {
-                            $meta = $generatedTables[$pendingGenTable];
-                            $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
-                                $pendingGenInsert,
-                                $pendingGenTable,
-                                $meta['keepIndices'],
-                                $meta['colList']
-                            );
-                            $pendingGenInsert = null;
-                            $pendingGenTable = null;
-                        }
-                    } elseif (!empty($generatedTables) && preg_match('/^\s*INSERT\s+INTO\s+`([^`]+)`\s+VALUES\s+/i', $line, $insMatch) && isset($generatedTables[$insMatch[1]])) {
-                        $tName = $insMatch[1];
-                        if (str_ends_with(rtrim($line), ';')) {
-                            $meta = $generatedTables[$tName];
-                            $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
-                                $line,
-                                $tName,
-                                $meta['keepIndices'],
-                                $meta['colList']
-                            );
-                        } else {
-                            $pendingGenInsert = $line;
-                            $pendingGenTable = $tName;
-                        }
-                    } else {
-                        $writeBuffer .= $line;
+                    $processed = $this->processSqlLineForGeneratedColumns($line, $genState);
+                    if ($processed !== null) {
+                        $writeBuffer .= $processed;
                     }
 
                     if (strlen($writeBuffer) >= 1048576) {
@@ -565,21 +562,15 @@ class BackupController extends Controller
                 fclose($fh);
             }
 
-            if ($pendingGenInsert !== null && !$pipeError) {
-                $meta = $generatedTables[$pendingGenTable];
-                $writeBuffer .= $this->stripGeneratedColumnsFromInsert(
-                    $pendingGenInsert,
-                    $pendingGenTable,
-                    $meta['keepIndices'],
-                    $meta['colList']
-                );
+            $tail = $this->flushGeneratedColumnParserState($genState);
+            if ($tail !== '') {
+                $writeBuffer .= $tail;
             }
             if ($writeBuffer !== '' && !$pipeError) {
                 $written = @fwrite($pipes[0], $writeBuffer);
                 if ($written === false || $written === 0) {
                     $pipeError = true;
                 }
-                $writeBuffer = '';
             }
 
             if (!$pipeError) {
@@ -587,10 +578,16 @@ class BackupController extends Controller
             }
             @fclose($pipes[0]);
 
-            stream_get_contents($pipes[1]);
-            @fclose($pipes[1]);
-            $stderr = trim((string) stream_get_contents($pipes[2]));
-            @fclose($pipes[2]);
+            if (!$stdoutFile && isset($pipes[1])) {
+                stream_get_contents($pipes[1]);
+                @fclose($pipes[1]);
+            }
+            $stderr = $stderrFile
+                ? trim((string) @file_get_contents($stderrFile))
+                : (isset($pipes[2]) ? trim((string) stream_get_contents($pipes[2])) : '');
+            if (!$stderrFile && isset($pipes[2])) {
+                @fclose($pipes[2]);
+            }
 
             $exitCode = proc_close($proc);
             if ($exitCode !== 0 || $pipeError) {
@@ -604,100 +601,250 @@ class BackupController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Native mysql CLI restore exception (fallback ke PHP): ' . $e->getMessage());
             return false;
+        } finally {
+            if ($stdoutFile && is_file($stdoutFile)) {
+                @unlink($stdoutFile);
+            }
+            if ($stderrFile && is_file($stderrFile)) {
+                @unlink($stderrFile);
+            }
         }
     }
 
-    /**
-     * Hapus nilai kolom generated dari statement `INSERT INTO table VALUES (...)`
-     * agar file backup lama tetap dapat di-restore tanpa MySQL Error 3105.
-     */
-    protected function stripGeneratedColumnsFromInsert(string $sql, string $tableName, array $keepIndices, string $colListSql): string
+    protected function newGeneratedColumnParserState(): array
     {
-        if (!preg_match('/^\s*INSERT\s+INTO\s+`' . preg_quote($tableName, '/') . '`\s+VALUES\s+/i', $sql, $match)) {
-            return $sql;
+        return [
+            'generatedTables'   => [],
+            'inCreateTable'     => null,
+            'colIdx'            => 0,
+            'keepIndices'       => [],
+            'keepCols'          => [],
+            'genCols'           => [],
+            'streamingTable'    => null,
+            'streamingKeepMap'  => [],
+            'pendingTuple'      => '',
+        ];
+    }
+
+    protected function processSqlLineForGeneratedColumns(string $line, array &$state): ?string
+    {
+        if ($state['inCreateTable'] !== null) {
+            $trimmed = ltrim($line);
+            if (str_starts_with($trimmed, ')')) {
+                if (count($state['keepIndices']) < $state['colIdx'] && !empty($state['keepCols'])) {
+                    $state['generatedTables'][$state['inCreateTable']] = [
+                        'keepIndices' => $state['keepIndices'],
+                        'keepMap'     => array_flip($state['keepIndices']),
+                        'colList'     => '`' . implode('`,`', $state['keepCols']) . '`',
+                        'genCols'     => array_flip($state['genCols']),
+                    ];
+                }
+                $state['inCreateTable'] = null;
+            } else {
+                $colLine = (string) preg_replace('/^\/\*\!\d+\s*(.*?)\s*\*\/(,?)$/i', '$1$2', $trimmed);
+                if (preg_match('/^`([^`]+)`\s+(.+)$/i', $colLine, $colMatch)) {
+                    // Hapus string literal sebelum cek kata kunci generated agar COMMENT tidak salah terdeteksi
+                    $defNoStr = (string) preg_replace("/'(?:\\\\.|''|[^'])*'/", "''", $colMatch[2]);
+                    $isGenerated = (bool) preg_match('/\bGENERATED\s+ALWAYS\s+AS\s*\(|\bAS\s*\(.*\)\s*(?:VIRTUAL|STORED)\b/i', $defNoStr);
+                    if (!$isGenerated) {
+                        $state['keepIndices'][] = $state['colIdx'];
+                        $state['keepCols'][] = $colMatch[1];
+                    } else {
+                        $state['genCols'][] = $colMatch[1];
+                    }
+                    $state['colIdx']++;
+                }
+            }
+            return $line;
         }
 
-        $len = strlen($sql);
-        $i = strlen($match[0]);
-        $out = "INSERT INTO `{$tableName}` ({$colListSql}) VALUES ";
-        $keepLookup = array_flip($keepIndices);
-        $firstTuple = true;
+        if ($state['streamingTable'] !== null) {
+            $finished = false;
+            $out = $this->rewriteTuplesChunk($line, $state['streamingKeepMap'], $finished, $state['pendingTuple']);
+            if ($finished) {
+                $state['streamingTable'] = null;
+                $state['streamingKeepMap'] = [];
+                $state['pendingTuple'] = '';
+            }
+            return $out !== '' ? $out : null;
+        }
+
+        if (preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:`[^`]+`\.)?`?([a-zA-Z0-9_]+)`?\s*\(/i', $line, $tblMatch)) {
+            if (!str_ends_with(rtrim($line), ';')) {
+                $state['inCreateTable'] = $tblMatch[1];
+                $state['colIdx'] = 0;
+                $state['keepIndices'] = [];
+                $state['keepCols'] = [];
+                $state['genCols'] = [];
+            }
+            return $line;
+        }
+
+        if (
+            !empty($state['generatedTables'])
+            && preg_match('/^\s*((?:INSERT(?:\s+IGNORE)?|REPLACE)\s+INTO\s+(?:`[^`]+`\.)?`?([a-zA-Z0-9_]+)`?)(?:\s*\(([^)]+)\)\s*|\s+)VALUES\b(.*)$/is', $line, $insMatch)
+            && isset($state['generatedTables'][$insMatch[2]])
+        ) {
+            $tName = $insMatch[2];
+            $meta = $state['generatedTables'][$tName];
+            $colListClause = $insMatch[3] ?? '';
+            $rest = $insMatch[4] ?? '';
+
+            if ($colListClause !== '') {
+                $rawCols = array_map(fn($c) => trim($c, " \t\r\n`"), explode(',', $colListClause));
+                $keepIdx = [];
+                $keepColNames = [];
+                foreach ($rawCols as $idx => $cName) {
+                    if (!isset($meta['genCols'][$cName])) {
+                        $keepIdx[] = $idx;
+                        $keepColNames[] = $cName;
+                    }
+                }
+                if (count($keepIdx) === count($rawCols)) {
+                    return $line;
+                }
+                $keepMap = array_flip($keepIdx);
+                $targetColsSql = '`' . implode('`,`', $keepColNames) . '`';
+            } else {
+                $keepMap = $meta['keepMap'];
+                $targetColsSql = $meta['colList'];
+            }
+
+            $header = $insMatch[1] . " ({$targetColsSql}) VALUES";
+            if (trim($rest) === '') {
+                $state['streamingTable'] = $tName;
+                $state['streamingKeepMap'] = $keepMap;
+                $state['pendingTuple'] = '';
+                return $header . $rest;
+            }
+
+            $finished = false;
+            $pendingTuple = '';
+            $rewrittenRest = $this->rewriteTuplesChunk($rest, $keepMap, $finished, $pendingTuple);
+            if (!$finished) {
+                $state['streamingTable'] = $tName;
+                $state['streamingKeepMap'] = $keepMap;
+                $state['pendingTuple'] = $pendingTuple;
+            }
+            return $header . $rewrittenRest;
+        }
+
+        return $line;
+    }
+
+    protected function flushGeneratedColumnParserState(array &$state): string
+    {
+        $tail = $state['pendingTuple'];
+        $state['streamingTable'] = null;
+        $state['streamingKeepMap'] = [];
+        $state['pendingTuple'] = '';
+        return $tail;
+    }
+
+    /**
+     * Tulis ulang satu potongan baris VALUES (...),(...) secara streaming per tuple
+     * dengan membuang nilai pada indeks kolom generated.
+     */
+    protected function rewriteTuplesChunk(string $chunk, array $keepLookup, bool &$finishedStatement, string &$pendingTuple): string
+    {
+        $buf = $pendingTuple . $chunk;
+        $pendingTuple = '';
+        $len = strlen($buf);
+        $i = 0;
+        $out = '';
 
         while ($i < $len) {
-            while ($i < $len && ($sql[$i] === ' ' || $sql[$i] === "\t" || $sql[$i] === ',' || $sql[$i] === "\r" || $sql[$i] === "\n")) {
+            while ($i < $len && ($buf[$i] === ' ' || $buf[$i] === "\t" || $buf[$i] === ',' || $buf[$i] === "\r" || $buf[$i] === "\n")) {
+                $out .= $buf[$i];
                 $i++;
             }
-            if ($i >= $len || $sql[$i] === ';') {
+            if ($i >= $len) {
                 break;
             }
-            if ($sql[$i] !== '(') {
-                return $sql;
+            if ($buf[$i] === ';') {
+                $out .= substr($buf, $i);
+                $finishedStatement = true;
+                break;
+            }
+            if ($buf[$i] !== '(') {
+                if (str_ends_with(rtrim(substr($buf, $i)), ';')) {
+                    $finishedStatement = true;
+                }
+                $out .= substr($buf, $i);
+                break;
             }
 
-            $i++;
+            $j = $i + 1;
             $colIdx = 0;
             $keptValues = [];
-            $valStart = $i;
+            $valStart = $j;
             $inString = false;
             $parenDepth = 0;
+            $tupleClosed = false;
 
-            while ($i < $len) {
-                $ch = $sql[$i];
+            while ($j < $len) {
+                $ch = $buf[$j];
                 if ($inString) {
                     if ($ch === '\\') {
-                        $i += 2;
+                        if ($j + 1 >= $len) {
+                            break;
+                        }
+                        $j += 2;
                         continue;
                     }
                     if ($ch === "'") {
-                        if ($i + 1 < $len && $sql[$i + 1] === "'") {
-                            $i += 2;
+                        if ($j + 1 < $len && $buf[$j + 1] === "'") {
+                            $j += 2;
                             continue;
                         }
                         $inString = false;
                     }
-                    $i++;
+                    $j++;
                     continue;
                 }
 
                 if ($ch === "'") {
                     $inString = true;
-                    $i++;
+                    $j++;
                     continue;
                 }
                 if ($ch === '(') {
                     $parenDepth++;
-                    $i++;
+                    $j++;
                     continue;
                 }
                 if ($ch === ')' && $parenDepth > 0) {
                     $parenDepth--;
-                    $i++;
+                    $j++;
                     continue;
                 }
 
                 if ($parenDepth === 0 && ($ch === ',' || $ch === ')')) {
                     if (isset($keepLookup[$colIdx])) {
-                        $keptValues[] = substr($sql, $valStart, $i - $valStart);
+                        $keptValues[] = substr($buf, $valStart, $j - $valStart);
                     }
                     $colIdx++;
-                    $i++;
-                    $valStart = $i;
+                    $j++;
+                    $valStart = $j;
                     if ($ch === ')') {
+                        $tupleClosed = true;
                         break;
                     }
                     continue;
                 }
-                $i++;
+                $j++;
             }
 
-            if (!$firstTuple) {
-                $out .= ',';
+            if (!$tupleClosed) {
+                $pendingTuple = substr($buf, $i);
+                break;
             }
+
             $out .= '(' . implode(',', $keptValues) . ')';
-            $firstTuple = false;
+            $i = $j;
         }
 
-        return $out . ";\n";
+        return $out;
     }
 
     /**
@@ -705,7 +852,7 @@ class BackupController extends Controller
      */
     protected function restoreDatabaseViaPhp(string $sqlFilePath, ?string $restoreId = null): void
     {
-        DB::disableQueryLog();
+        $this->disableDebugbarAndQueryLog();
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
         DB::statement('SET UNIQUE_CHECKS=0;');
         DB::statement('SET AUTOCOMMIT=0;');
@@ -713,6 +860,7 @@ class BackupController extends Controller
         $totalBytes = max(1, (int) @filesize($sqlFilePath));
         $totalText = $this->formatBytes($totalBytes);
         $lastReportedPct = 40;
+        $genState = $this->newGeneratedColumnParserState();
 
         $handle = fopen($sqlFilePath, 'r');
         if ($handle) {
@@ -720,11 +868,15 @@ class BackupController extends Controller
             $execCount = 0;
             while (($line = fgets($handle)) !== false) {
                 $trimmed = trim($line);
-                if ($trimmed === '' || str_starts_with($trimmed, '--') || str_starts_with($trimmed, '/*')) {
+                if ($query === '' && $genState['streamingTable'] === null && ($trimmed === '' || str_starts_with($trimmed, '--') || str_starts_with($trimmed, '/*'))) {
                     continue;
                 }
-                $query .= $line;
-                if (str_ends_with($trimmed, ';')) {
+                $processed = $this->processSqlLineForGeneratedColumns($line, $genState);
+                if ($processed === null) {
+                    continue;
+                }
+                $query .= $processed;
+                if (str_ends_with(rtrim($processed), ';')) {
                     DB::unprepared($query);
                     $query = '';
                     $execCount++;
@@ -746,6 +898,10 @@ class BackupController extends Controller
                     }
                 }
             }
+            $tail = $this->flushGeneratedColumnParserState($genState);
+            if ($tail !== '') {
+                $query .= $tail;
+            }
             if (trim($query) !== '') {
                 DB::unprepared($query);
             }
@@ -764,6 +920,7 @@ class BackupController extends Controller
     public function exportModuleData(string $module)
     {
         try {
+            $this->disableDebugbarAndQueryLog();
             @ini_set('memory_limit', '1024M');
 
             $tablesMap = [
@@ -870,6 +1027,7 @@ class BackupController extends Controller
         ]);
 
         try {
+            $this->disableDebugbarAndQueryLog();
             @ini_set('memory_limit', '2048M');
             @set_time_limit(0);
 

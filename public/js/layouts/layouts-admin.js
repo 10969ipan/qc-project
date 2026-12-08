@@ -312,6 +312,8 @@ document.addEventListener('DOMContentLoaded', function () {
     })(), true);
 
     document.addEventListener('input', function (e) {
-        e.target.setCustomValidity('');
+        if (e.target && typeof e.target.setCustomValidity === 'function') {
+            e.target.setCustomValidity('');
+        }
     });
 });

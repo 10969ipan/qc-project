@@ -133,10 +133,88 @@
     #global-loader {
         pointer-events: none !important;
     }
+
+    /* Rich Text Editor Toolbar (matches Leveling Inspector) */
+    .lvl-rte-wrapper {
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #fff;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .lvl-rte-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px;
+        padding: 3px 6px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .lvl-rte-btn {
+        border: 1px solid transparent;
+        background: transparent;
+        color: #334155;
+        font-size: 0.7rem;
+        padding: 2px 5px;
+        border-radius: 4px;
+        cursor: pointer;
+        line-height: 1.2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 22px;
+    }
+    .lvl-rte-btn:hover {
+        background: #e2e8f0;
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+    .lvl-rte-sep {
+        width: 1px;
+        height: 16px;
+        background: #cbd5e1;
+        margin: 0 3px;
+    }
+    .lvl-rte-editor {
+        min-height: 85px;
+        max-height: 220px;
+        overflow-y: auto;
+        padding: 7px 9px;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        color: #1e293b;
+        outline: none;
+        resize: vertical;
+        background: #fff;
+    }
+    .lvl-rte-editor:empty:before {
+        content: attr(data-placeholder);
+        color: #94a3b8;
+        pointer-events: none;
+    }
+    .lvl-rte-editor ol,
+    .lvl-rte-editor ul {
+        padding-left: 20px;
+        margin: 4px 0;
+    }
+    .lvl-rte-editor p {
+        margin: 0 0 4px 0;
+    }
+
+    /* Invalid Field Highlight */
+    .kakotora-field-invalid {
+        border: 1.5px solid #e74a3b !important;
+        box-shadow: 0 0 0 0.15rem rgba(231, 74, 59, 0.2) !important;
+        border-radius: 4px !important;
+    }
 </style>
 
 @php
     $plantCode = strtolower($plant ?: 'jakarta');
+    $canMovePlant = \App\Models\Kakotora::canMovePlant();
+    $isAdmin = auth()->check() && auth()->user()->role === 'admin';
     $docHeader = \App\Models\GeneralSetting::getDocHeader('kakotora', $plantCode, [
         'no_dokumen' => strtoupper($plantCode) === 'JAKARTA' ? 'ENG-JKT-F-037' : 'ENG-KRW-F-037',
         'tgl_terbit' => '17-06-2020',
@@ -260,7 +338,7 @@
             <table class="table table-hover" id="dataTableKakotora" width="100%" cellspacing="0">
                 <thead>
                     <tr>
-                        @if(auth()->user()->role === 'admin')
+                        @if($canMovePlant)
                             <th rowspan="2" width="40" class="text-center align-middle" style="width: 50px;">
                                 <div class="d-flex flex-column align-items-center justify-content-center">
                                     <span style="font-size: 10px; margin-bottom: 5px; white-space: nowrap;">Semua (<span id="checkedCountDisplay">0</span>)</span>
@@ -306,7 +384,7 @@
                 <tbody>
                             @foreach ($kakotoras as $item)
                                 <tr>
-                                    @if(auth()->user()->role === 'admin')
+                                    @if($canMovePlant)
                                         <td class="align-middle text-center">
                                             <div class="custom-control custom-checkbox">
                                                 <input type="checkbox" class="custom-control-input row-checkbox" id="checkRow{{ $item->id }}" value="{{ $item->id }}">
@@ -319,15 +397,32 @@
                                     <td data-order="{{ $item->date ? $item->formatDate('Y-m-d') : '' }}">{{ $item->formatDate('d/m/Y') }}</td>
                                     <td>{{ $item->no_reg ?? '-' }}</td>
                                     @php
-                                        $issueDatesYmd = $item->formatIssueDates('Y-m-d');
+                                        $issuesCollection = $item->issues;
+                                        $issuesPayload = $issuesCollection->map(function ($iss) {
+                                            return [
+                                                'id' => $iss->id,
+                                                'issue_date' => $iss->issue_date,
+                                                'foto_url' => $iss->foto_url,
+                                                'form_analysis_url' => $iss->form_analysis_url,
+                                            ];
+                                        })->values();
+                                        $issueDatesYmd = $issuesCollection->isNotEmpty()
+                                            ? $issuesCollection->pluck('issue_date')->filter()->values()->all()
+                                            : $item->formatIssueDates('Y-m-d');
                                         $issueOrder = !empty($issueDatesYmd) ? max($issueDatesYmd) : '';
                                     @endphp
                                     <td data-order="{{ $issueOrder }}">
-                                        @forelse($item->formatIssueDates('d/m/Y') as $issueDate)
-                                            <div style="white-space:nowrap;">{{ $issueDate }}</div>
-                                        @empty
-                                            -
-                                        @endforelse
+                                        @if ($issuesCollection->isNotEmpty())
+                                            @foreach ($issuesCollection as $iss)
+                                                <div style="white-space:nowrap;">{{ $iss->formatIssueDate('d/m/Y') }}</div>
+                                            @endforeach
+                                        @else
+                                            @forelse($item->formatIssueDates('d/m/Y') as $issueDate)
+                                                <div style="white-space:nowrap;">{{ $issueDate }}</div>
+                                            @empty
+                                                -
+                                            @endforelse
+                                        @endif
                                     </td>
                                     <td>{{ $item->rev_model ?? '-' }}</td>
                                     <td>{{ $item->family ?? '-' }}</td>
@@ -342,32 +437,108 @@
                                     <td>{{ $item->section ?? '-' }}</td>
                                     <td>{{ $item->problem ?? '-' }}</td>
                                     <td>{{ $item->process ?? '-' }}</td>
-                                    <td>{{ $item->cause ?? '-' }}</td>
-                                    <td>{{ $item->countermeasure ?? '-' }}</td>
+                                    <td>{!! $item->cause ?? '-' !!}</td>
+                                    <td>{!! $item->countermeasure ?? '-' !!}</td>
                                     <td>{{ $item->pic ?? '-' }}</td>
                                     <td>{{ $item->supplier ?? '-' }}</td>
                                     <td>{{ $item->defect_category ?? '-' }}</td>
                                     <td><span class="badge badge-{{ $item->status == 'Closed' ? 'success' : 'warning' }}">{{ trim($item->status) }}</span></td>
                                     <td class="text-center align-middle">
-                                        @if ($item->foto_path)
-                                            <button type="button" class="btn btn-outline-info btn-sm shadow-sm rounded view-foto-btn-kakotora"
-                                                data-src="{{ $item->foto_url }}"
-                                                title="Lihat Foto">
-                                                <i class="fas fa-image"></i>
-                                            </button>
+                                        @if ($issuesCollection->isNotEmpty())
+                                            <div class="d-inline-flex flex-column" style="gap: 3px;">
+                                                @foreach ($issuesCollection as $iss)
+                                                    @php
+                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'Lihat Foto';
+                                                    @endphp
+                                                    <div class="d-flex align-items-center justify-content-center" style="min-height: 24px;">
+                                                        @if ($iss->foto_path)
+                                                            @php $fotoName = \App\Models\Kakotora::displayFileName($iss->foto_path); @endphp
+                                                            <div class="d-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
+                                                                <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-foto-btn-kakotora"
+                                                                    style="text-decoration: none; font-variant-numeric: tabular-nums;"
+                                                                    data-src="{{ $iss->foto_url }}"
+                                                                    title="Preview: {{ $fotoName }}">
+                                                                    {{ $issueLabel }}
+                                                                </a>
+                                                                <a href="{{ $iss->foto_url }}" download class="text-info ml-2" title="Download {{ $fotoName }}">
+                                                                    <i class="fas fa-image" style="font-size: 0.72rem;"></i>
+                                                                </a>
+                                                            </div>
+                                                        @else
+                                                            <span class="text-muted text-center d-inline-block" style="min-width: 92px; font-size: 0.65rem;">—</span>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @elseif ($item->foto_path)
+                                            @php
+                                                $fotoName = \App\Models\Kakotora::displayFileName($item->foto_path);
+                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'Lihat Foto';
+                                            @endphp
+                                            <div class="d-inline-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
+                                                <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-foto-btn-kakotora"
+                                                    style="text-decoration: none; font-variant-numeric: tabular-nums;"
+                                                    data-src="{{ $item->foto_url }}"
+                                                    title="Preview: {{ $fotoName }}">
+                                                    {{ $firstIssueDate }}
+                                                </a>
+                                                <a href="{{ $item->foto_url }}" download class="text-info ml-2" title="Download {{ $fotoName }}">
+                                                    <i class="fas fa-image" style="font-size: 0.72rem;"></i>
+                                                </a>
+                                            </div>
                                         @else
-                                            -
+                                            <div class="text-center text-muted">—</div>
                                         @endif
                                     </td>
                                     <td class="text-center align-middle">
-                                        @if ($item->form_analysis_path)
-                                            <button type="button" class="btn btn-outline-info btn-sm shadow-sm rounded view-pdf-btn-kakotora"
-                                                data-src="{{ $item->form_analysis_url }}"
-                                                title="Lihat Form Analysis">
-                                                <i class="fas fa-file-pdf"></i>
-                                            </button>
+                                        @if ($issuesCollection->isNotEmpty())
+                                            <div class="d-inline-flex flex-column" style="gap: 3px;">
+                                                @foreach ($issuesCollection as $iss)
+                                                    @php
+                                                        $issueLabel = $iss->issue_date ? $iss->formatIssueDate('d/m/Y') : 'Lihat Report';
+                                                    @endphp
+                                                    <div class="d-flex align-items-center justify-content-center" style="min-height: 24px;">
+                                                        @if ($iss->form_analysis_path)
+                                                            @php
+                                                                $reportName = \App\Models\Kakotora::displayFileName($iss->form_analysis_path);
+                                                                $fileMeta = \App\Models\Kakotora::fileIconMeta($iss->form_analysis_path);
+                                                            @endphp
+                                                            <div class="d-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
+                                                                <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-pdf-btn-kakotora"
+                                                                    style="text-decoration: none; font-variant-numeric: tabular-nums;"
+                                                                    data-src="{{ $iss->form_analysis_url }}"
+                                                                    title="Preview: {{ $reportName }}">
+                                                                    {{ $issueLabel }}
+                                                                </a>
+                                                                <a href="{{ $iss->form_analysis_url }}" download class="{{ $fileMeta['text'] }} ml-2" title="Download {{ $reportName }}">
+                                                                    <i class="{{ $fileMeta['icon'] }}" style="font-size: 0.72rem;"></i>
+                                                                </a>
+                                                            </div>
+                                                        @else
+                                                            <span class="text-muted text-center d-inline-block" style="min-width: 92px; font-size: 0.65rem;">—</span>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        @elseif ($item->form_analysis_path)
+                                            @php
+                                                $reportName = \App\Models\Kakotora::displayFileName($item->form_analysis_path);
+                                                $fileMeta = \App\Models\Kakotora::fileIconMeta($item->form_analysis_path);
+                                                $firstIssueDate = collect($item->formatIssueDates('d/m/Y'))->first() ?: 'Lihat Report';
+                                            @endphp
+                                            <div class="d-inline-flex align-items-center bg-light p-1 rounded border shadow-sm" style="font-size: 0.68rem; min-width: 92px;">
+                                                <a href="javascript:void(0)" class="text-dark text-truncate mr-auto view-pdf-btn-kakotora"
+                                                    style="text-decoration: none; font-variant-numeric: tabular-nums;"
+                                                    data-src="{{ $item->form_analysis_url }}"
+                                                    title="Preview: {{ $reportName }}">
+                                                    {{ $firstIssueDate }}
+                                                </a>
+                                                <a href="{{ $item->form_analysis_url }}" download class="{{ $fileMeta['text'] }} ml-2" title="Download {{ $reportName }}">
+                                                    <i class="{{ $fileMeta['icon'] }}" style="font-size: 0.72rem;"></i>
+                                                </a>
+                                            </div>
                                         @else
-                                            -
+                                            <div class="text-center text-muted">—</div>
                                         @endif
                                     </td>
                                     <td class="text-center align-middle">
@@ -390,6 +561,7 @@
                                                 data-status="{{ $item->status }}" data-remarks="{{ $item->remarks }}"
                                                 data-file_url="{{ $item->form_analysis_path ? $item->form_analysis_url : '' }}"
                                                 data-foto_url="{{ $item->foto_path ? $item->foto_url : '' }}"
+                                                data-issues='@json($issuesPayload)'
                                                 title="Edit">
                                                 <i class="fas fa-edit"></i>
                                             </button>
@@ -415,7 +587,7 @@
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                     <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;">
-                        <i class="fas fa-plus-circle text-primary mr-2"></i> Tambah Data Kakotora
+                        Tambah Data Kakotora
                     </h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -426,7 +598,7 @@
                     <input type="hidden" name="plant" value="{{ $plant }}">
                     <div class="modal-body px-4 py-4" style="background-color: #f8fafc; max-height: 65vh; overflow-y: auto;">
                         <!-- Section 1 -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -464,7 +636,7 @@
                         </div>
 
                         <!-- Section 2 -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -519,7 +691,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
                                             <input type="text" id="add_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Cari / ketik part..." autocomplete="off">
@@ -545,7 +717,7 @@
                         </div>
 
                         <!-- Section 3 -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
                         <div class="row mb-2">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -561,7 +733,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Problem</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Problem <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100">
                                             <select class="form-control form-control-sm border-0 shadow-sm" name="problem" id="add_problem_select">
@@ -576,35 +748,80 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark mb-1" id="add_cause_4m" style="width: 120px;" onchange="updateHiddenCause('add')">
-                                            <option value="">- 4M -</option>
+                                            <option value="">Pilih 4M</option>
                                             <option value="Man">Man</option>
                                             <option value="Material">Material</option>
                                             <option value="Method">Method</option>
                                             <option value="Machine">Machine</option>
                                         </select>
-                                        <textarea id="add_cause_text" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4" placeholder="Ketik deskripsi cause..." oninput="updateHiddenCause('add')"></textarea>
+                                        <div class="lvl-rte-wrapper">
+                                            <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                <span class="lvl-rte-sep"></span>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                <span class="lvl-rte-sep"></span>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                            </div>
+                                            <div id="add_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#add_cause_text" data-placeholder="Ketik deskripsi cause..."></div>
+                                        </div>
+                                        <textarea id="add_cause_text" class="d-none" oninput="updateHiddenCause('add')"></textarea>
                                         <input type="hidden" name="cause" id="add_cause_hidden">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Countermeasure</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Countermeasure <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <div class="d-flex flex-wrap align-items-start w-100 mb-1" style="gap: 5px;">
-                                            <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="add_cm_4m" style="width: 110px;">
-                                                <option value="">- 4M -</option>
+                                        <div class="d-flex align-items-center mb-2" style="gap: 6px;">
+                                            <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="add_cm_4m" style="width: 120px;">
+                                                <option value="">Pilih 4M</option>
                                                 <option value="Man">Man</option>
                                                 <option value="Material">Material</option>
                                                 <option value="Method">Method</option>
                                                 <option value="Machine">Machine</option>
                                             </select>
-                                            <textarea id="add_cm_corrective" class="form-control form-control-sm border-0 shadow-sm no-autoupper flex-fill" rows="3" style="min-width: 120px; resize: none;" placeholder="Corrective..."></textarea>
-                                            <textarea id="add_cm_preventive" class="form-control form-control-sm border-0 shadow-sm no-autoupper flex-fill" rows="3" style="min-width: 120px; resize: none;" placeholder="Preventive..."></textarea>
-                                            <button type="button" class="btn btn-sm btn-primary shadow-sm" onclick="appendCountermeasure('add')" title="Tambahkan"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-primary shadow-sm" onclick="appendCountermeasure('add')" title="Tambahkan"><i class="fas fa-plus mr-1"></i> Tambah</button>
                                         </div>
-                                        <div id="add_cm_container" class="w-100 mt-2"></div>
+                                        <div class="mb-2">
+                                            <small class="font-weight-bold text-gray-700 d-block mb-1">Corrective</small>
+                                            <div class="lvl-rte-wrapper">
+                                                <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                                </div>
+                                                <div id="add_cm_corrective_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#add_cm_corrective" data-placeholder="Corrective..."></div>
+                                            </div>
+                                            <textarea id="add_cm_corrective" class="d-none"></textarea>
+                                        </div>
+                                        <div class="mb-2">
+                                            <small class="font-weight-bold text-gray-700 d-block mb-1">Preventive</small>
+                                            <div class="lvl-rte-wrapper">
+                                                <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                                </div>
+                                                <div id="add_cm_preventive_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#add_cm_preventive" data-placeholder="Preventive..."></div>
+                                            </div>
+                                            <textarea id="add_cm_preventive" class="d-none"></textarea>
+                                        </div>
+                                        <div id="add_cm_container" class="w-100 mt-1"></div>
                                         <input type="hidden" name="countermeasure" id="add_cm_hidden">
                                     </div>
                                 </div>
@@ -644,18 +861,21 @@
                                         <textarea name="remarks" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="2"></textarea>
                                     </div>
                                 </div>
-                                <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Form Analysis <span class="text-danger">*</span></label>
-                                    <div class="col-sm-9">
-                                        <input type="file" name="form_analysis" id="add_form_analysis" class="form-control-file border-0 p-1 shadow-sm rounded" style="background:#fff;">
-                                        <small class="text-muted">Max 10MB (pptx, xlsx, doc, pdf)</small>
+                                <div id="add_issue_evidence_container"></div>
+                                <div id="add_default_evidence_wrapper">
+                                    <div class="form-group row align-items-start mb-2">
+                                        <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Report</label>
+                                        <div class="col-sm-9">
+                                            <input type="file" name="form_analysis" id="add_form_analysis" class="form-control-file border-0 p-1 shadow-sm rounded" style="background:#fff;">
+                                            <small class="text-muted">Max 10MB (pptx, xlsx, doc, pdf)</small>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Foto <span class="text-danger">*</span></label>
-                                    <div class="col-sm-9">
-                                        <input type="file" name="foto" id="add_foto" class="form-control-file border-0 p-1 shadow-sm rounded" style="background:#fff;" accept="image/*">
-                                        <small class="text-muted">Max 5MB (jpeg, png, jpg, gif)</small>
+                                    <div class="form-group row align-items-start mb-2">
+                                        <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Foto</label>
+                                        <div class="col-sm-9">
+                                            <input type="file" name="foto" id="add_foto" class="form-control-file border-0 p-1 shadow-sm rounded" style="background:#fff;" accept="image/*">
+                                            <small class="text-muted">Max 5MB (jpeg, png, jpg, gif)</small>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -693,7 +913,7 @@
             <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
                 <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                     <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;">
-                        <i class="fas fa-edit text-info mr-2"></i> Edit Data Kakotora
+                        Edit Data Kakotora
                     </h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -705,7 +925,7 @@
                     <input type="hidden" name="plant" value="{{ $plant }}">
                     <div class="modal-body px-4 py-4" style="background-color: #f8fafc; max-height: 65vh; overflow-y: auto;">
                         <!-- Section 1 -->
-                        <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI UMUM</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -731,6 +951,7 @@
                                         </div>
                                         <div id="edit_issue_date_container" class="w-100 mt-2"></div>
                                         <input type="hidden" name="issue_date" id="edit_issue_date_hidden">
+                                        <input type="hidden" name="issue_items_submitted" value="1">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-center mb-2">
@@ -743,7 +964,7 @@
                         </div>
 
                         <!-- Section 2 -->
-                        <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & KATEGORI</div>
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -798,7 +1019,7 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Similar Part <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100 mb-1">
                                             <input type="text" id="edit_similar_part_search" class="form-control form-control-sm border-0 shadow-sm no-autoupper" list="similarPartsList" placeholder="Cari / ketik part..." autocomplete="off">
@@ -824,7 +1045,7 @@
                         </div>
 
                         <!-- Section 3 -->
-                        <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">ANALISIS PROBLEM & TINDAKAN</div>
                         <div class="row mb-2">
                             <div class="col-md-6">
                                 <div class="form-group row align-items-center mb-2">
@@ -840,7 +1061,7 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Problem</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Problem <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <div class="d-flex w-100">
                                             <select class="form-control form-control-sm border-0 shadow-sm" name="problem" id="edit_problem_select">
@@ -855,35 +1076,80 @@
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Cause <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
                                         <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark mb-1" id="edit_cause_4m" style="width: 120px;" onchange="updateHiddenCause('edit')">
-                                            <option value="">- 4M -</option>
+                                            <option value="">Pilih 4M</option>
                                             <option value="Man">Man</option>
                                             <option value="Material">Material</option>
                                             <option value="Method">Method</option>
                                             <option value="Machine">Machine</option>
                                         </select>
-                                        <textarea id="edit_cause_text" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4" placeholder="Ketik deskripsi cause..." oninput="updateHiddenCause('edit')"></textarea>
+                                        <div class="lvl-rte-wrapper">
+                                            <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                <span class="lvl-rte-sep"></span>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                <span class="lvl-rte-sep"></span>
+                                                <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                            </div>
+                                            <div id="edit_cause_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#edit_cause_text" data-placeholder="Ketik deskripsi cause..."></div>
+                                        </div>
+                                        <textarea id="edit_cause_text" class="d-none" oninput="updateHiddenCause('edit')"></textarea>
                                         <input type="hidden" name="cause" id="edit_cause_hidden">
                                     </div>
                                 </div>
                                 <div class="form-group row align-items-start mb-2">
-                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Countermeasure</label>
+                                    <label class="col-sm-3 col-form-label small font-weight-bold text-gray-700 pt-2">Countermeasure <span class="text-danger">*</span></label>
                                     <div class="col-sm-9">
-                                        <div class="d-flex flex-wrap align-items-start w-100 mb-1" style="gap: 5px;">
-                                            <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="edit_cm_4m" style="width: 110px;">
-                                                <option value="">- 4M -</option>
+                                        <div class="d-flex align-items-center mb-2" style="gap: 6px;">
+                                            <select class="custom-select custom-select-sm border-0 shadow-sm font-weight-bold text-dark" id="edit_cm_4m" style="width: 120px;">
+                                                <option value="">Pilih 4M</option>
                                                 <option value="Man">Man</option>
                                                 <option value="Material">Material</option>
                                                 <option value="Method">Method</option>
                                                 <option value="Machine">Machine</option>
                                             </select>
-                                            <textarea id="edit_cm_corrective" class="form-control form-control-sm border-0 shadow-sm no-autoupper flex-fill" rows="3" style="min-width: 120px; resize: none;" placeholder="Corrective..."></textarea>
-                                            <textarea id="edit_cm_preventive" class="form-control form-control-sm border-0 shadow-sm no-autoupper flex-fill" rows="3" style="min-width: 120px; resize: none;" placeholder="Preventive..."></textarea>
-                                            <button type="button" class="btn btn-sm btn-info shadow-sm" onclick="appendCountermeasure('edit')" title="Tambahkan"><i class="fas fa-plus"></i></button>
+                                            <button type="button" class="btn btn-sm btn-info shadow-sm" onclick="appendCountermeasure('edit')" title="Tambahkan"><i class="fas fa-plus mr-1"></i> Tambah</button>
                                         </div>
-                                        <div id="edit_cm_container" class="w-100 mt-2"></div>
+                                        <div class="mb-2">
+                                            <small class="font-weight-bold text-gray-700 d-block mb-1">Corrective</small>
+                                            <div class="lvl-rte-wrapper">
+                                                <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                                </div>
+                                                <div id="edit_cm_corrective_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#edit_cm_corrective" data-placeholder="Corrective..."></div>
+                                            </div>
+                                            <textarea id="edit_cm_corrective" class="d-none"></textarea>
+                                        </div>
+                                        <div class="mb-2">
+                                            <small class="font-weight-bold text-gray-700 d-block mb-1">Preventive</small>
+                                            <div class="lvl-rte-wrapper">
+                                                <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                                    <span class="lvl-rte-sep"></span>
+                                                    <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                                </div>
+                                                <div id="edit_cm_preventive_editor" class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-sync-target="#edit_cm_preventive" data-placeholder="Preventive..."></div>
+                                            </div>
+                                            <textarea id="edit_cm_preventive" class="d-none"></textarea>
+                                        </div>
+                                        <div id="edit_cm_container" class="w-100 mt-1"></div>
                                         <input type="hidden" name="countermeasure" id="edit_cm_hidden">
                                     </div>
                                 </div>
@@ -923,34 +1189,37 @@
                                         <textarea name="remarks" id="edit_remarks" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="2"></textarea>
                                     </div>
                                 </div>
-                                <div class="mb-3" style="border: 1px solid #e9ecef; border-radius: 6px;">
-                                    <div class="p-3">
-                                        <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
-                                            <i class="fas fa-file-pdf text-danger mr-1"></i> Form Analysis <span class="text-danger">*</span>
-                                        </label>
-                                        <div class="d-flex align-items-center">
-                                            <input type="file" name="form_analysis" id="edit_form_analysis" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" accept=".pptx,.xlsx,.doc,.docx,.pdf">
-                                            <button type="button" class="btn btn-sm btn-light text-danger ml-2 d-none" id="clear_edit_file" title="Hapus pilihan file" style="border: 1px solid #e3e6f0; border-radius:4px; padding:2px 8px;">
-                                                <i class="fas fa-times"></i>
-                                            </button>
+                                <div id="edit_issue_evidence_container"></div>
+                                <div id="edit_default_evidence_wrapper">
+                                    <div class="mb-3" style="border: 1px solid #e9ecef; border-radius: 6px;">
+                                        <div class="p-3">
+                                            <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
+                                                <i class="fas fa-file-pdf text-danger mr-1"></i> Report
+                                            </label>
+                                            <div class="d-flex align-items-center">
+                                                <input type="file" name="form_analysis" id="edit_form_analysis" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" accept=".pptx,.xlsx,.doc,.docx,.pdf">
+                                                <button type="button" class="btn btn-sm btn-light text-danger ml-2 d-none" id="clear_edit_file" title="Hapus pilihan file" style="border: 1px solid #e3e6f0; border-radius:4px; padding:2px 8px;">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </div>
+                                            <small class="text-muted text-xs d-block mt-1">Upload file report. Max 10MB (pptx, xlsx, doc, pdf).</small>
+                                            <div id="edit_file_preview" class="mt-2"></div>
                                         </div>
-                                        <small class="text-muted text-xs d-block mt-1">Upload file form analysis. Max 10MB (pptx, xlsx, doc, pdf).</small>
-                                        <div id="edit_file_preview" class="mt-2"></div>
                                     </div>
-                                </div>
-                                <div class="mb-3" style="border: 1px solid #e9ecef; border-radius: 6px;">
-                                    <div class="p-3">
-                                        <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
-                                            <i class="fas fa-image text-info mr-1"></i> Foto <span class="text-danger">*</span>
-                                        </label>
-                                        <div class="d-flex align-items-center">
-                                            <input type="file" name="foto" id="edit_foto" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" accept="image/*">
-                                            <button type="button" class="btn btn-sm btn-light text-danger ml-2 d-none" id="clear_edit_foto" title="Hapus pilihan file" style="border: 1px solid #e3e6f0; border-radius:4px; padding:2px 8px;">
-                                                <i class="fas fa-times"></i>
-                                            </button>
+                                    <div class="mb-3" style="border: 1px solid #e9ecef; border-radius: 6px;">
+                                        <div class="p-3">
+                                            <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
+                                                <i class="fas fa-image text-info mr-1"></i> Foto
+                                            </label>
+                                            <div class="d-flex align-items-center">
+                                                <input type="file" name="foto" id="edit_foto" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" accept="image/*">
+                                                <button type="button" class="btn btn-sm btn-light text-danger ml-2 d-none" id="clear_edit_foto" title="Hapus pilihan file" style="border: 1px solid #e3e6f0; border-radius:4px; padding:2px 8px;">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </div>
+                                            <small class="text-muted text-xs d-block mt-1">Upload foto. Max 5MB (jpeg, png, jpg, gif).</small>
+                                            <div id="edit_foto_preview" class="mt-2"></div>
                                         </div>
-                                        <small class="text-muted text-xs d-block mt-1">Upload foto. Max 5MB (jpeg, png, jpg, gif).</small>
-                                        <div id="edit_foto_preview" class="mt-2"></div>
                                     </div>
                                 </div>
                             </div>
@@ -966,14 +1235,22 @@
     </div>
     <div class="clearfix"></div>
 
-    <!-- Float Menu untuk Bulk Delete -->
-    @if(auth()->user()->role === 'admin')
+    <!-- Float Menu untuk Bulk Action -->
+    @if($canMovePlant)
     <div id="bulkActionMenu" class="position-fixed shadow-lg rounded" style="bottom: 80px; left: 50%; transform: translateX(-50%); display: none; z-index: 1050; background: white; padding: 15px; border: 1px solid #e3e6f0;">
-        <div class="d-flex align-items-center">
-            <span class="mr-3 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Data Terpilih</span>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+            <span class="mr-2 font-weight-bold text-gray-800"><span id="bulkSelectedCount">0</span> Data Terpilih</span>
+            @php
+                $targetPlant = strtolower($plant ?: 'jakarta') === 'jakarta' ? 'karawang' : 'jakarta';
+            @endphp
+            <button class="btn btn-primary btn-sm shadow-sm" id="btnBulkMovePlant" data-target-plant="{{ $targetPlant }}">
+                <i class="fas fa-exchange-alt mr-1"></i> Pindah ke {{ strtoupper($targetPlant) }}
+            </button>
+            @if($isAdmin)
             <button class="btn btn-danger btn-sm shadow-sm" id="btnBulkDelete">
                 <i class="fas fa-trash-alt mr-1"></i> Hapus Data
             </button>
+            @endif
         </div>
     </div>
     @endif
@@ -1360,51 +1637,7 @@
                 m.focus();
             };
 
-            window.updateHiddenIssueDate = function(prefix) {
-                var container = document.getElementById(prefix + '_issue_date_container');
-                var hidden = document.getElementById(prefix + '_issue_date_hidden');
-                var inputs = container.querySelectorAll('input[type="hidden"]');
-                var vals = [];
-                inputs.forEach(function(inp) {
-                    var val = inp.value.trim();
-                    if(val) vals.push(val);
-                });
-                hidden.value = vals.join(',');
-            };
-
-            window.removeIssueDate = function(btn, prefix) {
-                btn.parentElement.remove();
-                window.updateHiddenIssueDate(prefix);
-            };
-
-            window.addIssueDateElement = function(prefix, val) {
-                var container = document.getElementById(prefix + '_issue_date_container');
-                var div = document.createElement('div');
-                div.className = 'd-flex align-items-center mb-1';
-                
-                var parts = val.split('-');
-                var displayVal = parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : val;
-
-                div.innerHTML = '<input type="text" class="form-control form-control-sm border-0 shadow-sm bg-light font-weight-bold" value="' + displayVal + '" readonly>' +
-                                '<input type="hidden" value="' + val + '">' +
-                                '<button type="button" class="btn btn-sm btn-danger shadow-sm ml-1" onclick="window.removeIssueDate(this, \'' + prefix + '\')" title="Hapus"><i class="fas fa-times"></i></button>';
-                container.appendChild(div);
-                window.updateHiddenIssueDate(prefix);
-            };
-
-            window.appendIssueDate = function(prefix) {
-                var input = document.getElementById(prefix + '_issue_date_input');
-                var val = input.value.trim();
-                
-                if (val !== '') {
-                    window.addIssueDateElement(prefix, val);
-                    input.value = '';
-                } else {
-                    Swal.fire('Peringatan', 'Pilih tanggal terlebih dahulu!', 'warning');
-                }
-            };
-
-            var isAdmin = {{ auth()->user()->role === 'admin' ? 'true' : 'false' }};
+            var isAdmin = {{ $canMovePlant ? 'true' : 'false' }};
             var colOffset = isAdmin ? 1 : 0;
 
             var formatChildRow = function (d) {
@@ -1748,9 +1981,9 @@
                     cmParts.forEach(function(p) {
                         var cleanP = p.replace(/^\d+\.\s*/, '').trim();
                         if(cleanP !== '') {
-                            var mMatchCm = cleanP.match(/^\[(Man|Material|Method|Machine)\]\s*Corrective:\s*(.*?)\s*\|\s*Preventive:\s*(.*)$/si);
+                            var mMatchCm = cleanP.match(/^\[(Man|Material|Method|Machine)\]\s*Corrective:\s*(.*?)(?:\s*\|\s*Preventive:\s*(.*))?$/si);
                             if (mMatchCm) {
-                                window.addCmElement('edit', mMatchCm[1], mMatchCm[2], mMatchCm[3]);
+                                window.addCmElement('edit', mMatchCm[1], mMatchCm[2], mMatchCm[3] || '-');
                             } else {
                                 // Legacy data
                                 window.addCmElement('edit', 'Method', cleanP, '-');
@@ -2262,13 +2495,15 @@
         // Cek Form Analysis
         var fileInput = document.getElementById(prefix + '_form_analysis');
         var filePreview = document.getElementById(prefix + '_file_preview');
-        var hasFile = (filePreview && filePreview.innerHTML.trim() !== '') || (fileInput && fileInput.value !== '');
+        var hasIssueFile = document.querySelector('#' + prefix + '_issue_evidence_container .issue-form-analysis-input[data-has-file="1"]') !== null ||
+            Array.from(document.querySelectorAll('#' + prefix + '_issue_evidence_container .issue-form-analysis-input')).some(function(el) { return el.value !== ''; });
+        var hasFile = (filePreview && filePreview.innerHTML.trim() !== '') || (fileInput && fileInput.value !== '') || hasIssueFile;
         
         if (!hasFile) {
             e.preventDefault();
             Swal.fire({
                 title: 'Data Belum Lengkap!',
-                text: 'Form Analysis wajib diupload!',
+                text: 'Report wajib diupload!',
                 icon: 'warning'
             });
             return false;
@@ -2277,7 +2512,9 @@
         // Cek Foto
         var fotoInput = document.getElementById(prefix + '_foto');
         var fotoPreview = document.getElementById(prefix + '_foto_preview');
-        var hasFoto = (fotoPreview && fotoPreview.innerHTML.trim() !== '') || (fotoInput && fotoInput.value !== '');
+        var hasIssueFoto = document.querySelector('#' + prefix + '_issue_evidence_container .issue-foto-input[data-has-file="1"]') !== null ||
+            Array.from(document.querySelectorAll('#' + prefix + '_issue_evidence_container .issue-foto-input')).some(function(el) { return el.value !== ''; });
+        var hasFoto = (fotoPreview && fotoPreview.innerHTML.trim() !== '') || (fotoInput && fotoInput.value !== '') || hasIssueFoto;
 
         if (!hasFoto) {
             e.preventDefault();
@@ -2300,6 +2537,17 @@
         validateKakotoraForm(e, 'edit');
     });
     </script>
+    <script>
+        window.kakotoraBulkMoveConfig = {
+            url: '{{ route("kakotora.bulk_move_plant") }}',
+            csrfToken: '{{ csrf_token() }}',
+            currentPlant: '{{ strtolower($plant ?: "jakarta") }}'
+        };
+    </script>
+    <script src="{{ asset('js/kakotora/bulk-move.js') }}?v={{ filemtime(public_path('js/kakotora/bulk-move.js')) }}"></script>
+    <script src="{{ asset('js/kakotora/issue-evidences.js') }}?v={{ filemtime(public_path('js/kakotora/issue-evidences.js')) }}"></script>
+    <script src="{{ asset('js/kakotora/rte.js') }}?v={{ filemtime(public_path('js/kakotora/rte.js')) }}"></script>
+    <script src="{{ asset('js/kakotora/validation.js') }}?v={{ filemtime(public_path('js/kakotora/validation.js')) }}"></script>
 @endpush
 
 

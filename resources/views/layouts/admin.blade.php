@@ -1274,7 +1274,7 @@
             }
         })();
     </script>
-    <script src="{{ asset('js/layouts/layouts-admin.js') }}"></script>
+    <script src="{{ asset('js/layouts/layouts-admin.js') }}?v={{ filemtime(public_path('js/layouts/layouts-admin.js')) }}"></script>
 
     @if(session('success'))
         <div id="session-success-data" class="d-none" data-message="{{ session('success') }}"></div>

@@ -76,9 +76,9 @@ class PlatingBalanceService
             ]);
     }
 
-    public function getAllOpenBalances(string $plantId): Collection
+    public function getAllOpenBalances(string $plantId, ?string $search = null): Collection
     {
-        return PlatingPartBalance::withoutGlobalScope('plant')
+        $balances = PlatingPartBalance::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')->select('id', 'name', 'part_number', 'customer')])
             ->where('plant_id', $plantId)
             ->where('status', 'OPEN')
@@ -101,6 +101,27 @@ class PlatingBalanceService
             ])
             ->unique('item_id')
             ->values();
+
+        $needle = mb_strtolower(trim((string) ($search ?? '')));
+        if ($needle !== '') {
+            $balances = $balances->filter(function (PlatingPartBalance $b) use ($needle) {
+                $haystacks = [
+                    $b->item?->name ?? '',
+                    $b->item?->part_number ?? '',
+                    $b->item?->customer ?? '',
+                    $b->no_lot ?? '',
+                    $b->remarks ?? '',
+                ];
+                foreach ($haystacks as $val) {
+                    if ($val !== '' && str_contains(mb_strtolower((string) $val), $needle)) {
+                        return true;
+                    }
+                }
+                return false;
+            })->values();
+        }
+
+        return $balances;
     }
 
     public function createManualBalance(array $data, string $plantId): PlatingPartBalance

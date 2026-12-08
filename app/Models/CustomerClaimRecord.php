@@ -124,4 +124,22 @@ class CustomerClaimRecord extends Model
 
         return $val;
     }
+
+    /**
+     * Automatically return Close if tanggal_claim has passed 4 months.
+     */
+    public function getMonitoringStatusAttribute($value)
+    {
+        if (!empty($this->tanggal_claim)) {
+            try {
+                if (\Carbon\Carbon::parse($this->tanggal_claim)->addMonths(4)->lt(\Carbon\Carbon::today())) {
+                    return 'Close';
+                }
+            } catch (\Throwable $e) {
+                // Fallback to stored value
+            }
+        }
+
+        return $value ?: 'Open';
+    }
 }

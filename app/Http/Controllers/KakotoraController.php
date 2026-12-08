@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kakotora;
+use App\Models\KakotoraIssue;
 use App\Models\KakotoraProblem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +14,7 @@ class KakotoraController extends Controller
     public function index(Request $request)
     {
         $plant = $request->query('plant') ?: 'jakarta';
-        $query = Kakotora::query();
+        $query = Kakotora::with('issues');
 
         if ($plant) {
             $query->where('plant', $plant);
@@ -38,7 +39,7 @@ class KakotoraController extends Controller
     public function print(Request $request)
     {
         $plant = $request->query('plant') ?: 'jakarta';
-        $query = Kakotora::query();
+        $query = Kakotora::with('issues');
         $query->where('plant', $plant);
 
         if ($request->filled('search')) {
@@ -127,11 +128,15 @@ class KakotoraController extends Controller
             'defect_category' => 'nullable|string|max:255',
             'status' => 'nullable|string|max:255',
             'remarks' => 'nullable|string',
-            'form_analysis' => 'required|file|mimes:pptx,xlsx,doc,docx,pdf|max:10240',
-            'foto' => 'required|image|mimes:jpeg,png,jpg,gif|max:5120',
+            'form_analysis' => 'nullable|file|mimes:pptx,xlsx,doc,docx,pdf|max:10240',
+            'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
+            'issue_items' => 'nullable|array',
+            'issue_items.*.issue_date' => 'nullable|date',
+            'issue_items.*.form_analysis' => 'nullable|file|mimes:pptx,xlsx,doc,docx,pdf|max:10240',
+            'issue_items.*.foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
         ]);
 
-        $data = $validated;
+        $data = collect($validated)->except('issue_items')->toArray();
         $data['plant'] = $request->plant;
 
         if ($request->hasFile('form_analysis')) {
@@ -149,6 +154,7 @@ class KakotoraController extends Controller
         }
 
         $kakotora = Kakotora::create($data);
+        $this->syncIssues($kakotora, $request, true);
         ActivityLogger::log('created', $kakotora, "Menambahkan data KAKOTORA baru: {$kakotora->no_reg}");
 
         return redirect()->route('kakotora.index', ['plant' => $request->plant])->with('success', 'Data KAKOTORA berhasil ditambahkan.');
@@ -193,45 +199,51 @@ class KakotoraController extends Controller
             'remarks' => 'nullable|string',
             'form_analysis' => 'nullable|file|mimes:pptx,xlsx,doc,docx,pdf|max:10240',
             'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
+            'issue_items' => 'nullable|array',
+            'issue_items.*.id' => 'nullable|integer',
+            'issue_items.*.issue_date' => 'nullable|date',
+            'issue_items.*.form_analysis' => 'nullable|file|mimes:pptx,xlsx,doc,docx,pdf|max:10240',
+            'issue_items.*.foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
         ]);
+
+        $updateData = collect($validated)->except('issue_items')->toArray();
 
         if ($request->has('delete_file') && $request->delete_file == '1') {
             if ($kakotora->form_analysis_path) {
                 Storage::disk('public')->delete($kakotora->form_analysis_path);
-                $validated['form_analysis_path'] = null;
+                $updateData['form_analysis_path'] = null;
             }
         }
         
         if ($request->hasFile('form_analysis')) {
-            // Delete old file if exists
             if ($kakotora->form_analysis_path) {
                 Storage::disk('public')->delete($kakotora->form_analysis_path);
             }
             $file = $request->file('form_analysis');
             $filename = time() . '_' . $file->getClientOriginalName();
             $path = $file->storeAs('kakotora', $filename, 'public');
-            $validated['form_analysis_path'] = $path;
+            $updateData['form_analysis_path'] = $path;
         }
 
         if ($request->has('delete_foto') && $request->delete_foto == '1') {
             if ($kakotora->foto_path) {
                 Storage::disk('public')->delete($kakotora->foto_path);
-                $validated['foto_path'] = null;
+                $updateData['foto_path'] = null;
             }
         }
         
         if ($request->hasFile('foto')) {
-            // Delete old file if exists
             if ($kakotora->foto_path) {
                 Storage::disk('public')->delete($kakotora->foto_path);
             }
             $file = $request->file('foto');
             $filename = time() . '_foto_' . $file->getClientOriginalName();
             $path = $file->storeAs('kakotora', $filename, 'public');
-            $validated['foto_path'] = $path;
+            $updateData['foto_path'] = $path;
         }
 
-        $kakotora->update($validated);
+        $kakotora->update($updateData);
+        $this->syncIssues($kakotora, $request, false);
         ActivityLogger::log('updated', $kakotora, "Memperbarui data KAKOTORA: {$kakotora->no_reg}");
 
         return redirect()->route('kakotora.index', ['plant' => $kakotora->plant])->with('success', 'Data KAKOTORA berhasil diperbarui.');
@@ -240,6 +252,14 @@ class KakotoraController extends Controller
     public function destroy(Kakotora $kakotora)
     {
         $plant = $kakotora->plant;
+        foreach ($kakotora->issues as $issue) {
+            if ($issue->form_analysis_path) {
+                Storage::disk('public')->delete($issue->form_analysis_path);
+            }
+            if ($issue->foto_path) {
+                Storage::disk('public')->delete($issue->foto_path);
+            }
+        }
         if ($kakotora->form_analysis_path) {
             Storage::disk('public')->delete($kakotora->form_analysis_path);
         }
@@ -297,10 +317,18 @@ class KakotoraController extends Controller
         try {
             \Illuminate\Support\Facades\DB::beginTransaction();
 
-            $records = Kakotora::whereIn('id', $ids)->get();
+            $records = Kakotora::with('issues')->whereIn('id', $ids)->get();
             $count = $records->count();
 
             foreach ($records as $record) {
+                foreach ($record->issues as $issue) {
+                    if ($issue->form_analysis_path) {
+                        Storage::disk('public')->delete($issue->form_analysis_path);
+                    }
+                    if ($issue->foto_path) {
+                        Storage::disk('public')->delete($issue->foto_path);
+                    }
+                }
                 if ($record->form_analysis_path) {
                     Storage::disk('public')->delete($record->form_analysis_path);
                 }
@@ -319,6 +347,51 @@ class KakotoraController extends Controller
                 'success' => true,
                 'message' => "Berhasil menghapus {$count} data.",
                 'redirect' => route('kakotora.index', ['plant' => request('plant')])
+            ]);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function bulkMovePlant(Request $request)
+    {
+        if (!Kakotora::canMovePlant()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized access.'], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:kakotoras,id',
+            'target_plant' => 'required|in:jakarta,karawang',
+            'current_plant' => 'nullable|in:jakarta,karawang',
+        ]);
+
+        $ids = $validated['ids'];
+        $targetPlant = strtolower($validated['target_plant']);
+        $currentPlant = strtolower($validated['current_plant'] ?? $targetPlant);
+
+        try {
+            \Illuminate\Support\Facades\DB::beginTransaction();
+
+            $records = Kakotora::whereIn('id', $ids)->get();
+            $count = $records->count();
+
+            Kakotora::whereIn('id', $ids)->update(['plant' => $targetPlant]);
+
+            foreach ($records as $record) {
+                ActivityLogger::log('updated', $record, "Memindahkan data KAKOTORA {$record->no_reg} ke plant " . strtoupper($targetPlant));
+            }
+
+            \Illuminate\Support\Facades\DB::commit();
+
+            $targetLabel = strtoupper($targetPlant);
+            session()->flash('success', "Berhasil memindahkan {$count} data KAKOTORA ke plant {$targetLabel}.");
+
+            return response()->json([
+                'success' => true,
+                'message' => "Berhasil memindahkan {$count} data ke plant {$targetLabel}.",
+                'redirect' => route('kakotora.index', ['plant' => $currentPlant]),
             ]);
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\DB::rollBack();
@@ -361,5 +434,123 @@ class KakotoraController extends Controller
             ->delete();
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * Sync child KakotoraIssue records and their per-issue-date evidences.
+     */
+    private function syncIssues(Kakotora $kakotora, Request $request, bool $isCreate): void
+    {
+        $items = $request->input('issue_items', []);
+
+        if (!is_array($items) || empty($items)) {
+            if (!$isCreate && $request->has('issue_items_submitted')) {
+                foreach ($kakotora->issues as $oldIssue) {
+                    if ($oldIssue->foto_path && $oldIssue->foto_path !== $kakotora->foto_path) {
+                        Storage::disk('public')->delete($oldIssue->foto_path);
+                    }
+                    if ($oldIssue->form_analysis_path && $oldIssue->form_analysis_path !== $kakotora->form_analysis_path) {
+                        Storage::disk('public')->delete($oldIssue->form_analysis_path);
+                    }
+                    $oldIssue->delete();
+                }
+                $kakotora->update(['issue_date' => null]);
+            }
+            return;
+        }
+
+        $keptIds = [];
+        $itemKeys = array_keys($items);
+        $clearParentFoto = false;
+        $clearParentForm = false;
+
+        foreach ($itemKeys as $pos => $idx) {
+            $item = $items[$idx];
+            $issueId = !empty($item['id']) ? (int) $item['id'] : null;
+            $issue = $issueId ? $kakotora->issues()->where('id', $issueId)->first() : null;
+
+            if (!$issue) {
+                $issue = new KakotoraIssue(['kakotora_id' => $kakotora->id]);
+            }
+
+            $issue->issue_date = !empty($item['issue_date']) ? $item['issue_date'] : null;
+
+            if (!empty($item['delete_foto']) && $item['delete_foto'] == '1' && $issue->foto_path) {
+                if ($issue->foto_path === $kakotora->foto_path) {
+                    $clearParentFoto = true;
+                }
+                Storage::disk('public')->delete($issue->foto_path);
+                $issue->foto_path = null;
+            }
+
+            if ($request->hasFile("issue_items.$idx.foto")) {
+                if ($issue->foto_path) {
+                    if ($issue->foto_path === $kakotora->foto_path) {
+                        $clearParentFoto = true;
+                    }
+                    Storage::disk('public')->delete($issue->foto_path);
+                }
+                $file = $request->file("issue_items.$idx.foto");
+                $filename = time() . '_foto_issue_' . $idx . '_' . $file->getClientOriginalName();
+                $issue->foto_path = $file->storeAs('kakotora', $filename, 'public');
+            } elseif ($isCreate && $pos === 0 && !$issue->foto_path && $kakotora->foto_path) {
+                $issue->foto_path = $kakotora->foto_path;
+            }
+
+            if (!empty($item['delete_form_analysis']) && $item['delete_form_analysis'] == '1' && $issue->form_analysis_path) {
+                if ($issue->form_analysis_path === $kakotora->form_analysis_path) {
+                    $clearParentForm = true;
+                }
+                Storage::disk('public')->delete($issue->form_analysis_path);
+                $issue->form_analysis_path = null;
+            }
+
+            if ($request->hasFile("issue_items.$idx.form_analysis")) {
+                if ($issue->form_analysis_path) {
+                    if ($issue->form_analysis_path === $kakotora->form_analysis_path) {
+                        $clearParentForm = true;
+                    }
+                    Storage::disk('public')->delete($issue->form_analysis_path);
+                }
+                $file = $request->file("issue_items.$idx.form_analysis");
+                $filename = time() . '_issue_' . $idx . '_' . $file->getClientOriginalName();
+                $issue->form_analysis_path = $file->storeAs('kakotora', $filename, 'public');
+            } elseif ($isCreate && $pos === 0 && !$issue->form_analysis_path && $kakotora->form_analysis_path) {
+                $issue->form_analysis_path = $kakotora->form_analysis_path;
+            }
+
+            $issue->save();
+            $keptIds[] = $issue->id;
+        }
+
+        $removedIssues = $kakotora->issues()->whereNotIn('id', $keptIds)->get();
+        foreach ($removedIssues as $removed) {
+            if ($removed->foto_path) {
+                if ($removed->foto_path === $kakotora->foto_path) {
+                    $clearParentFoto = true;
+                }
+                Storage::disk('public')->delete($removed->foto_path);
+            }
+            if ($removed->form_analysis_path) {
+                if ($removed->form_analysis_path === $kakotora->form_analysis_path) {
+                    $clearParentForm = true;
+                }
+                Storage::disk('public')->delete($removed->form_analysis_path);
+            }
+            $removed->delete();
+        }
+
+        $freshIssues = $kakotora->issues()->get();
+        $dates = $freshIssues->pluck('issue_date')->filter()->values()->all();
+        $syncParent = ['issue_date' => !empty($dates) ? implode(',', $dates) : null];
+
+        if ($clearParentFoto || !$kakotora->foto_path) {
+            $syncParent['foto_path'] = $freshIssues->pluck('foto_path')->filter()->first();
+        }
+        if ($clearParentForm || !$kakotora->form_analysis_path) {
+            $syncParent['form_analysis_path'] = $freshIssues->pluck('form_analysis_path')->filter()->first();
+        }
+
+        $kakotora->update($syncParent);
     }
 }

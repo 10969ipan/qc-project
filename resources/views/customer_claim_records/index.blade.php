@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Record Claim')
+@section('title', 'Claim Records')
 
 @section('content')
     @php
@@ -37,28 +37,28 @@
                         </td>
                         <td style="border:1px solid #dee2e6; border-left:none; padding:5px 8px; text-align:center; vertical-align:middle;">
                             <h1 class="mb-0 font-weight-bold text-uppercase text-gray-800" style="font-size:0.85rem; letter-spacing:0.3px;">
-                                LIST CLAIM CUSTOMER - PLANT {{ strtoupper($currentPlant->name ?? 'ALL') }}
+                                CUSTOMER CLAIM LIST - PLANT {{ strtoupper($currentPlant->name ?? 'ALL') }}
                             </h1>
                         </td>
                         <td style="width:1px; border:1px solid #dee2e6; border-left:none; padding:4px 8px; vertical-align:middle; white-space:nowrap;">
                             <table style="border-collapse:collapse; font-size:0.68rem;">
                                 <tr>
-                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">No. Dokumen</td>
+                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Doc. No.</td>
                                     <td style="padding:1px 2px;">:</td>
                                     <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['no_dokumen'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Tgl. Terbit</td>
+                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Issue Date</td>
                                     <td style="padding:1px 2px;">:</td>
                                     <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['tgl_terbit'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Revisi / Tgl</td>
+                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Rev. / Date</td>
                                     <td style="padding:1px 2px;">:</td>
                                     <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['revisi'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Halaman</td>
+                                    <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">Page</td>
                                     <td style="padding:1px 2px;">:</td>
                                     <td style="padding:1px 3px; font-weight:600; white-space:nowrap;">{{ $docHeader['halaman'] }}</td>
                                 </tr>
@@ -77,12 +77,12 @@
                     <input type="hidden" name="plant" value="{{ request('plant') }}">
                 @endif
 
-                <!-- 1. Field: Cari -->
+                <!-- 1. Field: Search -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Cari</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Search</label>
                     <div style="width: 220px;" class="custom-filter-wrapper">
                         <input type="text" name="search" class="form-control form-control-sm no-autoupper" 
-                            placeholder="Ketik untuk mencari..." value="{{ request('search') }}" style="font-size: 0.68rem; height: 26px;">
+                            placeholder="Type to search..." value="{{ request('search') }}" style="font-size: 0.68rem; height: 26px;">
                     </div>
                 </div>
 
@@ -91,7 +91,7 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Customer</label>
                     <div style="width: 150px;" class="custom-filter-wrapper">
                         <select name="customer" id="filterCustomer" class="form-control form-control-sm border-0 shadow-sm d-none">
-                            <option value="">Semua Customer</option>
+                            <option value="">All Customers</option>
                             @foreach($customers as $cust)
                                 <option value="{{ $cust }}" {{ request('customer') == $cust ? 'selected' : '' }}>{{ $cust }}</option>
                             @endforeach
@@ -99,15 +99,15 @@
                     </div>
                 </div>
 
-                <!-- 3. Field: Tanggal (dari - sampai) -->
+                <!-- 3. Field: Date (from - to) -->
                 <div class="d-flex flex-column align-items-start">
-                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Tanggal</label>
+                    <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Date</label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="Dari Tanggal">
-                        <span class="px-2 text-gray-500 font-weight-bold small">s/d</span>
+                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('start_date') }}" title="From Date">
+                        <span class="px-2 text-gray-500 font-weight-bold small">to</span>
                         <input type="date" name="end_date" id="end_date" class="form-control form-control-sm border-0 shadow-none"
-                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="Sampai Tanggal">
+                            style="width: 125px; font-size: 0.68rem; height: 24px;" value="{{ request('end_date') }}" title="To Date">
                     </div>
                 </div>
 
@@ -116,15 +116,15 @@
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">Type</label>
                     <div style="width: 130px;" class="custom-filter-wrapper">
                         <select name="claim_type" id="filterClaimType" class="form-control form-control-sm" style="font-size: 0.68rem; height: 26px;">
-                            <option value="">Semua</option>
-                            <option value="OFFICIAL" {{ request('claim_type') == 'OFFICIAL' ? 'selected' : '' }}>Officially</option>
-                            <option value="NON OFFICIAL" {{ request('claim_type') == 'NON OFFICIAL' ? 'selected' : '' }}>Non Officially</option>
+                            <option value="">All</option>
+                            <option value="OFFICIAL" {{ request('claim_type') == 'OFFICIAL' ? 'selected' : '' }}>Official</option>
+                            <option value="NON OFFICIAL" {{ request('claim_type') == 'NON OFFICIAL' ? 'selected' : '' }}>Non Official</option>
                             <option value="SUSPECT" {{ request('claim_type') == 'SUSPECT' ? 'selected' : '' }}>Suspect</option>
                         </select>
                     </div>
                 </div>
 
-                <!-- Tombol Navigasi & Ekspor (Paling Kanan) -->
+                <!-- Navigation & Export Buttons -->
                 <div class="d-flex align-items-center ml-auto" style="gap: 4px; align-self: flex-end;">
                     @if($canExport)
                     <a href="{{ route('admin.customer-claim-records.export', request()->only(['plant', 'start_date', 'end_date', 'smart_filter', 'customer', 'claim_type', 'search'])) }}"
@@ -135,16 +135,16 @@
                     </a>
                     <a href="{{ route('admin.customer-claim-records.print', request()->only(['plant', 'start_date', 'end_date', 'smart_filter', 'customer', 'claim_type', 'search'])) }}"
                         id="btnPrintClaim"
-                        target="_blank"
+                        data-print-url="{{ route('admin.customer-claim-records.print') }}"
                         class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader btn-print d-flex align-items-center" title="Print"
                         style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
-                        <i class="fas fa-print fa-sm mr-1"></i> Cetak
+                        <i class="fas fa-print fa-sm mr-1"></i> Print
                     </a>
                     @endif
                     @if (!in_array(auth()->user()->role, ['manager', 'asst_manager']))
                         <button type="button" class="btn btn-primary btn-sm shadow-sm rounded-pill px-2 py-1 d-flex align-items-center"
                             style="font-size: 0.68rem; height: 26px;" data-toggle="modal" data-target="#modalTambahRecord">
-                            <i class="fas fa-plus fa-sm mr-1"></i> Tambah Data
+                            <i class="fas fa-plus fa-sm mr-1"></i> Add Data
                         </button>
                     @endif
                 </div>
@@ -160,15 +160,6 @@
                     .uppercase-input { text-transform: uppercase; }
                 </style>
             </form>
-
-            @if(session('success'))
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    {{ session('success') }}
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-            @endif
 
 @if(isset($errors) && (is_object($errors) ? $errors->any() : (is_array($errors) && count($errors) > 0)))
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
@@ -195,7 +186,8 @@
                     border-collapse: separate !important;
                     border-spacing: 0 !important;
                     border: none !important;
-                    width: 100% !important;
+                    width: max-content !important;
+                    min-width: 100% !important;
                     table-layout: auto !important;
                 }
                 #dataTable td, #dataTable th {
@@ -208,6 +200,7 @@
                     vertical-align: middle !important;
                     color: #334155 !important;
                     padding: 6px 8px !important;
+                    font-size: 0.72rem !important;
                 }
                 
                 /* Global TH sticky setup - Forced override for admin.blade.php blue headers */
@@ -221,19 +214,34 @@
                     color: #475569 !important;
                     font-weight: 700 !important;
                     text-transform: uppercase !important;
-                    font-size: 0.65rem !important;
+                    font-size: 0.63rem !important;
                     letter-spacing: 0.2px !important;
-                    padding: 8px 12px !important;
+                    padding: 8px 10px !important;
                     border-left: none !important;
                     border-right: 1px solid #e2e8f0 !important;
                     border-bottom: 1px solid #e2e8f0 !important;
                     border-top: 1px solid #e2e8f0 !important;
                     vertical-align: middle !important;
-                    line-height: 1.2 !important;
-                    white-space: nowrap !important;
+                    text-align: center !important;
+                    line-height: 1.25 !important;
+                    white-space: normal !important;
                     box-shadow: inset 0 -1px 0 #cbd5e1 !important;
                     top: 0 !important;
                     z-index: 105 !important;
+                }
+
+                #dataTable.dataTable thead th:not(.sorting_disabled) {
+                    padding-right: 24px !important;
+                }
+
+                #dataTable.dataTable thead .sorting:before,
+                #dataTable.dataTable thead .sorting:after,
+                #dataTable.dataTable thead .sorting_asc:before,
+                #dataTable.dataTable thead .sorting_asc:after,
+                #dataTable.dataTable thead .sorting_desc:before,
+                #dataTable.dataTable thead .sorting_desc:after {
+                    bottom: 50% !important;
+                    transform: translateY(50%);
                 }
 
                 #dataTable tbody tr:hover {
@@ -242,14 +250,6 @@
                 }
 
                 /* DataTables overrides matching Kakotora */
-                #dataTable.dataTable thead .sorting:before,
-                #dataTable.dataTable thead .sorting:after,
-                #dataTable.dataTable thead .sorting_asc:before,
-                #dataTable.dataTable thead .sorting_asc:after,
-                #dataTable.dataTable thead .sorting_desc:before,
-                #dataTable.dataTable thead .sorting_desc:after {
-                    display: none !important;
-                }
                 #dataTable.dataTable thead th,
                 #dataTable.dataTable thead .sorting,
                 #dataTable.dataTable thead .sorting_asc,
@@ -258,6 +258,14 @@
                     background-color: #f8fafc !important;
                     color: #475569 !important;
                 }
+
+                /* Compact wrapped headers & spacious text columns */
+                .th-wrap-sm { max-width: 125px; }
+                .th-wrap-md { max-width: 150px; }
+                .col-part-cell { min-width: 150px; max-width: 220px; white-space: normal !important; word-break: break-word; }
+                .col-rich-cell { min-width: 220px; max-width: 340px; white-space: normal !important; word-break: break-word; }
+                .col-rich-cell ul, .col-rich-cell ol { padding-left: 18px; margin-bottom: 0; }
+                .col-rich-cell p { margin-bottom: 2px; }
                 .dataTables_wrapper > .row:last-child {
                     background-color: transparent !important;
                     padding: 0 !important;
@@ -293,40 +301,40 @@
                 <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
                     <span class="sr-only">Loading...</span>
                 </div>
-                <p class="text-muted small mb-0 font-weight-bold">Memuat data claim...</p>
+                <p class="text-muted small mb-0 font-weight-bold">Loading claim data...</p>
             </div>
 
             <div id="tableContainer" style="display: none;">
                 <table class="table table-hover" id="dataTable" width="100%" cellspacing="0">
                     <thead class="bg-light">
                         <tr>
-                            <th>No</th>
-                            <th>Tanggal Claim</th>
+                            <th class="th-wrap-sm">No</th>
+                            <th class="th-wrap-sm">Claim<br>Date</th>
                             <th>Customer</th>
-                            <th>Plant / UP (Customer)</th>
-                            <th>Officially / Non Officially / Suspect</th>
-                            <th>Eksternal/Internal</th>
-                            <th>No. Dokumen (Report)</th>
-                            <th>Project (NM/MP)</th>
-                            <th class="col-part">Nama Part</th>
-                            <th class="col-problem">Problem</th>
-                            <th>Qty (pcs)</th>
-                            <th>Kategori Problem</th>
-                            <th>Kategori Penyimpangan (4M/IPQ/OTHER)</th>
-                            <th>Initial Operator</th>
-                            <th>Initial Inspektor</th>
-                            <th style="min-width: 150px;">Temporary Action</th>
-                            <th>Cost Akomodasi (Rp)</th>
-                            <th>Cost Overtime (Rp)</th>
-                            <th>Cost Irregular (Rp)</th>
-                            <th>Total Cost (Rp)</th>
-                            <th style="min-width: 150px;">Feedback</th>
-                            <th>Status Feedback</th>
-                            <th>Status (C/M)</th>
-                            <th>Dokumen Evidential</th>
-                            <th>Evaluasi Problem</th>
-                            <th>Monitoring Status</th>
-                            <th>Action</th>
+                            <th class="th-wrap-sm">Plant / UP<br>(Customer)</th>
+                            <th class="th-wrap-md">Official /<br>Non Official /<br>Suspect</th>
+                            <th class="th-wrap-sm">External /<br>Internal</th>
+                            <th class="th-wrap-md">Doc. No.<br>(Report)</th>
+                            <th class="th-wrap-sm">Project<br>(NM/MP)</th>
+                            <th class="col-part-cell">Part Name</th>
+                            <th class="col-rich-cell">Problem</th>
+                            <th class="th-wrap-sm">Qty<br>(pcs)</th>
+                            <th class="th-wrap-sm">Problem<br>Category</th>
+                            <th class="th-wrap-md">Deviation<br>Category<br>(4M/IPQ/OTHER)</th>
+                            <th class="th-wrap-sm">Operator<br>Initial</th>
+                            <th class="th-wrap-sm">Inspector<br>Initial</th>
+                            <th class="th-wrap-md">Temporary<br>Action</th>
+                            <th class="th-wrap-sm">Accommodation<br>Cost (Rp)</th>
+                            <th class="th-wrap-sm">Overtime<br>Cost (Rp)</th>
+                            <th class="th-wrap-sm">Irregular<br>Cost (Rp)</th>
+                            <th class="th-wrap-sm">Total Cost<br>(Rp)</th>
+                            <th class="col-rich-cell">Feedback</th>
+                            <th class="th-wrap-sm">Feedback<br>Status</th>
+                            <th class="th-wrap-sm">Status<br>(C/M)</th>
+                            <th class="th-wrap-md">Evidence<br>Document</th>
+                            <th class="th-wrap-sm">Problem<br>Evaluation</th>
+                            <th class="th-wrap-sm">Monitoring<br>Status</th>
+                            <th class="th-wrap-sm">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -354,8 +362,8 @@
                                 <td class="text-center align-middle">{{ $record->eksternal_internal }}</td>
                                 <td class="align-middle">{{ $record->no_report }}</td>
                                 <td class="text-center align-middle">{{ $record->project }}</td>
-                                <td class="align-middle text-nowrap font-weight-bold">{{ $record->nama_part }}</td>
-                                <td class="align-middle small">{{ Str::title($record->problem) }}</td>
+                                <td class="align-middle font-weight-bold col-part-cell">{{ $record->nama_part }}</td>
+                                <td class="align-middle small col-rich-cell">{!! preg_match('/<[^>]+>/', (string) $record->problem) ? $record->problem : e(Str::title($record->problem)) !!}</td>
                                 <td class="text-center align-middle font-weight-bold text-primary">{{ $record->qty == 0 ? '-' : $record->qty }}</td>
                                 <td class="align-middle text-center">{{ Str::title($record->kategori_defect) }}</td>
                                 <td class="align-middle text-center text-uppercase small">{{ $record->kategori_penyimpangan }}
@@ -371,7 +379,7 @@
                                 </td>
                                 <td class="text-right align-middle font-weight-bold text-danger">{{ $record->total_cost == 0 ? '-' : number_format($record->total_cost, 0, ',', '.') }}
                                 </td>
-                                <td class="align-middle small">{{ Str::title($record->feedback) }}</td>
+                                <td class="align-middle small col-rich-cell">{!! preg_match('/<[^>]+>/', (string) $record->feedback) ? $record->feedback : e(Str::title($record->feedback)) !!}</td>
                                 <td class="text-center align-middle">{{ $record->status_feedback }}</td>
                                 <td class="text-center align-middle">{{ Str::title($record->status_cm) }}</td>
                                 <td class="text-left align-middle">
@@ -380,6 +388,7 @@
                                             @php 
                                                 $fullFilename = basename($path);
                                                 $displayFilename = preg_replace('/^\d+_/', '', $fullFilename);
+                                                $fileMeta = \App\Models\Kakotora::fileIconMeta($path);
                                             @endphp
                                             <div class="d-flex align-items-center mb-1 bg-light p-1 rounded border shadow-sm"
                                                 style="font-size: 0.7rem;">
@@ -389,9 +398,9 @@
                                                     title="Preview: {{ $displayFilename }}">
                                                     {{ $displayFilename }}
                                                 </a>
-                                                <a href="{{ asset('storage/' . $path) }}" download class="text-primary ml-1"
-                                                    title="Download">
-                                                    <i class="fas fa-download" style="font-size: 0.65rem;"></i>
+                                                <a href="{{ asset('storage/' . $path) }}" download class="{{ $fileMeta['text'] }} ml-2"
+                                                    title="Download {{ $displayFilename }}">
+                                                    <i class="{{ $fileMeta['icon'] }}" style="font-size: 0.72rem;"></i>
                                                 </a>
                                             </div>
                                         @endforeach
@@ -399,7 +408,17 @@
                                         -
                                     @endif
                                 </td>
-                                <td class="align-middle small text-center">{{ $record->evaluasi_formatted }}</td>
+                                @php
+                                    $evaluasiOrder = '';
+                                    if (!empty($record->evaluasi)) {
+                                        try {
+                                            $evaluasiOrder = \Carbon\Carbon::parse(trim($record->evaluasi))->format('Y-m-d');
+                                        } catch (\Throwable $e) {
+                                            $evaluasiOrder = '';
+                                        }
+                                    }
+                                @endphp
+                                <td class="align-middle small text-center" data-order="{{ $evaluasiOrder }}">{{ $record->evaluasi_formatted }}</td>
                                 <td class="text-center align-middle">
                                     <span
                                         class="badge badge-{{ strtolower($record->monitoring_status) == 'open' ? 'primary' : 'success' }}">
@@ -457,7 +476,7 @@
                     <a href="#" id="btn-download-full" download class="btn btn-info mr-auto px-4 font-weight-bold shadow-sm">
                         <i class="fas fa-download mr-1"></i> Download File
                     </a>
-                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -467,10 +486,84 @@
 
 @push('styles')
     <style>
-        .col-part { width: 30% !important; }
-        .col-problem { width: 10% !important; }
         .text-xs { font-size: 0.75rem; }
         .btn-xs { padding: 0.1rem 0.3rem; font-size: 0.7rem; }
+
+        /* Rich Text Editor Toolbar (matches Kakotora & Leveling Inspector) */
+        .lvl-rte-wrapper {
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #fff;
+            overflow: hidden;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+        }
+        .lvl-rte-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px;
+            padding: 3px 6px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .lvl-rte-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: #334155;
+            font-size: 0.7rem;
+            padding: 2px 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            line-height: 1.2;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 22px;
+        }
+        .lvl-rte-btn:hover {
+            background: #e2e8f0;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+        .lvl-rte-sep {
+            width: 1px;
+            height: 16px;
+            background: #cbd5e1;
+            margin: 0 3px;
+        }
+        .lvl-rte-editor {
+            min-height: 85px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 7px 9px;
+            font-size: 0.8rem;
+            line-height: 1.45;
+            color: #1e293b;
+            outline: none;
+            resize: vertical;
+            background: #fff;
+        }
+        .lvl-rte-editor:empty:before {
+            content: attr(data-placeholder);
+            color: #94a3b8;
+            pointer-events: none;
+        }
+        .lvl-rte-editor ol,
+        .lvl-rte-editor ul {
+            padding-left: 20px;
+            margin: 4px 0;
+        }
+        .lvl-rte-editor p {
+            margin: 0 0 4px 0;
+        }
+
+        /* Invalid Field Highlight */
+        .claim-field-invalid {
+            border: 1.5px solid #e74a3b !important;
+            box-shadow: 0 0 0 0.15rem rgba(231, 74, 59, 0.2) !important;
+            border-radius: 4px !important;
+        }
     </style>
 @endpush
 

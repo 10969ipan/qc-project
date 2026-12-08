@@ -1506,6 +1506,9 @@
                                     </form>
                                 </div>
                             @endif
+                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
+                                <input type="text" id="filterBalanceOpenSearch" class="form-control form-control-sm" style="width: 240px;" placeholder="Search Part / Customer / Lot No...">
+                            </div>
                             <div class="table-responsive bg-white rounded border">
                                 <table class="table table-hover table-sm mb-0 text-center" style="font-size: 0.75rem;">
                                     <thead>

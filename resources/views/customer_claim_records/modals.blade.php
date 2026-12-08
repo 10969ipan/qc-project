@@ -4,7 +4,7 @@
         <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
             <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                 <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;" id="modalTambahRecordLabel">
-                    <i class="fas fa-plus-circle text-primary mr-2"></i>Tambah Data Claim
+                    Add Claim Data
                 </h5>
                 <button type="button" class="close text-dark" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
@@ -17,11 +17,11 @@
                     <input type="hidden" name="plant_id" value="{{ $plantId }}">
 
                     <!-- Section 1: Informasi Dasar -->
-                    <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI DASAR</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">BASIC INFORMATION</div>
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Tgl Claim <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Claim Date <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <input type="date" name="tanggal_claim" id="tambah_tanggal_claim" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
@@ -30,7 +30,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Customer <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <select id="tambah_customer_select" class="form-control form-control-sm customer-select border-0 shadow-sm" required>
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="YIMM">YIMM</option>
                                         <option value="AHM">AHM</option>
                                         <option value="SANKO">SANKO</option>
@@ -45,7 +45,7 @@
                                         <option value="OPSINDO">OPSINDO</option>
                                         <option value="OTHER">Other...</option>
                                     </select>
-                                    <input type="text" name="customer" id="tambah_customer_manual" class="form-control form-control-sm border-0 shadow-sm mt-1 customer-manual d-none no-autoupper" placeholder="Nama Customer">
+                                    <input type="text" name="customer" id="tambah_customer_manual" class="form-control form-control-sm border-0 shadow-sm mt-1 customer-manual d-none no-autoupper" placeholder="Customer Name">
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
@@ -65,10 +65,10 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Eksternal/Internal <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">External / Internal <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <select name="eksternal_internal" class="form-control form-control-sm border-0 shadow-sm" required>
-                                        <option value="EKSTERNAL">EKSTERNAL</option>
+                                        <option value="EKSTERNAL">EXTERNAL</option>
                                         <option value="INTERNAL">INTERNAL</option>
                                     </select>
                                 </div>
@@ -97,7 +97,7 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Akomodasi (Rp)</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Accommodation (Rp)</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="total_akomodasi" class="form-control form-control-sm border-0 shadow-sm cost-input format-rupiah">
                                 </div>
@@ -124,11 +124,11 @@
                     </div>
 
                     <!-- Section 2: Detail Part & Problem -->
-                    <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & PROBLEM</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PART & PROBLEM DETAILS</div>
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Nama Part <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Part Name <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <input type="text" name="nama_part" class="form-control form-control-sm border-0 shadow-sm no-autoupper" required>
                                 </div>
@@ -136,14 +136,27 @@
                             <div class="form-group row align-items-start mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Problem <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <textarea name="problem" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4" required></textarea>
+                                    <div class="lvl-rte-wrapper">
+                                        <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                        </div>
+                                        <div class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-placeholder="Enter problem description..."></div>
+                                    </div>
+                                    <textarea name="problem" class="d-none" required></textarea>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Kategori Problem</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Problem Category</label>
                                 <div class="col-sm-8">
                                     <select name="kategori_defect" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Qty">Qty</option>
                                         <option value="Appearance">Appearance</option>
                                         <option value="Function">Function</option>
@@ -153,10 +166,10 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Kategori Penyimpangan</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Deviation Category</label>
                                 <div class="col-sm-8">
                                     <select name="kategori_penyimpangan" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- PILIH --</option>
+                                        <option value="">-- SELECT --</option>
                                         <optgroup label="4M">
                                             <option value="4M - MAN">4M - MAN</option>
                                             <option value="4M - METHOD">4M - METHOD</option>
@@ -178,13 +191,13 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Initial Operator</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Operator Initial</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="initial_operator" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Initial Inspektor</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Inspector Initial</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="initial_inspektor" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
@@ -193,7 +206,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Temp Action</label>
                                 <div class="col-sm-8">
                                     <select name="action_taken" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Report">Report</option>
                                         <option value="No Report">No Report</option>
                                         <option value="Replacement">Replacement</option>
@@ -207,17 +220,30 @@
                     </div>
 
                     <!-- Section 3: Feedback & Evaluasi -->
-                    <div class="font-weight-bold text-info mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">FEEDBACK & EVALUASI</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">FEEDBACK & EVALUATION</div>
                     <div class="row mb-2">
                         <div class="col-md-6">
                             <div class="form-group row align-items-start mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Feedback</label>
                                 <div class="col-sm-8">
-                                    <textarea name="feedback" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4"></textarea>
+                                    <div class="lvl-rte-wrapper">
+                                        <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                        </div>
+                                        <div class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-placeholder="Enter feedback..."></div>
+                                    </div>
+                                    <textarea name="feedback" class="d-none"></textarea>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Status Feedback</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Feedback Status</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="status_feedback" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
@@ -226,7 +252,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Status (C/M)</label>
                                 <div class="col-sm-8">
                                     <select name="status_cm" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Progres">Progres</option>
                                         <option value="Open">Open</option>
                                         <option value="Close">Close</option>
@@ -236,23 +262,23 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Evaluasi Problem</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Problem Evaluation</label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="evaluasi" id="tambah_evaluasi" class="form-control form-control-sm border-0 shadow-sm bg-light" placeholder="(Otomatis 6 Bln Kedepan)" readonly>
+                                    <input type="text" name="evaluasi" id="tambah_evaluasi" class="form-control form-control-sm border-0 shadow-sm bg-light" placeholder="(Auto 4 Months Ahead)" readonly>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Monitoring</label>
                                 <div class="col-sm-8">
                                     <select name="monitoring" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
-                                        <option value="Kepala Regu">Kepala Regu</option>
-                                        <option value="Kepala Shift">Kepala Shift</option>
+                                        <option value="">-- Select --</option>
+                                        <option value="Kepala Regu">Team Leader</option>
+                                        <option value="Kepala Shift">Shift Leader</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Mon Status</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Monitoring Status</label>
                                 <div class="col-sm-8">
                                     <select name="monitoring_status" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="Open">Open</option>
@@ -260,20 +286,25 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-group row align-items-start mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Evidence</label>
-                                <div class="col-sm-8">
-                                    <input type="file" name="attachments[]" class="form-control-file border-0 p-1 shadow-sm rounded bg-white" multiple>
-                                    <small class="text-muted">Max 10MB (PDF/XLS/PPT/DOC)</small>
+                            <div class="mb-3 bg-white" style="border: 1px solid #e9ecef; border-radius: 6px;">
+                                <div class="px-3 py-2 bg-light d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #e9ecef; border-radius: 6px 6px 0 0;">
+                                    <span class="font-weight-bold text-dark" style="font-size: 0.8rem;">Evidence</span>
+                                </div>
+                                <div class="p-3">
+                                    <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
+                                        <i class="fas fa-paperclip text-danger mr-1"></i> Evidence Document
+                                    </label>
+                                    <input type="file" name="attachments[]" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" multiple>
+                                    <small class="text-muted text-xs d-block mt-1">Upload evidence file. Max 10MB (PDF/XLS/PPT/DOC).</small>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-white border-top py-3 px-4" style="border-radius: 0 0 12px 12px;">
-                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary px-4 font-weight-bold shadow-sm">
-                        <i class="fas fa-save mr-1"></i> Simpan Data
+                        <i class="fas fa-save mr-1"></i> Save Data
                     </button>
                 </div>
             </form>
@@ -287,7 +318,7 @@
         <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
             <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
                 <h5 class="modal-title font-weight-bold text-gray-800" style="font-size: 1.1rem;" id="modalEditRecordLabel">
-                    <i class="fas fa-edit text-warning mr-2"></i>Edit Data Claim
+                    Edit Claim Data
                 </h5>
                 <button type="button" class="close text-dark" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
@@ -300,11 +331,11 @@
                     <input type="hidden" name="plant_id" id="edit_plant_id">
 
                     <!-- Section 1: Informasi Dasar -->
-                    <div class="font-weight-bold text-warning mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI DASAR</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">BASIC INFORMATION</div>
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Tgl Claim <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Claim Date <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <input type="date" name="tanggal_claim" id="edit_tanggal_claim" class="form-control form-control-sm border-0 shadow-sm" required>
                                 </div>
@@ -313,7 +344,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Customer <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <select id="edit_customer_select" class="form-control form-control-sm customer-select border-0 shadow-sm" required>
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="YIMM">YIMM</option>
                                         <option value="AHM">AHM</option>
                                         <option value="SANKO">SANKO</option>
@@ -348,10 +379,10 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Eksternal/Internal <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">External / Internal <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <select name="eksternal_internal" class="form-control form-control-sm border-0 shadow-sm" required>
-                                        <option value="EKSTERNAL">EKSTERNAL</option>
+                                        <option value="EKSTERNAL">EXTERNAL</option>
                                         <option value="INTERNAL">INTERNAL</option>
                                     </select>
                                 </div>
@@ -380,7 +411,7 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Akomodasi (Rp)</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Accommodation (Rp)</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="total_akomodasi" class="form-control form-control-sm border-0 shadow-sm cost-input format-rupiah">
                                 </div>
@@ -407,11 +438,11 @@
                     </div>
 
                     <!-- Section 2: Detail Part & Problem -->
-                    <div class="font-weight-bold text-warning mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">DETAIL PART & PROBLEM</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">PART & PROBLEM DETAILS</div>
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Nama Part <span class="text-danger">*</span></label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Part Name <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <input type="text" name="nama_part" class="form-control form-control-sm border-0 shadow-sm no-autoupper" required>
                                 </div>
@@ -419,14 +450,27 @@
                             <div class="form-group row align-items-start mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Problem <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <textarea name="problem" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4" required></textarea>
+                                    <div class="lvl-rte-wrapper">
+                                        <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                        </div>
+                                        <div class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-placeholder="Enter problem description..."></div>
+                                    </div>
+                                    <textarea name="problem" class="d-none" required></textarea>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Kategori Problem</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Problem Category</label>
                                 <div class="col-sm-8">
                                     <select name="kategori_defect" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Qty">Qty</option>
                                         <option value="Appearance">Appearance</option>
                                         <option value="Function">Function</option>
@@ -436,10 +480,10 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Kategori Penyimpangan</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Deviation Category</label>
                                 <div class="col-sm-8">
                                     <select name="kategori_penyimpangan" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- PILIH --</option>
+                                        <option value="">-- SELECT --</option>
                                         <optgroup label="4M">
                                             <option value="4M - MAN">4M - MAN</option>
                                             <option value="4M - METHOD">4M - METHOD</option>
@@ -461,13 +505,13 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Initial Operator</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Operator Initial</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="initial_operator" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Initial Inspektor</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Inspector Initial</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="initial_inspektor" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
@@ -476,7 +520,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Temp Action</label>
                                 <div class="col-sm-8">
                                     <select name="action_taken" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Report">Report</option>
                                         <option value="No Report">No Report</option>
                                         <option value="Replacement">Replacement</option>
@@ -490,17 +534,30 @@
                     </div>
 
                     <!-- Section 3: Feedback & Evaluasi -->
-                    <div class="font-weight-bold text-warning mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">FEEDBACK & EVALUASI</div>
+                    <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">FEEDBACK & EVALUATION</div>
                     <div class="row mb-2">
                         <div class="col-md-6">
                             <div class="form-group row align-items-start mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Feedback</label>
                                 <div class="col-sm-8">
-                                    <textarea name="feedback" class="form-control form-control-sm border-0 shadow-sm no-autoupper" rows="4"></textarea>
+                                    <div class="lvl-rte-wrapper">
+                                        <div class="lvl-rte-toolbar lvl-rte-toolbar-sm">
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="bold" title="Bold (Ctrl+B)"><i class="fas fa-bold"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="italic" title="Italic (Ctrl+I)"><i class="fas fa-italic"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="underline" title="Underline (Ctrl+U)"><i class="fas fa-underline"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                                            <span class="lvl-rte-sep"></span>
+                                            <button type="button" class="lvl-rte-btn js-rte-cmd" data-cmd="removeFormat" title="Clear Format"><i class="fas fa-remove-format"></i></button>
+                                        </div>
+                                        <div class="lvl-rte-editor lvl-rte-compact" contenteditable="true" data-placeholder="Enter feedback..."></div>
+                                    </div>
+                                    <textarea name="feedback" class="d-none"></textarea>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Status Feedback</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Feedback Status</label>
                                 <div class="col-sm-8">
                                     <input type="text" name="status_feedback" class="form-control form-control-sm border-0 shadow-sm no-autoupper">
                                 </div>
@@ -509,7 +566,7 @@
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Status (C/M)</label>
                                 <div class="col-sm-8">
                                     <select name="status_cm" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
+                                        <option value="">-- Select --</option>
                                         <option value="Progres">Progres</option>
                                         <option value="Open">Open</option>
                                         <option value="Close">Close</option>
@@ -519,23 +576,23 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Evaluasi Problem</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Problem Evaluation</label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="evaluasi" id="edit_evaluasi" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Otomatis 6 Bulan / Bebas Diisi">
+                                    <input type="text" name="evaluasi" id="edit_evaluasi" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Auto 4 Months / Editable">
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Monitoring</label>
                                 <div class="col-sm-8">
                                     <select name="monitoring" class="form-control form-control-sm border-0 shadow-sm">
-                                        <option value="">-- Pilih --</option>
-                                        <option value="Kepala Regu">Kepala Regu</option>
-                                        <option value="Kepala Shift">Kepala Shift</option>
+                                        <option value="">-- Select --</option>
+                                        <option value="Kepala Regu">Team Leader</option>
+                                        <option value="Kepala Shift">Shift Leader</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Mon Status</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700">Monitoring Status</label>
                                 <div class="col-sm-8">
                                     <select name="monitoring_status" class="form-control form-control-sm border-0 shadow-sm">
                                         <option value="Open">Open</option>
@@ -543,24 +600,24 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-group row align-items-start mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold text-gray-700 pt-2">Add Evidence</label>
-                                <div class="col-sm-8">
-                                    <input type="file" name="attachments[]" class="form-control-file border-0 p-1 shadow-sm rounded bg-white" multiple>
-                                    <small class="text-muted">Max 10MB (PDF/XLS/PPT/DOC). <i>Biarkan kosong jika tidak ingin menambah file.</i></small>
+                            <div class="mb-3 bg-white" style="border: 1px solid #e9ecef; border-radius: 6px;">
+                                <div class="px-3 py-2 bg-light d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #e9ecef; border-radius: 6px 6px 0 0;">
+                                    <span class="font-weight-bold text-dark" style="font-size: 0.8rem;">Evidence</span>
+                                </div>
+                                <div class="p-3">
+                                    <label class="font-weight-bold d-block mb-1" style="font-size:0.82rem;">
+                                        <i class="fas fa-paperclip text-danger mr-1"></i> Evidence Document
+                                    </label>
+                                    <input type="file" name="attachments[]" class="form-control-file form-control-sm border-0 shadow-sm" style="background:#fff;" multiple>
+                                    <small class="text-muted text-xs d-block mt-1">Upload evidence file. Max 10MB (PDF/XLS/PPT/DOC). <i>Leave blank if you do not want to add files.</i></small>
+                                    <div id="edit_attachments_list" class="mt-2"></div>
                                 </div>
                             </div>
                         </div>
                     </div>
-
-                    <!-- Existing Attachments -->
-                    <div id="edit-existing-attachments" class="mt-3 p-3 bg-white border rounded shadow-sm d-none">
-                        <label class="small font-weight-bold text-gray-700 border-bottom pb-2 mb-3 d-block"><i class="fas fa-paperclip mr-1 text-secondary"></i>File Evidence Saat Ini</label>
-                        <ul id="edit-attachment-list" class="list-unstyled mb-0" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;"></ul>
-                    </div>
                 </div>
                 <div class="modal-footer bg-white border-top py-3 px-4" style="border-radius: 0 0 12px 12px;">
-                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-light border px-4 font-weight-bold" data-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-warning px-4 font-weight-bold shadow-sm">
                         <i class="fas fa-sync mr-1"></i> Update Data
                     </button>

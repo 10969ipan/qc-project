@@ -248,15 +248,7 @@ class CustomerClaimRecordController extends Controller
             $data['attachments'] = $paths;
         }
 
-        // Backend fallback for evaluasi date if not provided
-        if (empty($data['evaluasi']) && !empty($data['tanggal_claim'])) {
-            $data['evaluasi'] = date('d-m-Y', strtotime($data['tanggal_claim'] . ' +6 months'));
-        } elseif (!empty($data['evaluasi'])) {
-            $val = trim($data['evaluasi']);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
-                $data['evaluasi'] = \Carbon\Carbon::parse($val)->format('d-m-Y');
-            }
-        }
+        $this->applyEvaluasiAndMonitoringStatus($data);
 
         $record = CustomerClaimRecord::create($data);
         ActivityLogger::log('created', $record, "Menambahkan record claim customer: {$record->customer} - {$record->nama_part}");
@@ -299,12 +291,7 @@ class CustomerClaimRecordController extends Controller
             $data['attachments'] = $paths;
         }
 
-        if (!empty($data['evaluasi'])) {
-            $val = trim($data['evaluasi']);
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
-                $data['evaluasi'] = \Carbon\Carbon::parse($val)->format('d-m-Y');
-            }
-        }
+        $this->applyEvaluasiAndMonitoringStatus($data);
 
         $customerClaimRecord->update($data);
         ActivityLogger::log('updated', $customerClaimRecord, "Memperbarui record claim customer: {$customerClaimRecord->customer} - {$customerClaimRecord->nama_part}");
@@ -355,5 +342,27 @@ class CustomerClaimRecordController extends Controller
         ActivityLogger::log('deleted', null, "Menghapus record claim customer: {$recordInfo}");
 
         return redirect()->back()->with('success', 'Data claim customer berhasil dihapus.');
+    }
+
+    /**
+     * Set default 4-month evaluasi date and auto-close monitoring_status if past 4 months.
+     */
+    private function applyEvaluasiAndMonitoringStatus(array &$data): void
+    {
+        if (empty($data['evaluasi']) && !empty($data['tanggal_claim'])) {
+            $data['evaluasi'] = \Carbon\Carbon::parse($data['tanggal_claim'])->addMonths(4)->format('d-m-Y');
+        } elseif (!empty($data['evaluasi'])) {
+            $val = trim($data['evaluasi']);
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
+                $data['evaluasi'] = \Carbon\Carbon::parse($val)->format('d-m-Y');
+            }
+        }
+
+        if (!empty($data['tanggal_claim'])) {
+            $deadline = \Carbon\Carbon::parse($data['tanggal_claim'])->addMonths(4);
+            if ($deadline->lt(\Carbon\Carbon::today())) {
+                $data['monitoring_status'] = 'Close';
+            }
+        }
     }
 }

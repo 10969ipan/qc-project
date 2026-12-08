@@ -1,206 +1,262 @@
 <!DOCTYPE html>
-    @php
-        $headerPlantCode = isset($plantCode) ? $plantCode : (isset($plant) && is_string($plant) ? strtolower($plant) : 'karawang');
-        $docHeader = \App\Models\GeneralSetting::getDocHeader('customer_claim', $headerPlantCode, [
-            'no_dokumen' => 'QC-KRW-F-0215',
-            'tgl_terbit' => '01/01/2026',
-            'revisi' => '0',
-            'halaman' => '- / -'
-        ]);
-    @endphp
+@php
+    $headerPlantCode = isset($plantCode) ? $plantCode : (isset($plant) && is_string($plant) ? strtolower($plant) : 'karawang');
+    $docHeader = \App\Models\GeneralSetting::getDocHeader('customer_claim', $headerPlantCode, [
+        'no_dokumen' => 'QC-KRW-F-0215',
+        'tgl_terbit' => '01/01/2026',
+        'revisi' => '0',
+        'halaman' => '- / -'
+    ]);
+@endphp
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Claim Customer</title>
+    <title>Customer Claim List - Plant {{ strtoupper($plantName ?? $headerPlantCode) }}</title>
     <style>
         @page {
             size: A4 landscape;
-            margin: 0;
+            margin: 6mm 5mm;
         }
 
         * { box-sizing: border-box; }
 
         body {
-            font-family: 'Arial', sans-serif;
+            font-family: Arial, sans-serif;
             font-size: 7px;
-            color: #333;
+            color: #1e293b;
             margin: 0;
-            padding: 10mm 5mm 5mm 5mm;
+            padding: 0;
         }
 
-        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-        .header-table td { border: 1px solid #000; padding: 5px; vertical-align: middle; }
-        .logo { width: 90px; text-align: center; }
-        .title { text-align: center; font-size: 12px; font-weight: bold; color: #000; }
-        .doc-info { width: 160px; font-size: 7.5px; }
-        .doc-info table { width: 100%; border: none; }
-        .doc-info td { border: none; padding: 1px 2px; }
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 6px;
+        }
+        .header-table td {
+            border: 1px solid #cbd5e1;
+            padding: 4px 6px;
+            vertical-align: middle;
+        }
+        .logo {
+            width: 75px;
+            text-align: center;
+        }
+        .title {
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            color: #1e293b;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .doc-info {
+            width: 1px;
+            white-space: nowrap;
+            font-size: 7px;
+        }
+        .doc-info table {
+            border-collapse: collapse;
+        }
+        .doc-info td {
+            border: none;
+            padding: 1px 3px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
 
-        .sub-header { margin-bottom: 8px; font-size: 8.5px; }
+        .sub-header {
+            margin-bottom: 6px;
+            font-size: 7.5px;
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            color: #334155;
+        }
 
-        .table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+        }
 
         thead { display: table-header-group; }
         tfoot { display: table-footer-group; }
 
         .table th {
-            border: 1px solid #000;
-            padding: 3px 2px;
+            border: 1px solid #cbd5e1;
+            padding: 4px 3px;
             text-align: center;
             vertical-align: middle;
-            background-color: #f2f2f2 !important;
+            background-color: #f8fafc !important;
+            color: #475569 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
-            font-weight: bold;
+            font-weight: 700;
             text-transform: uppercase;
             font-size: 5.5px;
+            line-height: 1.2;
+            white-space: normal;
         }
 
         .table td {
-            border: 1px solid #000;
-            padding: 3px 2px;
-            text-align: center;
+            border: 1px solid #e2e8f0;
+            padding: 3px 4px;
             vertical-align: middle;
-            font-size: 6.5px;
-            word-wrap: break-word;
-            line-height: 1.1;
+            font-size: 6.2px;
+            line-height: 1.25;
+            word-break: break-word;
+            color: #334155;
         }
 
         .text-left { text-align: left !important; }
         .text-right { text-align: right !important; }
         .text-center { text-align: center !important; }
         .font-weight-bold { font-weight: bold; }
+        .text-danger { color: #e74a3b; }
+        .text-primary { color: #4e73df; }
+        .text-success { color: #1cc88a; }
+        .text-nowrap { white-space: nowrap !important; word-break: normal !important; }
+
+        .rich-cell {
+            min-width: 90px;
+            max-width: 150px;
+            text-align: left !important;
+        }
+        .rich-cell ul,
+        .rich-cell ol {
+            padding-left: 12px;
+            margin: 0;
+        }
+        .rich-cell p {
+            margin: 0 0 2px 0;
+        }
 
         tbody tr {
             page-break-inside: avoid;
             break-inside: avoid;
         }
 
-        /* Column Widths matching PDF */
-        .col-no { width: 1.5%; }
-        .col-date { width: 4.5%; }
-        .col-cust { width: 6%; }
-        .col-plant-up { width: 4.5%; }
-        .col-type { width: 4.5%; }
-        .col-eks-int { width: 4.5%; }
-        .col-report { width: 5%; }
-        .col-project { width: 2.5%; }
-        .col-part { width: 8%; }
-        .col-problem { width: 13.5%; }
-        .col-qty { width: 2%; }
-        .col-defect { width: 4.5%; }
-        .col-penyimpangan { width: 4.5%; }
-        .col-op { width: 2.5%; }
-        .col-ins { width: 2.5%; }
-        .col-akom { width: 4.5%; }
-        .col-ot { width: 4.5%; }
-        .col-action { width: 6.5%; }
-        .col-feed { width: 6%; }
-        .col-sfeed { width: 3%; }
-        .col-scm { width: 3%; }
-        .col-eval { width: 8%; }
-        .col-smon { width: 4.5%; }
+        .table thead tr.print-doc-header-row > th {
+            background-color: #fff !important;
+            border: none !important;
+            padding: 0 0 6px 0 !important;
+            text-align: left !important;
+            font-weight: normal !important;
+            text-transform: none !important;
+            color: #1e293b !important;
+        }
 
-        .print-footer { margin-top: 5mm; font-size: 7px; color: #666; text-align: right; }
+        .print-footer {
+            margin-top: 4mm;
+            font-size: 6.5px;
+            color: #64748b;
+            text-align: right;
+        }
     </style>
 </head>
 
 <body>
-
-    <table class="header-table">
-        <tr>
-            <td class="logo">
-                <img src="{{ asset('master item/ipp.jpg') }}"
-                     style="max-width: 65px; max-height: 50px; object-fit: contain;">
-            </td>
-            <td class="title">LAPORAN DATA CLAIM CUSTOMER</td>
-            <td class="doc-info">
-                <table>
-                    <tr><td>No. Dokumen</td><td>: {{ $plantCode === 'jakarta' ? 'QC-JKT-F-045/0' : 'QC-KRW-F-0178' }}</td></tr>
-                    <tr><td>Tgl. Terbit</td><td>: {{ $plantCode === 'jakarta' ? '15.01.2023' : '20/05/2015' }}</td></tr>
-                    <tr><td>Revisi / Tgl</td><td>: {{ $plantCode === 'jakarta' ? '0 / 15.01.2023' : '2 / 10/11/2024' }}</td></tr>
-                    <tr><td>Hal</td><td>: 1/1</td></tr>
-                </table>
-            </td>
-        </tr>
-    </table>
-
-    <div class="sub-header">
-        <strong>Periode:</strong> {{ $startDate }} s/d {{ $endDate }}<br>
-        <strong>Plant:</strong> {{ strtoupper($plantName) }}<br>
-        <strong>Customer:</strong> {{ $displayCustomer }}
-    </div>
-
     <table class="table">
         <thead>
+            <tr class="print-doc-header-row">
+                <th colspan="25">
+                    <table class="header-table">
+                        <tr>
+                            <td class="logo">
+                                <img src="{{ asset('master item/ipp.jpg') }}" alt="IPP Logo" style="max-width: 58px; max-height: 44px; object-fit: contain;">
+                            </td>
+                            <td class="title">CUSTOMER CLAIM LIST - PLANT {{ strtoupper($plantName ?? $headerPlantCode) }}</td>
+                            <td class="doc-info">
+                                <table>
+                                    <tr><td>Doc. No.</td><td>:</td><td>{{ $docHeader['no_dokumen'] ?? '-' }}</td></tr>
+                                    <tr><td>Issue Date</td><td>:</td><td>{{ $docHeader['tgl_terbit'] ?? '-' }}</td></tr>
+                                    <tr><td>Rev. / Date</td><td>:</td><td>{{ $docHeader['revisi'] ?? '-' }}</td></tr>
+                                    <tr><td>Page</td><td>:</td><td>{{ $docHeader['halaman'] ?? '-' }}</td></tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="sub-header">
+                        <span><strong>Period:</strong> {{ $startDate }} to {{ $endDate }}</span>
+                        <span><strong>Plant:</strong> {{ strtoupper($plantName ?? $headerPlantCode) }}</span>
+                        <span><strong>Customer:</strong> {{ $displayCustomer }}</span>
+                    </div>
+                </th>
+            </tr>
             <tr>
-                <th class="col-no">No</th>
-                <th class="col-date">Tanggal</th>
-                <th class="col-cust">Customer</th>
-                <th class="col-plant-up">Plant/UP</th>
-                <th class="col-type">Type</th>
-                <th class="col-eks-int">Eks/Int</th>
-                <th class="col-report">Report</th>
-                <th class="col-project">Proj</th>
-                <th class="col-part">Part</th>
-                <th class="col-problem">Problem</th>
-                <th class="col-qty">Qty</th>
-                <th class="col-defect">Kat. Problem</th>
-                <th class="col-penyimpangan">Kat. Penyimp.</th>
-                <th class="col-op">Op</th>
-                <th class="col-ins">Ins</th>
-                <th class="col-akom">Akom (Rp)</th>
-                <th class="col-ot">OT (Rp)</th>
-                <th class="col-action">Temp Action</th>
-                <th class="col-feed">Feedback</th>
-                <th class="col-sfeed">S.Feed</th>
-                <th class="col-scm">S.C/M</th>
-                <th class="col-eval">Evaluasi</th>
-                <th class="col-smon">Status</th>
+                <th class="text-nowrap">No</th>
+                <th>Claim<br>Date</th>
+                <th>Customer</th>
+                <th>Plant / UP<br>(Customer)</th>
+                <th>Official /<br>Non Official /<br>Suspect</th>
+                <th>External /<br>Internal</th>
+                <th>Doc. No.<br>(Report)</th>
+                <th>Project<br>(NM/MP)</th>
+                <th>Part Name</th>
+                <th>Problem</th>
+                <th>Qty<br>(pcs)</th>
+                <th>Problem<br>Category</th>
+                <th>Deviation<br>Category<br>(4M/IPQ/OTHER)</th>
+                <th>Operator<br>Initial</th>
+                <th>Inspector<br>Initial</th>
+                <th>Temporary<br>Action</th>
+                <th>Accommodation<br>Cost (Rp)</th>
+                <th>Overtime<br>Cost (Rp)</th>
+                <th>Irregular<br>Cost (Rp)</th>
+                <th>Total Cost<br>(Rp)</th>
+                <th>Feedback</th>
+                <th>Feedback<br>Status</th>
+                <th>Status<br>(C/M)</th>
+                <th>Problem<br>Evaluation</th>
+                <th>Monitoring<br>Status</th>
             </tr>
         </thead>
         <tbody>
             @forelse($records as $index => $record)
                 <tr>
-                    <td class="text-center">{{ $index + 1 }}</td>
-                    <td class="text-center">{{ $record->tanggal_claim ? \Carbon\Carbon::parse($record->tanggal_claim)->format('d/m/Y') : '-' }}</td>
+                    <td class="text-center text-nowrap">{{ $index + 1 }}</td>
+                    <td class="text-center text-nowrap">{{ $record->tanggal_claim ? \Carbon\Carbon::parse($record->tanggal_claim)->format('d/m/Y') : '-' }}</td>
                     <td class="text-left font-weight-bold" style="text-transform: uppercase;">{{ $record->customer }}</td>
-                    <td class="text-left">{{ $record->plant_up_customer }}</td>
+                    <td class="text-left">{{ \Illuminate\Support\Str::title($record->plant_up_customer) }}</td>
                     <td class="text-center">{{ $record->claim_type }}</td>
                     <td class="text-center">{{ $record->eksternal_internal }}</td>
                     <td class="text-center">{{ $record->no_report }}</td>
                     <td class="text-center">{{ $record->project }}</td>
                     <td class="text-left font-weight-bold" style="text-transform: uppercase;">{{ $record->nama_part }}</td>
-                    <td class="text-left">{{ $record->problem }}</td>
-                    <td class="text-center">{{ $record->qty }}</td>
-                    <td class="text-left">{{ $record->kategori_defect }}</td>
-                    <td class="text-left" style="text-transform: uppercase;">{{ $record->kategori_penyimpangan }}</td>
+                    <td class="rich-cell">{!! preg_match('/<[^>]+>/', (string) $record->problem) ? $record->problem : e(\Illuminate\Support\Str::title($record->problem)) !!}</td>
+                    <td class="text-center font-weight-bold text-primary">{{ $record->qty == 0 ? '-' : $record->qty }}</td>
+                    <td class="text-center">{{ \Illuminate\Support\Str::title($record->kategori_defect) }}</td>
+                    <td class="text-center" style="text-transform: uppercase;">{{ $record->kategori_penyimpangan }}</td>
                     <td class="text-center">{{ $record->initial_operator }}</td>
                     <td class="text-center">{{ $record->initial_inspektor }}</td>
-                    <td class="text-right">{{ number_format($record->total_akomodasi, 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($record->total_overtime, 0, ',', '.') }}</td>
-                    <td class="text-left">{{ $record->action_taken }}</td>
-                    <td class="text-left">{{ $record->feedback }}</td>
+                    <td class="text-center">{{ \Illuminate\Support\Str::title($record->action_taken) }}</td>
+                    <td class="text-right text-nowrap">{{ $record->total_akomodasi == 0 ? '-' : number_format($record->total_akomodasi, 0, ',', '.') }}</td>
+                    <td class="text-right text-nowrap">{{ $record->total_overtime == 0 ? '-' : number_format($record->total_overtime, 0, ',', '.') }}</td>
+                    <td class="text-right text-nowrap">{{ $record->total_irregular == 0 ? '-' : number_format($record->total_irregular, 0, ',', '.') }}</td>
+                    <td class="text-right text-nowrap font-weight-bold text-danger">{{ $record->total_cost == 0 ? '-' : number_format($record->total_cost, 0, ',', '.') }}</td>
+                    <td class="rich-cell">{!! preg_match('/<[^>]+>/', (string) $record->feedback) ? $record->feedback : e(\Illuminate\Support\Str::title($record->feedback)) !!}</td>
                     <td class="text-center">{{ $record->status_feedback }}</td>
-                    <td class="text-center">{{ $record->status_cm }}</td>
-                    <td class="text-left">{{ $record->evaluasi }}</td>
+                    <td class="text-center">{{ \Illuminate\Support\Str::title($record->status_cm) }}</td>
+                    <td class="text-center text-nowrap">{{ $record->evaluasi_formatted }}</td>
                     <td class="text-center">
-                        <span class="font-weight-bold {{ $record->monitoring_status === 'CLOSED' ? 'text-success' : 'text-danger' }}">
+                        <span class="font-weight-bold {{ strtolower($record->monitoring_status) === 'close' ? 'text-success' : 'text-primary' }}">
                             {{ $record->monitoring_status }}
                         </span>
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="23" class="text-center">Tidak ada data untuk periode ini.</td>
+                    <td colspan="25" class="text-center">No data available for this period.</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
     <div class="print-footer">
-        Dicetak pada: {{ now()->format('d/m/Y H:i:s') }} oleh {{ auth()->user()->name }}
+        Printed on: {{ now()->format('d/m/Y H:i:s') }} by {{ auth()->user()->name }}
     </div>
 
     <script>

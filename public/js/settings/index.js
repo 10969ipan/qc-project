@@ -1644,6 +1644,12 @@ $(document).ready(function () {
         loadBackupFiles();
     }
 
+    function setProgressDetail(el, iconHtml, text, isDanger) {
+        const span = $('<span>').text(text || '');
+        if (isDanger) span.addClass('text-danger');
+        el.empty().append(iconHtml).append(span);
+    }
+
     // 1. Create Full Backup (Realtime Progress via File Size Polling)
     $(document).on('click', '#btnCreateFullBackup', function (e) {
         e.preventDefault();
@@ -1658,30 +1664,40 @@ $(document).ready(function () {
 
         const backupId = 'bkp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         const startedAt = Date.now();
+        let isFinished = false;
+        let pollTimer = null;
 
         // Reset & Tampilkan Progress Bar Container
         progressContainer.removeClass('d-none').hide().fadeIn(300);
         progressBar.removeClass('bg-success bg-danger').addClass('bg-warning progress-bar-animated progress-bar-striped').css('width', '5%').text('5%');
         progressPercent.removeClass('badge-success badge-danger').addClass('badge-warning').text('5%');
         progressStatus.html('<i class="fas fa-spinner fa-spin text-warning mr-2"></i>Memulai proses backup database...');
-        progressDetail.html('<i class="fas fa-info-circle mr-1 text-info"></i>Menyiapkan koneksi database dan skema tabel...');
+        setProgressDetail(progressDetail, '<i class="fas fa-info-circle mr-1 text-info"></i>', 'Menyiapkan koneksi database dan skema tabel...', false);
 
         const backupBaseUrl = (window.settingsConfig && window.settingsConfig.var_backup) ? window.settingsConfig.var_backup : '/admin/backup';
-        const progressTimer = setInterval(function () {
-            $.getJSON(backupBaseUrl + '/backup-progress/' + encodeURIComponent(backupId), function (p) {
-                if (!p || typeof p.percent === 'undefined') return;
-                const pct = Math.max(5, Math.min(95, parseInt(p.percent, 10) || 5));
-                const secs = Math.floor((Date.now() - startedAt) / 1000);
-                const elapsed = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+        const pollBackupProgress = function () {
+            if (isFinished) return;
+            $.getJSON(backupBaseUrl + '/backup-progress/' + encodeURIComponent(backupId))
+                .done(function (p) {
+                    if (isFinished || !p || typeof p.percent === 'undefined') return;
+                    const pct = Math.max(5, Math.min(95, parseInt(p.percent, 10) || 5));
+                    const secs = Math.floor((Date.now() - startedAt) / 1000);
+                    const elapsed = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
 
-                progressBar.css('width', pct + '%').text(pct + '%');
-                progressPercent.text(pct + '%');
-                progressStatus.html('<i class="fas fa-database fa-spin text-warning mr-2"></i>Menulis cadangan database (.sql)... (' + elapsed + ')');
-                if (p.message) {
-                    progressDetail.html('<i class="fas fa-hdd mr-1 text-info"></i>' + p.message);
-                }
-            });
-        }, 700);
+                    progressBar.css('width', pct + '%').text(pct + '%');
+                    progressPercent.text(pct + '%');
+                    progressStatus.html('<i class="fas fa-database fa-spin text-warning mr-2"></i>Menulis cadangan database (.sql)... (' + elapsed + ')');
+                    if (p.message) {
+                        setProgressDetail(progressDetail, '<i class="fas fa-hdd mr-1 text-info"></i>', p.message, false);
+                    }
+                })
+                .always(function () {
+                    if (!isFinished) {
+                        pollTimer = setTimeout(pollBackupProgress, 700);
+                    }
+                });
+        };
+        pollTimer = setTimeout(pollBackupProgress, 700);
 
         $.ajax({
             url: backupBaseUrl + '/full',
@@ -1689,7 +1705,8 @@ $(document).ready(function () {
             timeout: 0, // Unlimited timeout for large database dumps
             data: { _token: window.settingsConfig.var_1, backup_id: backupId },
             success: function (res) {
-                clearInterval(progressTimer);
+                isFinished = true;
+                clearTimeout(pollTimer);
                 btn.prop('disabled', false).html('<i class="fas fa-download mr-1"></i> Backup Database Now');
 
                 if (res.status === 'success') {
@@ -1697,7 +1714,10 @@ $(document).ready(function () {
                     progressBar.removeClass('bg-warning progress-bar-animated progress-bar-striped').addClass('bg-success').css('width', '100%').text('100%');
                     progressPercent.removeClass('badge-warning').addClass('badge-success').text('100%');
                     progressStatus.html('<i class="fas fa-check-circle text-success mr-2"></i>Backup Database Selesai Ditulis! (100%)');
-                    progressDetail.html(`<i class="fas fa-file-download mr-1 text-success"></i>File: <strong>${res.filename}</strong> (${res.size})`);
+                    progressDetail.empty()
+                        .append('<i class="fas fa-file-download mr-1 text-success"></i>File: ')
+                        .append($('<strong>').text(res.filename || ''))
+                        .append(document.createTextNode(' (' + (res.size || '') + ')'));
 
                     if (res.is_large) {
                         Swal.fire({
@@ -1724,23 +1744,25 @@ $(document).ready(function () {
                         });
                     }, 4000);
                 } else {
+                    const errMsg = res.message || 'Terjadi kesalahan.';
                     progressBar.removeClass('bg-warning progress-bar-animated progress-bar-striped').addClass('bg-danger').css('width', '100%').text('Error');
-                    progressPercent.removeClass('badge-warning').addClass('badge-danger').text('Gagal');
+                    progressPercent.removeClass('badge-warning bg-success').addClass('badge-danger').text('Gagal');
                     progressStatus.html('<i class="fas fa-times-circle text-danger mr-2"></i>Gagal Membuat Backup');
-                    progressDetail.html(`<span class="text-danger">${res.message || 'Terjadi kesalahan.'}</span>`);
+                    setProgressDetail(progressDetail, '', errMsg, true);
 
-                    Swal.fire('Gagal Backup', res.message || 'Terjadi kesalahan.', 'error');
+                    Swal.fire('Gagal Backup', errMsg, 'error');
                 }
             },
             error: function (xhr) {
-                clearInterval(progressTimer);
+                isFinished = true;
+                clearTimeout(pollTimer);
                 btn.prop('disabled', false).html('<i class="fas fa-download mr-1"></i> Backup Database Now');
 
                 progressBar.removeClass('bg-warning progress-bar-animated progress-bar-striped').addClass('bg-danger').css('width', '100%').text('Error');
                 progressPercent.removeClass('badge-warning').addClass('badge-danger').text('Gagal');
                 progressStatus.html('<i class="fas fa-times-circle text-danger mr-2"></i>Terjadi Kesalahan Sistem');
                 const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Gagal membuat backup database.';
-                progressDetail.html(`<span class="text-danger">${msg}</span>`);
+                setProgressDetail(progressDetail, '', msg, true);
 
                 Swal.fire('Gagal Backup', msg, 'error');
             }
@@ -1840,7 +1862,7 @@ $(document).ready(function () {
                     progressBar.removeClass('bg-success bg-warning').addClass('bg-danger progress-bar-animated progress-bar-striped').css('width', '0%').text('0%');
                     progressPercent.removeClass('badge-success badge-warning').addClass('badge-danger').text('0%');
                     progressStatus.html('<i class="fas fa-upload fa-spin text-danger mr-2"></i>Mengunggah file SQL ke server...');
-                    progressDetail.html('<i class="fas fa-info-circle mr-1 text-info"></i>Mohon jangan menutup atau me-refresh halaman ini...');
+                    setProgressDetail(progressDetail, '<i class="fas fa-info-circle mr-1 text-info"></i>', 'Mohon jangan menutup atau me-refresh halaman ini...', false);
 
                     const startedAt = Date.now();
                     const formatBytesJs = (bytes) => {
@@ -1858,13 +1880,15 @@ $(document).ready(function () {
                     }, 1000);
 
                     const backupBaseUrl = (window.settingsConfig && window.settingsConfig.var_backup) ? window.settingsConfig.var_backup : '/admin/backup';
+                    let isFinished = false;
                     let pollTimer = null;
+                    let pollingStarted = false;
 
-                    const startServerPolling = () => {
-                        if (pollTimer) return;
-                        pollTimer = setInterval(() => {
-                            $.getJSON(backupBaseUrl + '/restore-progress/' + encodeURIComponent(restoreId), function(p) {
-                                if (!p || typeof p.percent === 'undefined') return;
+                    const pollRestoreProgress = () => {
+                        if (isFinished) return;
+                        $.getJSON(backupBaseUrl + '/restore-progress/' + encodeURIComponent(restoreId))
+                            .done(function(p) {
+                                if (isFinished || !p || typeof p.percent === 'undefined') return;
                                 const pct = Math.max(25, Math.min(99, parseInt(p.percent, 10) || 25));
                                 progressBar.css('width', pct + '%').text(pct + '%');
                                 progressPercent.text(pct + '%');
@@ -1878,10 +1902,20 @@ $(document).ready(function () {
                                     progressStatus.html('<i class="fas fa-database fa-spin text-danger mr-2"></i>Memulihkan Data ke MySQL...');
                                 }
                                 if (p.message) {
-                                    progressDetail.html('<i class="fas fa-info-circle mr-1 text-info"></i>' + p.message);
+                                    setProgressDetail(progressDetail, '<i class="fas fa-info-circle mr-1 text-info"></i>', p.message, false);
+                                }
+                            })
+                            .always(function() {
+                                if (!isFinished) {
+                                    pollTimer = setTimeout(pollRestoreProgress, 800);
                                 }
                             });
-                        }, 800);
+                    };
+
+                    const startServerPolling = () => {
+                        if (pollingStarted || isFinished) return;
+                        pollingStarted = true;
+                        pollRestoreProgress();
                     };
 
                     $.ajax({
@@ -1894,13 +1928,16 @@ $(document).ready(function () {
                         xhr: function() {
                             const xhr = new window.XMLHttpRequest();
                             xhr.upload.addEventListener('progress', function(evt) {
-                                if (evt.lengthComputable) {
+                                if (!isFinished && evt.lengthComputable) {
                                     const uploadRatio = evt.loaded / evt.total;
                                     const overallPct = Math.round(uploadRatio * 25);
                                     progressBar.css('width', overallPct + '%').text(overallPct + '%');
                                     progressPercent.text(overallPct + '%');
-                                    progressDetail.html(
-                                        `<i class="fas fa-cloud-upload-alt mr-1 text-info"></i>Mengunggah: <strong>${formatBytesJs(evt.loaded)}</strong> / ${formatBytesJs(evt.total)} (${Math.round(uploadRatio * 100)}%)`
+                                    setProgressDetail(
+                                        progressDetail,
+                                        '<i class="fas fa-cloud-upload-alt mr-1 text-info"></i>',
+                                        `Mengunggah: ${formatBytesJs(evt.loaded)} / ${formatBytesJs(evt.total)} (${Math.round(uploadRatio * 100)}%)`,
+                                        false
                                     );
                                     if (evt.loaded >= evt.total) {
                                         progressStatus.html('<i class="fas fa-cog fa-spin text-warning mr-2"></i>Upload selesai, memulai proses server...');
@@ -1911,7 +1948,8 @@ $(document).ready(function () {
                             return xhr;
                         },
                         success: function(res) {
-                            clearInterval(pollTimer);
+                            isFinished = true;
+                            clearTimeout(pollTimer);
                             clearInterval(elapsedTimer);
                             btn.prop('disabled', false).html('<i class="fas fa-sync-alt mr-1"></i> Restore Database');
 
@@ -1919,28 +1957,31 @@ $(document).ready(function () {
                                 progressBar.removeClass('bg-danger bg-warning progress-bar-animated progress-bar-striped').addClass('bg-success').css('width', '100%').text('100%');
                                 progressPercent.removeClass('badge-danger badge-warning').addClass('badge-success').text('100%');
                                 progressStatus.html('<i class="fas fa-check-circle text-success mr-2"></i>Restore Database Berhasil!');
-                                progressDetail.html('<i class="fas fa-check mr-1 text-success"></i>' + res.message);
+                                setProgressDetail(progressDetail, '<i class="fas fa-check mr-1 text-success"></i>', res.message || '', false);
 
                                 Swal.fire('Restore Berhasil!', res.message, 'success').then(() => {
                                     location.reload();
                                 });
                             } else {
-                                progressBar.removeClass('progress-bar-animated progress-bar-striped').css('width', '100%').text('Gagal');
+                                const errMsg = res.message || 'Terjadi kesalahan.';
+                                progressBar.removeClass('bg-warning bg-success progress-bar-animated progress-bar-striped').addClass('bg-danger').css('width', '100%').text('Error');
+                                progressPercent.removeClass('badge-warning badge-success').addClass('badge-danger').text('Gagal');
                                 progressStatus.html('<i class="fas fa-times-circle text-danger mr-2"></i>Gagal Restore Database');
-                                progressDetail.html(`<span class="text-danger">${res.message || 'Terjadi kesalahan.'}</span>`);
-                                Swal.fire('Gagal Restore', res.message || 'Terjadi kesalahan.', 'error');
+                                setProgressDetail(progressDetail, '', errMsg, true);
+                                Swal.fire('Gagal Restore', errMsg, 'error');
                             }
                         },
                         error: function(xhr) {
-                            clearInterval(pollTimer);
+                            isFinished = true;
+                            clearTimeout(pollTimer);
                             clearInterval(elapsedTimer);
                             btn.prop('disabled', false).html('<i class="fas fa-sync-alt mr-1"></i> Restore Database');
 
                             const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Terjadi kesalahan sistem saat memulihkan database.';
-                            progressBar.removeClass('bg-warning progress-bar-animated progress-bar-striped').addClass('bg-danger').css('width', '100%').text('Error');
-                            progressPercent.removeClass('badge-warning').addClass('badge-danger').text('Gagal');
+                            progressBar.removeClass('bg-warning bg-success progress-bar-animated progress-bar-striped').addClass('bg-danger').css('width', '100%').text('Error');
+                            progressPercent.removeClass('badge-warning badge-success').addClass('badge-danger').text('Gagal');
                             progressStatus.html('<i class="fas fa-times-circle text-danger mr-2"></i>Gagal Restore Database');
-                            progressDetail.html(`<span class="text-danger">${msg}</span>`);
+                            setProgressDetail(progressDetail, '', msg, true);
                             Swal.fire('Gagal Restore', msg, 'error');
                         }
                     });
