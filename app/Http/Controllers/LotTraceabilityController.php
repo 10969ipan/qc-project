@@ -30,8 +30,8 @@ class LotTraceabilityController extends Controller
             'date' => 'required|date',
             'shift' => 'required|string|max:20',
             'lot_no' => 'required|string|max:100',
-            'part_name' => 'required|string|max:255',
-            'part_number' => 'required|string|max:255',
+            'part_name' => 'nullable|string|max:255',
+            'part_number' => 'nullable|string|max:255',
             'scope' => 'nullable|in:aktual,trial',
         ]);
 
@@ -42,8 +42,8 @@ class LotTraceabilityController extends Controller
             $validated['date'],
             $validated['shift'],
             $validated['lot_no'],
-            $validated['part_name'],
-            $validated['part_number'],
+            (string) ($validated['part_name'] ?? ''),
+            (string) ($validated['part_number'] ?? ''),
             $scope,
             $user
         );

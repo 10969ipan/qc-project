@@ -18,6 +18,8 @@ Fitur-fitur utama di modul ini:
 - **Optimasi Caching Filter per Plant**: Response halaman index super kenceng (**~64 ms**) karena filter dropdown di-cache per plant.
 - **Modal Edit Zero-Scroll**: Layout modal pas di tengah layar tanpa scrollbar samping & preservasi input scalar murni.
 - **Proteksi Approval Strict Manual Only**: Approval cuma diperbolehin buat data input manual (`regular`), data verifikasi/QR di-lock total.
+- **Traceability Balance Part (FIFO Ketat)**: Pencatatan saldo part sisa lintas lot (`+ Balance Part` & `Gabung Balance Part`), wajib gabung penuh sesuai aturan FIFO (maksimal 1 saldo `OPEN` per Item Part), dilengkapi modal kelola saldo, *Balance Part Logs*, cetak saldo, serta penelusuran Hulu/Hilir di modal Lot Traceability.
+- **Default Kosong Injection & Plating**: Kolom `Injection` dan `Plating` pada form input manual tidak lagi mengikuti tanggal/shift Quality hari ini dan tidak auto-fill dari transaksi lama untuk mencegah salah input / bentrok lot.
 
 ---
 
@@ -25,19 +27,34 @@ Fitur-fitur utama di modul ini:
 
 Ini daftar file utama tempat logika modul Plating berada:
 
-- **Model**: `app/Models/PlatingChecksheet.php`
-- **Controller**: `app/Http/Controllers/PlatingChecksheetController.php`
-- **Service Layer**: `app/Services/PlatingChecksheetService.php`
+- **Model**:
+  - `app/Models/PlatingChecksheet.php`
+  - `app/Models/PlatingPartBalance.php`
+  - `app/Models/PlatingBalanceUsage.php`
+  - `app/Models/PlatingPartBalanceLog.php`
+- **Controller**:
+  - `app/Http/Controllers/PlatingChecksheetController.php`
+  - `app/Http/Controllers/PlatingBalanceController.php`
+- **Service Layer**:
+  - `app/Services/PlatingChecksheetService.php`
+  - `app/Services/PlatingBalanceService.php`
+  - `app/Services/LotTraceabilityService.php`
 - **Form Request (Validasi)**:
   - `app/Http/Requests/StorePlatingChecksheetRequest.php`
   - `app/Http/Requests/UpdatePlatingChecksheetRequest.php`
+  - `app/Http/Requests/StorePlatingBalanceRequest.php`
 - **Blade Views (Tampilan)**:
   - Index & Tabel: `resources/views/plating/index.blade.php`
   - Form Input: `resources/views/plating/create.blade.php`
   - Modal Edit Form: `resources/views/plating/partials/edit_form.blade.php`
   - Modal Approval Form: `resources/views/plating/partials/edit_approval_form.blade.php`
-  - Cetak & PDF: `resources/views/plating/print.blade.php` & `pdf.blade.php`
-- **JavaScript**: `public/js/checksheet/plating.js`
+  - Modal Lot Traceability: `resources/views/components/lot_traceability_modal.blade.php`
+  - Cetak & PDF: `resources/views/plating/print.blade.php`, `pdf.blade.php`, & `balance_print.blade.php`
+- **JavaScript**:
+  - `public/js/checksheet/plating.js`
+  - `public/js/checksheet/plating-balance.js`
+  - `public/js/checksheet/plating-lot-guard.js`
+  - `public/js/traceability/lot-trace.js`
 
 ---
 
@@ -68,8 +85,11 @@ Ini skema kolom yang ada di database tabel `plating_checksheets`:
 | `no_lot` | `varchar` | Yes | Nomor lot produksi |
 | `total_qty` | `int` | No | Total qty produksi / lot |
 | `sampling_qty` | `int` | No | Qty barang yang disampling |
-| `total_ok` | `int` | Yes | Jumlah barang OK |
+| `total_ok` | `int` | Yes | Jumlah barang OK (`total_qty + qty_from_balance - total_ng`) |
 | `total_ng` | `int` | Yes | Jumlah barang NG (Default: 0) |
+| `qty_from_balance` | `int (unsigned)` | No | Qty part sisa dari lot sebelumnya yang digabung ke lot ini (Default: 0) |
+| `qty_leftover_out` | `int (unsigned)` | No | Qty part sisa aktual yang disimpan keluar dari lot ini ke Balance Part (Default: 0) |
+| `continued_from_id` | `bigint (unsigned)` | Yes | Referensi ID checksheet tahap sebelumnya (Mode Continue Lot) |
 | `judgment` | `enum('OK','NG')` | No | Keputusan akhir (`OK` / `NG`) |
 | `operator_initials` | `varchar` | Yes | Inisial QC (otomatis KAPITAL) |
 | `remarks` | `text` | Yes | Catatan tambahan |
@@ -266,6 +286,43 @@ Contoh Kode Preservasi Filter Scalar di Modal Edit (`resources/views/plating/par
 
 ---
 
+---
+
+## Update Fitur Traceability Balance Part (Desember 2026)
+
+Fitur **Balance Part** mencatat dan melacak part sisa (*hasuu*) lintas lot produksi pada modul Plating Checksheet Karawang secara atomik (*pessimistic lock*) dan sesuai standar **FIFO (1 lot lama langsung habis di 1 lot baru)**.
+
+### 1. Skema Tabel Pendukung
+Dibangun melalui migrasi `2026_12_02_110000_create_plating_part_balances_tables.php` dan `2026_12_03_140000_deduplicate_open_plating_part_balances.php`:
+
+| Tabel | Fungsi Utama | Kolom Kunci |
+| :--- | :--- | :--- |
+| `plating_part_balances` | Menyimpan saldo part sisa per lot | `item_id`, `source_checksheet_id` (`null` jika input manual), `plating_date`, `plating_shift`, `no_lot`, `qty_awal_sisa`, `qty_sisa`, `status` (`OPEN`, `COMPLETED`, `SUPERSEDED`, `VOID`), `remarks` |
+| `plating_balance_usages` | Relasi *many-to-many* sumber saldo ke lot pemakai | `balance_id`, `source_checksheet_id`, `source_no_lot`, `target_checksheet_id`, `qty_used`, `qty_before`, `qty_after` |
+| `plating_part_balance_logs` | Riwayat audit mutasi saldo | `balance_id`, `user_name`, `action_type` (`IN_CHECK`, `IN_MANUAL`, `OUT_USED`, `RESTORE_DELETE`, `ADJUST_MANUAL`, `SUPERSEDED`, `VOID`), `qty_before`, `qty_change`, `qty_after`, `description` |
+
+### 2. Aturan Bisnis & Alur Transaksi
+- **Maksimal 1 Saldo `OPEN` per Item Part**: Setiap kali ada saldo baru masuk (`IN_CHECK` atau `IN_MANUAL`) maupun koreksi saldo aktif, saldo `OPEN` lama untuk `item_id` yang sama otomatis ditutup menjadi `SUPERSEDED` (*Replaced by Newer*). Pencatatan log `SUPERSEDED` dieksekusi **sebelum** log saldo terbaru agar saldo paling update selalu berada di baris teratas *Balance Part Logs*.
+- **Wajib Gabung Penuh (Strict FIFO)**:
+  - Saat memilih Item Part yang memiliki saldo `OPEN`, form Create menampilkan box **Gabung Balance Part** (default tidak tercentang / *opt-in*).
+  - Jika dicentang, input qty gabungan disembunyikan (`type="hidden"`) dan otomatis mengirim penuh sebesar `qty_sisa` tersedia; `PlatingBalanceService::consumeBalances()` menolak pengurangan sebagian (`$qtyUsed !== (int) $balance->qty_sisa`).
+  - `total_ok` dihitung sebagai `total_qty + qty_from_balance - total_ng`, sedangkan `qty_leftover_out` (`+ Balance Part`) berdiri independen (tidak memotong `total_ok`) agar mencerminkan fisik sisa aktual di penyimpanan.
+- **Indikator `(+X)` di Index, Print, dan PDF**: Baris checksheet yang menggabungkan saldo menampilkan `(+qty_from_balance)` dengan warna `text-dark` di bawah angka **OK**.
+- **Hak Akses & Audit Alasan (Opsi 1)**:
+  - **Inspector (Plant Karawang) ke atas** (`PlatingBalanceService::canEditBalanceQty()`) dapat melakukan **inline edit `Balance Qty`** (termasuk ubah ke `0` untuk menghapus) melalui modal *Manage Plating Balance Part*, dan **wajib mengisi alasan perubahan** minimal 3 karakter pada popup konfirmasi SweetAlert2.
+  - Setiap kali saldo diperbarui (inline edit maupun update dari checksheet), kolom `remarks` pada tabel `plating_part_balances` otomatis dikosongkan (`null` / tampil `-`) agar tidak menyimpan keterangan usang dari input manual sebelumnya, sementara alasan lengkap tercatat di `plating_part_balance_logs.description` dan `ActivityLogger`.
+  - Tombol **`+ Input Manual`** (`storeManual` / `StorePlatingBalanceRequest`) dan **`void`** tetap dibatasi khusus **Karu/Kashift QC ke atas** (`PlatingBalanceService::MANAGE_ROLES`).
+- **Sinkronisasi Edit & Hapus Checksheet**:
+  - Edit checksheet menyinkronkan delta `qty_leftover_out` dan identitas lot (`syncOnUpdate`), serta menolak perubahan identitas lot jika part sisa sudah terpakai lot baru.
+  - Hapus checksheet (`handleChecksheetDelete`) memblokir hapus jika saldo keluarnya sudah digabung ke lot baru, atau memulihkan saldo (`RESTORE_DELETE`) bila checksheet yang dihapus adalah lot pemakai.
+
+### 3. Integrasi Lot Traceability & Form Input
+- **Link Traceability di Tabel Index (`plating/index.blade.php`)**: Nomor lot produksi hanya diberi garis bawah (*clickable*) apabila checksheet sudah terhubung dengan **Performance Test / Cross Cut**, sudah menggabung saldo (`qty_from_balance > 0`), atau part sisanya sudah digabungkan ke lot baru (`has_used_leftover`). Checksheet dengan saldo `OPEN` yang belum dipakai lot mana pun tidak langsung berstatus terhubung.
+- **Modal Lot Traceability (`lot_traceability_modal.blade.php` & `lot-trace.js`)**: Menampilkan panel **Sumber Balance Part (Gabungan dari Lot Lama)** dan **Penyaluran Balance Part (Dipakai oleh Lot Baru)** lengkap dengan tombol lompat (`Trace Lot Asal` / `Trace Lot Baru`) 1 sequence langsung sesuai aturan FIFO (maksimal 2 lot dalam 1 packing).
+- **Default Kosong Injection & Plating**: Pada `resources/views/plating/create.blade.php`, field `Injection (Date / Shift / Initials)` dan `Plating (Date / Shift / Lot No)` kini kosong secara default (tanpa `$defaultDate`/`$defaultShift` dan tanpa auto-fill `plating.last_data`) agar inspector wajib mengisi identitas lot aktual.
+
+---
+
 ## Checklist Perintah Penting (Cheat Sheet)
 
 Kalau abis ngedit kode atau update database pada modul Plating, jalanin perintah ini:
@@ -275,12 +332,16 @@ php artisan config:clear
 php artisan view:clear
 php artisan cache:clear
 
-# Cek syntax PHP & JS
+# Cek syntax PHP, PHPStan, JS, & Blade
 php -l app/Services/PlatingChecksheetService.php
+php -l app/Services/PlatingBalanceService.php
 php -l app/Http/Controllers/PlatingChecksheetController.php
+php -l app/Http/Controllers/PlatingBalanceController.php
 node -c public/js/checksheet/plating.js
+node -c public/js/checksheet/plating-balance.js
+php scripts/qa-check.php
 ```
 
 ---
-*Dokumentasi ini dibuat oleh Irfan (Service Quality) — diperbarui 1 September 2026.*
+*Dokumentasi ini dibuat oleh Irfan (Service Quality) — diperbarui 7 Desember 2026.*
 
