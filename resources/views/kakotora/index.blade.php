@@ -64,13 +64,17 @@
     }
 
     /* Forced overrides for DataTables elements */
+    #dataTableKakotora.dataTable thead th:not(.sorting_disabled) {
+        padding-right: 24px !important;
+    }
     #dataTableKakotora.dataTable thead .sorting:before,
     #dataTableKakotora.dataTable thead .sorting:after,
     #dataTableKakotora.dataTable thead .sorting_asc:before,
     #dataTableKakotora.dataTable thead .sorting_asc:after,
     #dataTableKakotora.dataTable thead .sorting_desc:before,
     #dataTableKakotora.dataTable thead .sorting_desc:after {
-        display: none !important;
+        bottom: 50% !important;
+        transform: translateY(50%);
     }
     #dataTableKakotora.dataTable thead th,
     #dataTableKakotora.dataTable thead .sorting,
@@ -312,9 +316,13 @@
                                     @endif
                                     <td class="text-center">{{ $loop->iteration }}</td>
                                     <td class="details-control"><i class="fas fa-caret-right text-primary fa-lg"></i></td>
-                                    <td>{{ $item->formatDate('d/m/Y') }}</td>
+                                    <td data-order="{{ $item->date ? $item->formatDate('Y-m-d') : '' }}">{{ $item->formatDate('d/m/Y') }}</td>
                                     <td>{{ $item->no_reg ?? '-' }}</td>
-                                    <td>
+                                    @php
+                                        $issueDatesYmd = $item->formatIssueDates('Y-m-d');
+                                        $issueOrder = !empty($issueDatesYmd) ? max($issueDatesYmd) : '';
+                                    @endphp
+                                    <td data-order="{{ $issueOrder }}">
                                         @forelse($item->formatIssueDates('d/m/Y') as $issueDate)
                                             <div style="white-space:nowrap;">{{ $issueDate }}</div>
                                         @empty
@@ -1446,7 +1454,7 @@
             var table = $('#dataTableKakotora').DataTable({
                 dom: "<'row'<'col-sm-12'<'table-responsive'tr>>>" +
                      "<'row mt-3 align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7 d-flex justify-content-md-end'p>>",
-                "order": [],
+                "order": [[2 + colOffset, "desc"]],
                 "autoWidth": false,
                 "columnDefs": [
                     { "orderable": false, "targets": isAdmin ? [0, 1 + colOffset] : [1] },
