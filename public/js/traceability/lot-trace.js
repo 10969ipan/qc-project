@@ -203,12 +203,9 @@
             const tests = row.tests || [];
 
             tests.forEach(function (t) {
-                const trialBadge = row.is_trial
-                    ? ' <span class="badge badge-warning ml-1" style="font-size: 0.65rem;">Trial</span>'
-                    : '';
                 const table = kvTable([
                     ['Part Name / Part No', formatPartIdentityHtml(row.part_name, row.part_number)],
-                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>' + trialBadge],
+                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>'],
                     ['Tgl Cek', escapeHtml(t.check_date)],
                     ['Hasil Uji', formatDurabilityDetailRows(t.detail)],
                     ['Judgment', judgmentBadge(t.judgment)]
