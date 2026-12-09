@@ -45,11 +45,12 @@ class SettingsController extends Controller
             ->keyBy('menu_id');
 
         // Fetch general settings - use resilient query in case migration hasn't been run
+        $generalKeys = ['daily_approval_gate_enabled', 'fpa_categories', 'measuring_tools', 'master_item_spv_approvers', 'traceability_performance_scope'];
         $query = \App\Models\GeneralSetting::query();
         if (\Illuminate\Support\Facades\Schema::hasColumn('general_settings', 'category')) {
-            $query->where('category', 'security')->orWhereIn('key', ['daily_approval_gate_enabled', 'fpa_categories', 'measuring_tools', 'master_item_spv_approvers']);
+            $query->where('category', 'security')->orWhereIn('key', $generalKeys);
         } else {
-            $query->whereIn('key', ['daily_approval_gate_enabled', 'fpa_categories', 'measuring_tools', 'master_item_spv_approvers']);
+            $query->whereIn('key', $generalKeys);
         }
         $generalSettings = $query->get()->keyBy('key');
 
@@ -578,6 +579,11 @@ class SettingsController extends Controller
                     }
                 }
 
+                if ($key === 'traceability_performance_scope') {
+                    $normalized = strtolower(trim((string) $value));
+                    $value = in_array($normalized, ['aktual', 'trial', 'both'], true) ? $normalized : 'aktual';
+                }
+
                 $updated = GeneralSetting::where('key', $key)->update(['value' => $value]);
                 if (!$updated) {
                     GeneralSetting::create([
@@ -587,12 +593,6 @@ class SettingsController extends Controller
                 }
             }
             DB::commit();
-            
-            try {
-                \Illuminate\Support\Facades\Artisan::call('view:clear');
-            } catch (\Throwable $th) {
-                // Ignore if view:clear fails in certain restricted environments
-            }
 
             ActivityLogger::log('updated', null, "Memperbarui konfigurasi sistem umum");
 

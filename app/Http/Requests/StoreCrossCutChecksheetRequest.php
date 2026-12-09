@@ -66,17 +66,23 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? auth()->user()?->plant_id);
             $prodDate = \Carbon\Carbon::parse($prodDatetime)->format('Y-m-d');
 
-            $exists = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
+            $existing = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
+                ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
                 ->where('no_lot', $noLot)
                 ->where('production_shift', $prodShift)
                 ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
-                ->exists();
+                ->first(['id', 'item_id', 'qc_datetime', 'qc_shift', 'operator_initials', 'line']);
 
-            if ($exists) {
+            if ($existing) {
+                $partName = $existing->item?->name ?? 'part lain';
+                $qcDate = $existing->qc_datetime ? \Carbon\Carbon::parse($existing->qc_datetime)->format('d/m/Y') : '-';
+                $qcShift = trim((string) ($existing->qc_shift ?? '-'));
+                $init = strtoupper(trim((string) ($existing->operator_initials ?? '-')));
+                $lineInfo = filled($existing->line) ? " • Meja {$existing->line}" : '';
                 $validator->errors()->add(
                     'no_lot',
-                    'Data Cross Cut untuk Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan (tidak boleh sama walaupun berbeda part).'
+                    "Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh {$partName} (Diinput QC: {$qcDate} Shift {$qcShift} oleh {$init}{$lineInfo})."
                 );
             }
         });

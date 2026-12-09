@@ -381,23 +381,27 @@ class CrossCutChecksheetController extends Controller
         $karawangPlantId = \App\Models\Plant::resolveId('karawang');
 
         // 1. Part SAMA -> duplikat terlarang (hanya boleh 1 data)
-        $samePartExists = CrossCutChecksheet::withoutGlobalScope('plant')
+        $samePartRow = CrossCutChecksheet::withoutGlobalScope('plant')
+            ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
             ->where('no_lot', $noLot)
             ->where('production_shift', $prodShift)
             ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
             ->where('item_id', $itemId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->exists();
+            ->first(['id', 'item_id', 'qc_datetime', 'qc_shift', 'operator_initials', 'line']);
 
-        if ($samePartExists) {
+        if ($samePartRow) {
+            $owner = $this->resolveConflictOwnerData($samePartRow, $karawangPlantId);
             return response()->json([
                 'conflict' => true,
                 'duplicate_same_part' => true,
+                'owner' => $owner,
+                'owner_summary' => $this->formatOwnerSummaryText($owner),
             ]);
         }
 
-        // 2. Part BERBEDA -> peringatan konfirmasi
+        // 2. Part BERBEDA -> peringatan / blokir beserta info pemilik data
         $existing = CrossCutChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
@@ -406,18 +410,57 @@ class CrossCutChecksheetController extends Controller
             ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
             ->where('item_id', '!=', $itemId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
-            ->first(['id', 'item_id']);
+            ->first(['id', 'item_id', 'qc_datetime', 'qc_shift', 'operator_initials', 'line']);
 
         if (!$existing || !$existing->item) {
             return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
         }
+
+        $owner = $this->resolveConflictOwnerData($existing, $karawangPlantId);
 
         return response()->json([
             'conflict' => true,
             'duplicate_same_part' => false,
             'part_name' => $existing->item->name,
             'part_number' => $existing->item->part_number,
+            'owner' => $owner,
+            'owner_summary' => $this->formatOwnerSummaryText($owner),
         ]);
+    }
+
+    /**
+     * @return array{qc_date: string, qc_shift: string, inspector: string, line: string}
+     */
+    private function resolveConflictOwnerData(CrossCutChecksheet $row, ?string $plantId): array
+    {
+        $qcDate = $row->qc_datetime ? \Carbon\Carbon::parse($row->qc_datetime)->format('d/m/Y') : '-';
+        $qcShift = trim((string) ($row->qc_shift ?? '-'));
+        $initials = strtoupper(trim((string) ($row->operator_initials ?? '')));
+
+        $picLabel = $initials !== '' ? $initials : '-';
+        if ($initials !== '') {
+            $user = \App\Models\User::query()
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->whereRaw('UPPER(TRIM(initials)) = ?', [$initials])
+                ->orderByDesc('is_active')
+                ->first(['name']);
+            if ($user && filled($user->name)) {
+                $picLabel = "{$user->name} ({$initials})";
+            }
+        }
+
+        return [
+            'qc_date' => $qcDate,
+            'qc_shift' => $qcShift !== '' ? "Shift {$qcShift}" : '-',
+            'inspector' => $picLabel,
+            'line' => filled($row->line) ? "Meja {$row->line}" : '-',
+        ];
+    }
+
+    private function formatOwnerSummaryText(array $owner): string
+    {
+        $lineSuffix = ($owner['line'] ?? '-') !== '-' ? " • {$owner['line']}" : '';
+        return "Diinput QC: {$owner['qc_date']} {$owner['qc_shift']} oleh {$owner['inspector']}{$lineSuffix}";
     }
 
     /**

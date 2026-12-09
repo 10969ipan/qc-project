@@ -588,7 +588,7 @@
                                                 data-lot="{{ $checksheet->no_lot }}"
                                                 data-part-name="{{ $checksheet->item->name }}"
                                                 data-part-number="{{ $checksheet->item->part_number }}"
-                                                data-scope="aktual">{{ $checksheet->plating_date->format('d-m-Y') }} / {{ $checksheet->plating_shift }} / {{ $checksheet->no_lot }}</a>
+                                                data-scope="auto">{{ $checksheet->plating_date->format('d-m-Y') }} / {{ $checksheet->plating_shift }} / {{ $checksheet->no_lot }}</a>
                                         @else
                                             {{ $checksheet->plating_date ? $checksheet->plating_date->format('d-m-Y') : '-' }} / {{ $checksheet->plating_shift ?? '-' }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}
                                         @endif

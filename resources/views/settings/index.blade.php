@@ -93,6 +93,28 @@
                                     </div>
                                 </div>
 
+                                @php
+                                    $tracePerfScope = \App\Models\GeneralSetting::getTraceabilityPerformanceScope();
+                                    $traceShowAktual = in_array($tracePerfScope, ['aktual', 'both'], true);
+                                    $traceShowTrial = in_array($tracePerfScope, ['trial', 'both'], true);
+                                @endphp
+                                <div class="premium-setting-item d-flex flex-wrap align-items-center justify-content-between p-3 rounded-xl mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; gap: 12px;">
+                                    <div>
+                                        <h6 class="mb-0 font-weight-bold text-dark"><i class="fas fa-flask mr-2 text-primary"></i>Sumber Data Performance Test (Lot Traceability)</h6>
+                                        <small class="text-muted">Aktifkan toggle Aktual dan/atau Trial yang ditampilkan pada modal Traceability No Lot Produksi.</small>
+                                    </div>
+                                    <div class="d-flex align-items-center" style="gap: 1.5rem;">
+                                        <div class="custom-control custom-switch custom-switch-success custom-switch-md">
+                                            <input type="checkbox" class="custom-control-input trace-scope-toggle" id="traceScopeAktual" {{ $traceShowAktual ? 'checked' : '' }}>
+                                            <label class="custom-control-label font-weight-bold text-dark" for="traceScopeAktual" style="cursor: pointer;">Aktual</label>
+                                        </div>
+                                        <div class="custom-control custom-switch custom-switch-success custom-switch-md">
+                                            <input type="checkbox" class="custom-control-input trace-scope-toggle" id="traceScopeTrial" {{ $traceShowTrial ? 'checked' : '' }}>
+                                            <label class="custom-control-label font-weight-bold text-dark" for="traceScopeTrial" style="cursor: pointer;">Trial</label>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div class="premium-setting-item p-3 rounded-xl mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;">
                                     <div class="d-flex align-items-center mb-2">
                                         <div>

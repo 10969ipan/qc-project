@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Helpers\AppMenu;
 use App\Models\CrossCutChecksheet;
 use App\Models\DurabilityThicknessReport;
+use App\Models\GeneralSetting;
 use App\Models\Plant;
 use App\Models\PlatingBalanceUsage;
 use App\Models\PlatingChecksheet;
@@ -24,6 +25,31 @@ use Illuminate\Support\Facades\DB;
 class LotTraceabilityService
 {
     private array $connectedIdsCache = [];
+    private ?string $configuredPerformanceScope = null;
+
+    /**
+     * Ambil pengaturan global sumber data Performance Test untuk Lot Traceability:
+     * 'aktual' | 'trial' | 'both'.
+     */
+    public function getConfiguredPerformanceScope(): string
+    {
+        if ($this->configuredPerformanceScope === null) {
+            $this->configuredPerformanceScope = GeneralSetting::getTraceabilityPerformanceScope();
+        }
+
+        return $this->configuredPerformanceScope;
+    }
+
+    private function applyPerformanceScopeConstraint($query, string $scope, string $tablePrefix = ''): void
+    {
+        $col = $tablePrefix . 'is_trial';
+        if ($scope === 'aktual') {
+            $query->where($col, false);
+        } elseif ($scope === 'trial') {
+            $query->where($col, true);
+        }
+        // 'both' tidak memfilter kolom is_trial sehingga Aktual & Trial tampil bersama
+    }
 
     private const SPV_UP_ROLES = [
         'admin',
@@ -288,9 +314,9 @@ class LotTraceabilityService
         $query = DurabilityThicknessReport::query()
             ->whereIn('production_date', array_keys($dates))
             ->whereIn('shift', array_keys($shifts))
-            ->whereIn('lot_no', array_keys($lots))
-            ->where('is_trial', false);
+            ->whereIn('lot_no', array_keys($lots));
 
+        $this->applyPerformanceScopeConstraint($query, $this->getConfiguredPerformanceScope());
         $this->applyHasAnyMeasurementConstraint($query);
 
         $rows = $query->select([
@@ -396,16 +422,21 @@ class LotTraceabilityService
             ->map(fn (CrossCutChecksheet $row) => $this->formatCrossCutRow($row, $canOpenCrossCut, $operatorNameMap))
             ->values();
 
+        $effectiveScope = in_array($scope, ['aktual', 'trial', 'both'], true)
+            ? $scope
+            : $this->getConfiguredPerformanceScope();
+
         // SARGable query pada composite index idx_durability_lot_trace (production_date, shift, lot_no)
         $durabilityQuery = DurabilityThicknessReport::with('standard')
             ->where('production_date', $normDate)
             ->where('shift', $normShift)
-            ->where('lot_no', $normLot)
-            ->where('is_trial', $scope === 'trial');
+            ->where('lot_no', $normLot);
 
+        $this->applyPerformanceScopeConstraint($durabilityQuery, $effectiveScope);
         $this->applyHasAnyMeasurementConstraint($durabilityQuery);
 
         $durabilityReports = $durabilityQuery
+            ->orderBy('is_trial', 'asc')
             ->orderBy('id', 'desc')
             ->get()
             ->map(function (DurabilityThicknessReport $row) use ($canOpenDurabilityAktual, $canOpenDurabilityTrial) {
@@ -541,12 +572,12 @@ class LotTraceabilityService
             }
         }
 
-        // 2. Cek kecocokan ke Durability Plating (Aktual)
+        // 2. Cek kecocokan ke Durability Plating sesuai pengaturan
         $durQuery = DurabilityThicknessReport::query()
             ->whereIn('production_date', array_keys($dates))
             ->whereIn('shift', array_keys($shifts))
-            ->whereIn('lot_no', array_keys($lots))
-            ->where('is_trial', false);
+            ->whereIn('lot_no', array_keys($lots));
+        $this->applyPerformanceScopeConstraint($durQuery, $this->getConfiguredPerformanceScope());
         $this->applyHasAnyMeasurementConstraint($durQuery);
 
         $durRows = $durQuery->select([
@@ -727,8 +758,8 @@ class LotTraceabilityService
             })
             ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
             ->whereNotNull('pc.no_lot')
-            ->where('pc.no_lot', '!=', '')
-            ->where('dtr.is_trial', false);
+            ->where('pc.no_lot', '!=', '');
+        $this->applyPerformanceScopeConstraint($dtrQuery, $this->getConfiguredPerformanceScope(), 'dtr.');
         $this->applyHasAnyMeasurementConstraint($dtrQuery, 'dtr.');
 
         foreach ($dtrQuery->distinct()->pluck('pc.id') as $id) {
@@ -791,8 +822,8 @@ class LotTraceabilityService
             })
             ->when($karawangPlantId, fn ($q) => $q->where('cc.plant_id', $karawangPlantId))
             ->whereNotNull('cc.no_lot')
-            ->where('cc.no_lot', '!=', '')
-            ->where('dtr.is_trial', false);
+            ->where('cc.no_lot', '!=', '');
+        $this->applyPerformanceScopeConstraint($dtrQuery, $this->getConfiguredPerformanceScope(), 'dtr.');
         $this->applyHasAnyMeasurementConstraint($dtrQuery, 'dtr.');
 
         foreach ($dtrQuery->distinct()->pluck('cc.id') as $id) {

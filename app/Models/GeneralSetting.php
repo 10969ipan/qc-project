@@ -224,4 +224,14 @@ class GeneralSetting extends Model
         }
         return in_array((int) $userId, $assignedIds, true);
     }
+
+    /**
+     * Ambil scope sumber data Performance Test untuk modal Lot Traceability.
+     * Nilai valid: 'aktual' | 'trial' | 'both' (default: 'aktual').
+     */
+    public static function getTraceabilityPerformanceScope(): string
+    {
+        $val = strtolower(trim((string) self::getValue('traceability_performance_scope', 'aktual')));
+        return in_array($val, ['aktual', 'trial', 'both'], true) ? $val : 'aktual';
+    }
 }

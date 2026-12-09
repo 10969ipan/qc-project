@@ -1101,6 +1101,22 @@ $(document).ready(function () {
         }
     });
 
+    // Minimal 1 toggle Sumber Data Performance Test harus aktif
+    $(document).on('change', '.trace-scope-toggle', function () {
+        if (!$('#traceScopeAktual').is(':checked') && !$('#traceScopeTrial').is(':checked')) {
+            $(this).prop('checked', true);
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Minimal 1 Opsi Aktif',
+                    text: 'Pilih minimal salah satu antara Aktual atau Trial.',
+                    timer: 1600,
+                    showConfirmButton: false
+                });
+            }
+        }
+    });
+
     // Handle General Settings Save
     $('#saveGeneralSettings').on('click', function () {
         var btn = $(this);
@@ -1111,8 +1127,13 @@ $(document).ready(function () {
             spvApproverIds.push($(this).val());
         });
 
+        var showAktual = $('#traceScopeAktual').is(':checked');
+        var showTrial = $('#traceScopeTrial').is(':checked');
+        var tracePerfScope = (showAktual && showTrial) ? 'both' : (showTrial ? 'trial' : 'aktual');
+
         var settings = {
             'daily_approval_gate_enabled': $('#dailyApprovalGate').is(':checked') ? '1' : '0',
+            'traceability_performance_scope': tracePerfScope,
             'fpa_categories': $('#fpaCategoriesInput').val(),
             'measuring_tools': $('#measuringToolsInput').val(),
             'master_item_spv_approvers': spvApproverIds

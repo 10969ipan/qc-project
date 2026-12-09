@@ -346,11 +346,15 @@
                             });
                         }
                     } else {
-                        hint.textContent = '⚠ Data untuk Part, Tanggal, Shift, dan No Lot ini sudah ada (hanya boleh 1 data).';
+                        const ownerNote = data.owner_summary ? ' (' + data.owner_summary + ')' : '';
+                        hint.textContent = '⚠ Data untuk Part, Tanggal, Shift, dan No Lot ini sudah ada (hanya boleh 1 data).' + ownerNote;
                     }
                 } else if (data && data.conflict) {
                     conflictInfo = data;
                     const partLabel = data.part_number ? (data.part_name + ' (' + data.part_number + ')') : data.part_name;
+                    const ownerHtml = data.owner_summary
+                        ? '<div class="mt-1 font-weight-normal text-dark">' + escapeHtml(data.owner_summary) + '</div>'
+                        : '';
                     hint.classList.remove('d-none');
                     hint.classList.add('d-block', 'text-danger');
                     lotInput.classList.add('border-danger');
@@ -358,6 +362,7 @@
                     if (data.allow_shared_lot_override) {
                         hint.innerHTML =
                             '<div>⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + escapeHtml(partLabel) + '.</div>' +
+                            ownerHtml +
                             '<button type="button" class="lot-min-btn mt-1 btn-confirm-shared-lot">' +
                             'Continue (Same Set / Lot)' +
                             '</button>';
@@ -374,7 +379,9 @@
                             });
                         }
                     } else {
-                        hint.textContent = '⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: ' + partLabel + ' (tidak dapat digunakan).';
+                        hint.innerHTML =
+                            '<div>⚠ Tgl/Shift/No Lot ini sudah dipakai part lain: <strong>' + escapeHtml(partLabel) + '</strong> (tidak dapat digunakan).</div>' +
+                            ownerHtml;
                     }
                 } else {
                     conflictInfo = null;
@@ -451,15 +458,55 @@
             if (qcDateEl) qcDateEl.addEventListener('change', checkOperatorConflictWhileContinuing);
         }
 
+        function buildConflictTableHtml(rows, footerNote) {
+            const thStyle = 'width: 32%; background-color: #f8fafc; color: #64748b; font-weight: 600;';
+            const trs = rows.map(function (r) {
+                return '<tr><th class="align-middle py-1 px-2" style="' + thStyle + '">' + escapeHtml(r[0]) + '</th>' +
+                    '<td class="align-middle py-1 px-2 text-dark">' + r[1] + '</td></tr>';
+            }).join('');
+            return '<div class="table-responsive rounded border">' +
+                '<table class="table table-sm table-bordered mb-0 text-left" style="font-size: 0.78rem;">' +
+                '<tbody>' + trs + '</tbody></table></div>' +
+                (footerNote ? '<div class="small text-muted mt-2">' + escapeHtml(footerNote) + '</div>' : '');
+        }
+
+        function appendOwnerRows(rows, info) {
+            if (info && info.owner && typeof info.owner === 'object') {
+                rows.push(['Tgl Check', escapeHtml(info.owner.qc_date || '-')]);
+                rows.push(['Shift Check', escapeHtml(info.owner.qc_shift || '-')]);
+                rows.push(['Inspector', escapeHtml(info.owner.inspector || '-')]);
+                rows.push(['Meja', escapeHtml(info.owner.line || '-')]);
+                return;
+            }
+            if (info && info.owner_summary) {
+                rows.push(['Diinput QC', escapeHtml(String(info.owner_summary).replace(/^Diinput QC:\s*/i, ''))]);
+            }
+        }
+
         function showConflictBlockAlert() {
             if (conflictInfo && conflictInfo.duplicate_same_part) {
-                const dupMsg = (conflictInfo.allow_continue && continuedInput)
-                    ? 'Data Checksheet Plating untuk lot ini sudah ada. Klik tombol "Continue Lot" di bawah kolom Lot No jika ingin melanjutkan pengecekan lot yang belum selesai.'
-                    : ('Data ' + moduleLabel + ' untuk Part, Tanggal Produksi, Shift Produksi, dan No Lot ini sudah ada (hanya boleh 1 data).');
+                const isContinue = Boolean(conflictInfo.allow_continue && continuedInput);
+                const ownerClean = conflictInfo.owner_summary
+                    ? String(conflictInfo.owner_summary).replace(/^Diinput QC:\s*/i, '')
+                    : '';
                 if (typeof Swal !== 'undefined') {
-                    Swal.fire({ icon: 'error', title: 'Data Lot Sudah Ada', text: dupMsg });
+                    if (isContinue) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Data Lot Sudah Ada',
+                            text: 'Klik "Continue Lot" di bawah kolom No Lot untuk melanjutkan lot ini.'
+                        });
+                    } else {
+                        const rows = [['Status', '<strong class="text-danger">Lot sudah tercatat</strong>']];
+                        appendOwnerRows(rows, conflictInfo);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Data Lot Sudah Ada',
+                            html: buildConflictTableHtml(rows, 'Hanya boleh 1 data untuk Part, Tanggal, Shift, dan No Lot yang sama.')
+                        });
+                    }
                 } else {
-                    window.alert(dupMsg);
+                    window.alert('Data Lot Sudah Ada' + (ownerClean ? ' (' + ownerClean + ')' : ''));
                 }
                 lotInput.focus();
                 return true;
@@ -469,13 +516,22 @@
                 const partLabel = conflictInfo.part_number
                     ? (conflictInfo.part_name + ' (' + conflictInfo.part_number + ')')
                     : conflictInfo.part_name;
-                const msg = conflictInfo.allow_shared_lot_override
-                    ? ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Klik tombol "Continue (Same Set / Lot)" di bawah kolom Lot No jika part ini masih satu set/lot yang sama.')
-                    : ('Tanggal Produksi, Shift Produksi, dan No Lot ini sudah digunakan oleh part lain (' + partLabel + '). Tidak dapat menyimpan data dengan Tanggal/Shift/No Lot yang sama.');
+                const ownerClean = conflictInfo.owner_summary
+                    ? String(conflictInfo.owner_summary).replace(/^Diinput QC:\s*/i, '')
+                    : '';
                 if (typeof Swal !== 'undefined') {
-                    Swal.fire({ icon: 'error', title: 'No Lot Sudah Digunakan', text: msg });
+                    const rows = [['Dipakai Part', '<strong>' + escapeHtml(partLabel) + '</strong>']];
+                    appendOwnerRows(rows, conflictInfo);
+                    const footerNote = conflictInfo.allow_shared_lot_override
+                        ? 'Klik "Continue (Same Set / Lot)" di bawah kolom No Lot jika masih satu set/lot.'
+                        : 'Tgl/Shift/No Lot tidak dapat dipakai ulang.';
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No Lot Sudah Digunakan',
+                        html: buildConflictTableHtml(rows, footerNote)
+                    });
                 } else {
-                    window.alert(msg);
+                    window.alert('No Lot sudah digunakan oleh ' + partLabel + (ownerClean ? ' (' + ownerClean + ')' : ''));
                 }
                 lotInput.focus();
                 return true;

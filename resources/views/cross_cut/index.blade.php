@@ -427,7 +427,7 @@
                                             data-lot="{{ $checksheet->no_lot }}"
                                             data-part-name="{{ $checksheet->item->name }}"
                                             data-part-number="{{ $checksheet->item->part_number }}"
-                                            data-scope="aktual">{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }} / {{ $checksheet->no_lot }}</a>
+                                            data-scope="auto">{{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }} / {{ $checksheet->no_lot }}</a>
                                     @else
                                         {{ \Carbon\Carbon::parse($checksheet->production_datetime)->format('d-m-Y') }} / {{ $checksheet->production_shift }} / {{ filled($checksheet->no_lot) ? $checksheet->no_lot : '-' }}
                                     @endif

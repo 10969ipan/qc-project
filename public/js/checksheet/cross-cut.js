@@ -18,7 +18,7 @@ class CrossCutIndex {
 
     initCharCounters() {
         // Penghitung karakter untuk catatan penolakan dalam modal
-        $(document).on('input', 'textarea[id^="rejection_remarks"]', function() {
+        $(document).on('input', 'textarea[id^="rejection_remarks"]', function () {
             const id = $(this).attr('id').replace('rejection_remarks', '');
             $(`#charCount${id}`).text($(this).val().length);
         });
@@ -31,7 +31,7 @@ class CrossCutIndex {
         if (this.config.isPainting) {
             // Painting menggunakan pencarian sisi server
             let searchTimeout;
-            $(liveSearchInput).on('keyup', function() {
+            $(liveSearchInput).on('keyup', function () {
                 clearTimeout(searchTimeout);
                 const searchTerm = $(this).val();
                 searchTimeout = setTimeout(() => {
@@ -106,7 +106,7 @@ class CrossCutIndex {
             const doc = new jsPDF('landscape');
 
             const logo = document.getElementById('pdf-logo');
-            
+
             doc.autoTable({
                 startY: 10,
                 head: [],
@@ -167,7 +167,7 @@ class CrossCutIndex {
     initAjaxModals() {
         // Modal Edit
         const self = this;
-        $(document).on('click', '.btn-edit-modal, .edit-btn', function(e) {
+        $(document).on('click', '.btn-edit-modal, .edit-btn', function (e) {
             e.preventDefault();
             const url = $(this).attr('href') || (self.config.editRoute ? self.config.editRoute.replace(':id', $(this).data('id')) : null);
             if (!url) return;
@@ -186,7 +186,7 @@ class CrossCutIndex {
         });
 
         // Modal Status/Approval
-        $(document).on('click', '.btn-status-modal', function(e) {
+        $(document).on('click', '.btn-status-modal', function (e) {
             e.preventDefault();
             const url = $(this).attr('href');
             $('#statusModal').modal('show');
@@ -657,7 +657,7 @@ class CrossCutCreate {
 
     initItemSelection() {
         const _this = this;
-        $('#item_id').on('change', function() {
+        $('#item_id').on('change', function () {
             const opt = $(this).find('option:selected');
             const files = opt.data('files');
             const id = $(this).val();
@@ -742,10 +742,10 @@ class CrossCutCreate {
     }
 
     initSapSelection() {
-        $('#sapCodeInput').on('input', function() {
+        $('#sapCodeInput').on('input', function () {
             const sap = $(this).val().trim().toLowerCase();
             if (sap) {
-                const opt = $('#item_id option').filter(function() {
+                const opt = $('#item_id option').filter(function () {
                     return $(this).data('sap-code') && $(this).data('sap-code').toString().toLowerCase() === sap;
                 });
                 if (opt.length) {
@@ -767,7 +767,7 @@ class CrossCutCreate {
         $('#zoomOut').click(() => { if (zoom > 0.25) { zoom -= 0.25; update(); } });
         $('#zoomReset').click(() => { zoom = 1; update(); });
 
-        $('#imageModal').on('show.bs.modal', function(e) {
+        $('#imageModal').on('show.bs.modal', function (e) {
             const btn = $(e.relatedTarget);
             $(this).find('#modalImage').attr('src', btn.data('image'));
             $(this).find('#modalTitle').text(btn.data('title'));
@@ -782,26 +782,26 @@ class CrossCutCreate {
             const file = e.target.files[0];
             if (file) {
                 const isImage = file.type.match(/image.*/);
-                
+
                 $('#captureBtnText').html('<i class="fas fa-spinner fa-spin"></i> Memproses...');
                 $('#captureBtn').removeClass('btn-primary btn-warning').addClass('btn-secondary');
-                
+
                 try {
                     let processedFile = file;
                     if (isImage) {
                         processedFile = await this.compressImage(file);
-                        
+
                         // Replace the file in the input using DataTransfer
                         const dataTransfer = new DataTransfer();
                         dataTransfer.items.add(processedFile);
                         e.target.files = dataTransfer.files;
                     }
-                    
+
                     const sizeKB = (processedFile.size / 1024).toFixed(1);
                     $('#fileName').text(`File: ${processedFile.name} (${sizeKB} KB)`);
                     $('#captureBtnText').html('<i class="fas fa-sync"></i> Ganti Foto');
                     $('#captureBtn').removeClass('btn-secondary btn-primary').addClass('btn-warning');
-                    
+
                     const reader = new FileReader();
                     reader.onload = (ev) => { $('#previewImage').attr('src', ev.target.result); $('#previewBtn').show(); };
                     reader.readAsDataURL(processedFile);
@@ -946,30 +946,89 @@ class CrossCutCreate {
                 $('#nextProses').focus();
                 return e.preventDefault();
             }
-            if (this.timer.running) { clearInterval(this.timer.interval); this.timer.running = false; }
 
-            // Tangani pengiriman AJAX jika diinginkan, atau biarkan terkirim secara normal.
-            // Berdasarkan kode asli, ini menggunakan AJAX.
             e.preventDefault();
-            const $btn = $('#saveBtn');
-            const original = $btn.html();
-            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
 
-            $.ajax({
-                url: $('#checksheetForm').attr('action'),
-                method: 'POST',
-                data: new FormData(e.target),
-                processData: false,
-                contentType: false,
-                success: (res) => {
-                    if (res.success) {
-                        Swal.fire({ icon: 'success', title: 'Berhasil', showCancelButton: true, confirmButtonText: 'Lihat Data' })
-                            .then(r => r.isConfirmed ? window.location.href = res.index_url : this.resetForm());
+            const esc = (str) => String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+            const fmtDate = (iso) => {
+                const parts = String(iso || '').trim().split('-');
+                return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : (iso || '-');
+            };
+
+            const itemLabel = ($('#item_id option:selected').text() || '').trim() || '-';
+            const prodDate = fmtDate($('#productionDateInput').val());
+            const prodShift = $('#productionShiftInput').val() || '-';
+            const prodLot = ($('#productionNoLotInput').val() || '').trim() || '-';
+            const qcDate = fmtDate($('input[name="qc_date"]').val());
+            const qcShift = $('#qcShiftInput').val() || '-';
+            const lineNo = $('#lineSelect').val() || '-';
+
+            const submitFormAjax = () => {
+                if (this.timer.running) { clearInterval(this.timer.interval); this.timer.running = false; }
+                const $btn = $('#saveBtn');
+                const original = $btn.html();
+                $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan...');
+
+                $.ajax({
+                    url: $('#checksheetForm').attr('action'),
+                    method: 'POST',
+                    data: new FormData(e.target),
+                    processData: false,
+                    contentType: false,
+                    success: (res) => {
+                        if (res.success) {
+                            Swal.fire({ icon: 'success', title: 'Berhasil', showCancelButton: true, confirmButtonText: 'Lihat Data' })
+                                .then(r => r.isConfirmed ? window.location.href = res.index_url : this.resetForm());
+                        }
+                    },
+                    error: (xhr) => {
+                        Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Gagal menyimpan.' });
+                        $btn.prop('disabled', false).html(original);
                     }
-                },
-                error: (xhr) => {
-                    Swal.fire({ icon: 'error', title: 'Error', text: xhr.responseJSON?.message || 'Gagal menyimpan.' });
-                    $btn.prop('disabled', false).html(original);
+                });
+            };
+
+            if (typeof Swal === 'undefined') {
+                submitFormAjax();
+                return;
+            }
+
+            const thStyle = 'width: 36%; background-color: #f8fafc; color: #64748b; font-weight: 600;';
+            Swal.fire({
+                icon: 'question',
+                title: 'Konfirmasi Identitas Lot',
+                html: `<div class="table-responsive rounded border">
+                    <table class="table table-sm table-bordered mb-0 text-left" style="font-size: 0.78rem;">
+                        <tbody>
+                            <tr>
+                                <th class="align-middle py-1 px-2" style="${thStyle}">Item Part</th>
+                                <td class="align-middle py-1 px-2 text-gray-800 font-weight-bold">${esc(itemLabel)}</td>
+                            </tr>
+                            <tr>
+                                <th class="align-middle py-1 px-2" style="${thStyle}">Tgl / Shift / No Lot Produksi</th>
+                                <td class="align-middle py-1 px-2 text-primary font-weight-bold">${esc(prodDate)} <span class="text-muted font-weight-normal">|</span> Shift ${esc(prodShift)} <span class="text-muted font-weight-normal">|</span> Lot ${esc(prodLot)}</td>
+                            </tr>
+                            <tr>
+                                <th class="align-middle py-1 px-2" style="${thStyle}">Tgl / Shift QC / Meja</th>
+                                <td class="align-middle py-1 px-2 text-gray-800">${esc(qcDate)} <span class="text-muted">|</span> Shift ${esc(qcShift)} <span class="text-muted">|</span> Meja ${esc(lineNo)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-2">Pastikan Item Part dan Tgl/Shift/No Lot sudah sesuai Form Produksi.</div>`,
+                showCancelButton: true,
+                confirmButtonColor: '#4e73df',
+                cancelButtonColor: '#858796',
+                confirmButtonText: 'Ya, Data Sesuai',
+                cancelButtonText: 'Periksa Lagi'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    submitFormAjax();
                 }
             });
         });
@@ -983,12 +1042,12 @@ class CrossCutCreate {
         this.lockInputs(true);
         $('#checksheetForm')[0].reset();
         $('#previewBtn').hide();
-        
+
         // Kembalikan tombol Ambil Gambar ke semula
         $('#fileName').text('');
         $('#captureBtnText').html('<i class="fas fa-camera"></i> Buka Kamera / Pilih Foto');
         $('#captureBtn').removeClass('btn-warning').addClass('btn-primary');
-        
+
         // Kembalikan tombol Simpan Data ke semula
         $('#saveBtn').prop('disabled', true).html('<i class="fas fa-save fa-sm"></i> Simpan Data');
 

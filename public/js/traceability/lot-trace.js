@@ -199,8 +199,11 @@
             const tests = row.tests || [];
 
             tests.forEach(function (t) {
+                const trialBadge = row.is_trial
+                    ? ' <span class="badge badge-warning ml-1" style="font-size: 0.65rem;">Trial</span>'
+                    : '';
                 const table = kvTable([
-                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>'],
+                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>' + trialBadge],
                     ['Tgl Cek', escapeHtml(t.check_date)],
                     ['Hasil Uji', formatDurabilityDetailRows(t.detail)],
                     ['Judgment', judgmentBadge(t.judgment)]
@@ -331,12 +334,7 @@
     function fetchTraceability() {
         const $modal = $('#modalLotTraceability');
         const url = $modal.data('trace-url');
-        const canViewTrial = String($modal.data('can-view-trial')) === '1';
         if (!url) return;
-
-        if (!canViewTrial) {
-            state.scope = 'aktual';
-        }
 
         if (currentXhr && currentXhr.readyState !== 4) {
             currentXhr.abort();
@@ -385,15 +383,14 @@
         e.preventDefault();
         const $btn = $(this);
         const $modal = $('#modalLotTraceability');
-        const canViewTrial = String($modal.data('can-view-trial')) === '1';
-        const requestedScope = String($btn.data('scope') || 'aktual').trim();
+        const requestedScope = String($btn.data('scope') || 'auto').trim();
 
         state.date = String($btn.data('date') || '').trim();
         state.shift = String($btn.data('shift') || '').trim();
         state.lotNo = String($btn.data('lot') || '').trim();
         state.partName = String($btn.data('part-name') || '').trim();
         state.partNumber = String($btn.data('part-number') || '').trim();
-        state.scope = (canViewTrial && requestedScope === 'trial') ? 'trial' : 'aktual';
+        state.scope = requestedScope || 'auto';
 
         $('#tracePartName').text(state.partName || '-');
         $('#tracePartNumber').text(state.partNumber ? '(' + state.partNumber + ')' : '');
