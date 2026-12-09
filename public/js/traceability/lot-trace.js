@@ -36,9 +36,9 @@
 
     function judgmentBadge(judgment) {
         const val = String(judgment || '-').trim().toUpperCase();
-        if (val === 'OK') return '<span class="badge badge-success px-2 py-1" style="font-size: 0.7rem;">OK</span>';
-        if (val === 'NG') return '<span class="badge badge-danger px-2 py-1" style="font-size: 0.7rem;">NG</span>';
-        return '<span class="badge badge-secondary px-2 py-1" style="font-size: 0.7rem;">' + escapeHtml(val) + '</span>';
+        if (val === 'OK') return '<span class="text-success font-weight-bold">OK</span>';
+        if (val === 'NG') return '<span class="text-danger font-weight-bold">NG</span>';
+        return '<span class="text-muted font-weight-bold">' + escapeHtml(val) + '</span>';
     }
 
     function inlineDetailLink(url) {
@@ -50,16 +50,39 @@
         return '<div class="text-muted small text-center py-4">' + text + '</div>';
     }
 
-    // Tabel 2 kolom label : nilai, dengan link "Lihat Data" di pojok kanan bawah dalam tabel.
+    // Tabel 2 kolom label : nilai (mendukung baris splitRows 2 kolom menyatu dalam tabel yang sama),
+    // dengan link "Lihat Data" di pojok kanan bawah.
     function kvTable(pairs, detailUrl) {
+        const hasSplit = pairs.some(function (p) { return Array.isArray(p[1]); });
         const lastIdx = pairs.length - 1;
         const linkHtml = inlineDetailLink(detailUrl);
         const rowsHtml = pairs.map(function (p, i) {
-            const valHtml = (i === lastIdx && linkHtml)
-                ? '<div class="d-flex justify-content-between align-items-end"><div>' + p[1] + '</div>' + linkHtml + '</div>'
-                : p[1];
-            return '<tr><th class="align-middle py-1 px-2" style="' + LABEL_STYLE + '">' + p[0] + '</th>' +
-                '<td class="align-middle py-1 px-2 text-gray-800">' + valHtml + '</td></tr>';
+            const label = p[0];
+            const val = p[1];
+            const isLast = i === lastIdx;
+
+            if (Array.isArray(val)) {
+                return val.map(function (cols, rIdx) {
+                    const thHtml = rIdx === 0
+                        ? '<th class="align-middle py-1 px-2" rowspan="' + val.length + '" style="' + LABEL_STYLE + '">' + label + '</th>'
+                        : '';
+                    const isLastSubRow = isLast && rIdx === val.length - 1;
+                    const secondColHtml = (isLastSubRow && linkHtml)
+                        ? '<div class="d-flex justify-content-between align-items-center"><span>' + cols[1] + '</span>' + linkHtml + '</div>'
+                        : cols[1];
+                    return '<tr>' + thHtml +
+                        '<td class="align-middle py-1 px-2 text-gray-800">' + cols[0] + '</td>' +
+                        '<td class="align-middle py-1 px-2 text-gray-800">' + secondColHtml + '</td>' +
+                        '</tr>';
+                }).join('');
+            }
+
+            const colspanAttr = hasSplit ? ' colspan="2"' : '';
+            const valHtml = (isLast && linkHtml)
+                ? '<div class="d-flex justify-content-between align-items-end"><div>' + val + '</div>' + linkHtml + '</div>'
+                : val;
+            return '<tr><th class="align-middle py-1 px-2" style="' + LABEL_STYLE + '">' + label + '</th>' +
+                '<td' + colspanAttr + ' class="align-middle py-1 px-2 text-gray-800">' + valHtml + '</td></tr>';
         }).join('');
         return '<table class="table table-sm table-bordered mb-0" style="' + TABLE_STYLE + '"><tbody>' + rowsHtml + '</tbody></table>';
     }
@@ -68,21 +91,37 @@
         return '<div class="' + (idx > 0 ? 'mt-2' : '') + '">' + tableHtml + '</div>';
     }
 
-    function formatShiftCheck(dateStr, shiftStr, initialsStr, stage, totalStages) {
-        const d = escapeHtml(dateStr);
+    function formatShiftCheckRows(dateStr, shiftStr, operatorStr, stage, totalStages) {
         const s = String(shiftStr || '').trim();
-        const init = String(initialsStr || '').trim();
-        let meta = '';
-        if (s && s !== '-') {
-            meta = 'Shift ' + escapeHtml(s) + (init ? ' • ' + escapeHtml(init) : '');
-        } else if (init) {
-            meta = escapeHtml(init);
-        }
-        const metaHtml = meta ? ' <span class="text-muted">(' + meta + ')</span>' : '';
+        const op = String(operatorStr || '').trim();
         const stageHtml = (Number(totalStages) > 1 && Number(stage) > 0)
             ? ' <span class="font-weight-bold text-gray-700 ml-1">#' + escapeHtml(stage) + '</span>'
             : '';
-        return d + metaHtml + stageHtml;
+
+        return [
+            ['<span class="text-muted">Tanggal</span>', escapeHtml(dateStr) + stageHtml],
+            ['<span class="text-muted">Shift</span>', s && s !== '-' ? 'Shift ' + escapeHtml(s) : '-'],
+            ['<span class="text-muted">Inspector</span>', op ? escapeHtml(op) : '-']
+        ];
+    }
+
+    function formatDurabilityDetailRows(detailStr) {
+        const parts = String(detailStr || '').split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!parts.length) {
+            return [['-', '-']];
+        }
+        return parts.map(function (part) {
+            const colonIdx = part.indexOf(':');
+            if (colonIdx === -1) {
+                return [escapeHtml(part), '-'];
+            }
+            const k = part.slice(0, colonIdx).trim();
+            const v = part.slice(colonIdx + 1).trim();
+            return [
+                '<span class="text-muted">' + escapeHtml(k) + '</span>',
+                '<span class="font-weight-bold">' + escapeHtml(v || '-') + '</span>'
+            ];
+        });
     }
 
     function renderPlatingList(rows) {
@@ -111,23 +150,31 @@
         }
 
         const html = rows.map(function (row, idx) {
-            const qtyHtml =
-                '<strong>' + escapeHtml(row.total_qty) + '</strong>' +
-                ' <span class="text-muted">/</span> <strong class="text-success">' + escapeHtml(row.total_ok) + '</strong>' +
-                ' <span class="text-muted">/</span> <strong class="text-danger">' + escapeHtml(row.total_ng) + '</strong>';
+            const qtyRows = [
+                ['<span class="text-muted">Total</span>', '<strong>' + escapeHtml(row.total_qty) + ' pcs</strong>'],
+                ['<span class="text-muted">OK</span>', '<strong class="text-success">' + escapeHtml(row.total_ok) + ' pcs</strong>'],
+                ['<span class="text-muted">NG</span>', '<strong class="text-danger">' + escapeHtml(row.total_ng) + ' pcs</strong>']
+            ];
+
+            const partName = String(row.part_name || '').trim();
+            const partNo = String(row.part_number || '').trim();
+            const partHtml = '<strong>' + escapeHtml(partName || '-') + '</strong>' +
+                (partNo && partNo !== '-' ? '<br><small class="text-muted">' + escapeHtml(partNo) + '</small>' : '');
 
             const pairs = [
-                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift, row.operator_initials, row.stage, row.total_stages || rows.length)],
-                ['Qty (Total / OK / NG)', qtyHtml],
-                ['Judgment', judgmentBadge(row.judgment)]
+                ['Part Name / Part No', partHtml],
+                ['Tgl / Shift Check', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials, row.stage, row.total_stages || rows.length)],
+                ['Qty (Total / OK / NG)', qtyRows]
             ];
 
             if (Array.isArray(row.defects) && row.defects.length > 0) {
-                const defectsHtml = row.defects.map(function (d) {
-                    return '<div class="text-danger font-weight-bold">' +
-                        escapeHtml(d.type || d.name || '-') + ' ' + escapeHtml(d.qty ?? 0) + ' pcs</div>';
-                }).join('');
-                pairs.push(['Defects', defectsHtml]);
+                const defectRows = row.defects.map(function (d) {
+                    return [
+                        '<span class="text-danger font-weight-bold">' + escapeHtml(d.type || d.name || '-') + '</span>',
+                        '<span class="text-danger font-weight-bold">' + escapeHtml(d.qty ?? 0) + ' pcs</span>'
+                    ];
+                });
+                pairs.push(['Defects', defectRows]);
             }
 
             const nextProses = String(row.next_proses || '').trim();
@@ -155,7 +202,7 @@
                 const table = kvTable([
                     ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>'],
                     ['Tgl Cek', escapeHtml(t.check_date)],
-                    ['Hasil Uji', escapeHtml(t.detail)],
+                    ['Hasil Uji', formatDurabilityDetailRows(t.detail)],
                     ['Judgment', judgmentBadge(t.judgment)]
                 ], t.detail_url);
 
@@ -173,9 +220,14 @@
         }
 
         const html = rows.map(function (row, idx) {
+            const chemicalRows = [
+                ['<span class="text-muted">Catalyst</span>', '<strong>' + escapeHtml(row.catalyst) + '</strong>'],
+                ['<span class="text-muted">Copper</span>', '<strong>' + escapeHtml(row.copper) + '</strong>']
+            ];
+
             const table = kvTable([
-                ['Tgl / Shift Check', formatShiftCheck(row.check_date, row.qc_shift)],
-                ['Catalyst / Copper', escapeHtml(row.catalyst) + ' / ' + escapeHtml(row.copper)],
+                ['Tgl / Shift Check', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials)],
+                ['Catalyst / Copper', chemicalRows],
                 ['Judgment', judgmentBadge(row.judgment)]
             ], row.detail_url);
 
@@ -187,11 +239,19 @@
 
     function jumpTraceLink(dateIso, shift, lotNo, label) {
         if (!dateIso || !shift || !lotNo) return '';
-        return '<button type="button" class="btn btn-link btn-sm p-0 font-weight-bold text-primary btn-jump-trace-lot ml-2" ' +
+        return '<button type="button" class="text-dark font-weight-bold text-nowrap btn-jump-trace-lot ml-3" ' +
             'data-date="' + escapeHtml(dateIso) + '" ' +
             'data-shift="' + escapeHtml(shift) + '" ' +
             'data-lot="' + escapeHtml(lotNo) + '" ' +
-            'style="font-size: 0.72rem; text-decoration: underline;">' + escapeHtml(label) + '</button>';
+            'style="background: none; border: 0; padding: 0; font-size: 0.72rem; text-decoration: underline; cursor: pointer;">' + escapeHtml(label) + '</button>';
+    }
+
+    function formatPlatingDateShiftRows(dateStr, shiftStr) {
+        const s = String(shiftStr || '').trim();
+        return [
+            ['<span class="text-muted">Tanggal</span>', escapeHtml(dateStr || '-')],
+            ['<span class="text-muted">Shift</span>', s && s !== '-' ? 'Shift ' + escapeHtml(s) : '-']
+        ];
     }
 
     function renderUpstreamBalances(rows) {
@@ -210,12 +270,13 @@
             '</div>';
 
         const html = rows.map(function (row, idx) {
-            const lotHtml = '<strong>' + escapeHtml(row.source_no_lot) + '</strong>' +
-                jumpTraceLink(row.source_plating_date_iso, row.source_plating_shift, row.source_no_lot, 'Trace Lot Asal');
+            const traceBtn = jumpTraceLink(row.source_plating_date_iso, row.source_plating_shift, row.source_no_lot, 'Trace Lot Asal');
+            const lotHtml = '<div class="d-flex justify-content-between align-items-center">' +
+                '<strong>' + escapeHtml(row.source_no_lot) + '</strong>' + traceBtn + '</div>';
 
             const pairs = [
                 ['No Lot Asal', lotHtml],
-                ['Tgl / Shift Plating', escapeHtml(row.source_plating_date) + ' (Shift ' + escapeHtml(row.source_plating_shift) + ')'],
+                ['Tgl / Shift Plating', formatPlatingDateShiftRows(row.source_plating_date, row.source_plating_shift)],
                 ['Qty Digabungkan', '<strong class="text-primary">+' + escapeHtml(row.qty_used) + ' pcs</strong>']
             ];
 
@@ -249,11 +310,12 @@
                 blocks.push(emptyState('Balance Part ini belum digabungkan ke Lot Baru.'));
             } else {
                 usages.forEach(function (u, idx) {
-                    const targetLotHtml = '<strong>' + escapeHtml(u.target_no_lot) + '</strong>' +
-                        jumpTraceLink(u.target_plating_date_iso, u.target_plating_shift, u.target_no_lot, 'Trace Lot Baru');
+                    const traceBtn = jumpTraceLink(u.target_plating_date_iso, u.target_plating_shift, u.target_no_lot, 'Trace Lot Baru');
+                    const targetLotHtml = '<div class="d-flex justify-content-between align-items-center">' +
+                        '<strong>' + escapeHtml(u.target_no_lot) + '</strong>' + traceBtn + '</div>';
                     const table = kvTable([
                         ['Lot Baru Pemakai', targetLotHtml],
-                        ['Tgl / Shift Plating', escapeHtml(u.target_plating_date) + ' (Shift ' + escapeHtml(u.target_plating_shift) + ')'],
+                        ['Tgl / Shift Plating', formatPlatingDateShiftRows(u.target_plating_date, u.target_plating_shift)],
                         ['Qty Terpakai', '<strong class="text-success">' + escapeHtml(u.qty_used) + ' pcs</strong>'],
                         ['Judgment Lot Baru', judgmentBadge(u.judgment)]
                     ], u.detail_url);

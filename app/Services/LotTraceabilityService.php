@@ -9,6 +9,7 @@ use App\Models\Plant;
 use App\Models\PlatingBalanceUsage;
 use App\Models\PlatingChecksheet;
 use App\Models\PlatingPartBalance;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -361,16 +362,6 @@ class LotTraceabilityService
             ->get()
             ->values();
 
-        $canOpenPlating = $this->canAccessPlatingMenu($user);
-        $canOpenCrossCut = $this->canAccessCrossCutMenu($user);
-        $canOpenDurabilityAktual = $this->canAccessDurabilityMenu($user, false);
-        $canOpenDurabilityTrial = $this->canAccessDurabilityMenu($user, true);
-
-        $totalPlatingStages = $rawPlating->count();
-        $platingChecksheets = $rawPlating
-            ->map(fn (PlatingChecksheet $row, int $idx) => $this->formatPlatingRow($row, $canOpenPlating, $idx + 1, $totalPlatingStages))
-            ->values();
-
         // SARGable query pada composite index idx_cross_cut_lot_trace (no_lot, production_shift, production_datetime)
         $rawCrossCut = CrossCutChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
@@ -383,8 +374,26 @@ class LotTraceabilityService
             ->get()
             ->values();
 
+        $canOpenPlating = $this->canAccessPlatingMenu($user);
+        $canOpenCrossCut = $this->canAccessCrossCutMenu($user);
+        $canOpenDurabilityAktual = $this->canAccessDurabilityMenu($user, false);
+        $canOpenDurabilityTrial = $this->canAccessDurabilityMenu($user, true);
+
+        $operatorNameMap = $this->resolveOperatorNameMap(
+            array_merge(
+                $rawPlating->pluck('operator_initials')->all(),
+                $rawCrossCut->pluck('operator_initials')->all()
+            ),
+            $karawangPlantId
+        );
+
+        $totalPlatingStages = $rawPlating->count();
+        $platingChecksheets = $rawPlating
+            ->map(fn (PlatingChecksheet $row, int $idx) => $this->formatPlatingRow($row, $canOpenPlating, $idx + 1, $totalPlatingStages, $operatorNameMap))
+            ->values();
+
         $crossCutChecksheets = $rawCrossCut
-            ->map(fn (CrossCutChecksheet $row) => $this->formatCrossCutRow($row, $canOpenCrossCut))
+            ->map(fn (CrossCutChecksheet $row) => $this->formatCrossCutRow($row, $canOpenCrossCut, $operatorNameMap))
             ->values();
 
         // SARGable query pada composite index idx_durability_lot_trace (production_date, shift, lot_no)
@@ -826,19 +835,81 @@ class LotTraceabilityService
         });
     }
 
+    /**
+     * Batch-resolve nama lengkap user dari daftar inisial operator dalam 1 query.
+     *
+     * @param array<int, string|null> $initialsList
+     * @return array<string, string> Map [UPPER(INITIALS) => Full Name]
+     */
+    private function resolveOperatorNameMap(array $initialsList, ?string $plantId): array
+    {
+        $normalized = [];
+        foreach ($initialsList as $raw) {
+            $clean = strtoupper(trim((string) ($raw ?? '')));
+            if ($clean !== '') {
+                $normalized[$clean] = true;
+            }
+        }
+
+        if (empty($normalized)) {
+            return [];
+        }
+
+        $keys = array_keys($normalized);
+        $users = User::query()
+            ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+            ->whereNotNull('initials')
+            ->where('initials', '!=', '')
+            ->whereIn(DB::raw('UPPER(TRIM(initials))'), $keys)
+            ->orderByDesc('is_active')
+            ->orderBy('id')
+            ->get(['name', 'initials']);
+
+        $map = [];
+        foreach ($users as $u) {
+            $k = strtoupper(trim((string) $u->initials));
+            if ($k !== '' && !isset($map[$k]) && filled($u->name)) {
+                $map[$k] = trim((string) $u->name);
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Resolve pasangan [initials, full_name] untuk tampilan checksheet.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function resolveOperatorDisplay(?string $rawInitials, array $operatorNameMap): array
+    {
+        $initials = strtoupper(trim((string) ($rawInitials ?? '')));
+        $operatorName = ($initials !== '' && isset($operatorNameMap[$initials]))
+            ? $operatorNameMap[$initials]
+            : $initials;
+
+        return [$initials, $operatorName];
+    }
+
     private function formatPlatingRow(
         PlatingChecksheet $row,
         bool $canOpenMenu = true,
         int $stage = 1,
-        int $totalStages = 1
+        int $totalStages = 1,
+        array $operatorNameMap = []
     ): array {
+        [$initials, $operatorName] = $this->resolveOperatorDisplay($row->operator_initials, $operatorNameMap);
+
         return [
             'id' => $row->id,
             'stage' => $stage,
             'total_stages' => $totalStages,
+            'part_name' => $row->item?->name ?? '-',
+            'part_number' => $row->item?->part_number ?? '-',
             'check_date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : '-',
             'qc_shift' => $row->shift ?? '-',
-            'operator_initials' => strtoupper(trim((string) ($row->operator_initials ?? ''))),
+            'operator_initials' => $initials,
+            'operator_name' => $operatorName,
             'total_qty' => (int) ($row->total_qty ?? 0),
             'total_ok' => (int) ($row->total_ok ?? 0),
             'total_ng' => (int) ($row->total_ng ?? 0),
@@ -849,12 +920,19 @@ class LotTraceabilityService
         ];
     }
 
-    private function formatCrossCutRow(CrossCutChecksheet $row, bool $canOpenMenu = true): array
-    {
+    private function formatCrossCutRow(
+        CrossCutChecksheet $row,
+        bool $canOpenMenu = true,
+        array $operatorNameMap = []
+    ): array {
+        [$initials, $operatorName] = $this->resolveOperatorDisplay($row->operator_initials, $operatorNameMap);
+
         return [
             'id' => $row->id,
             'check_date' => $row->qc_datetime ? Carbon::parse($row->qc_datetime)->format('d/m/Y') : '-',
             'qc_shift' => $row->qc_shift ?? '-',
+            'operator_initials' => $initials,
+            'operator_name' => $operatorName,
             'judgment' => $row->position_remark_judgment ?? '-',
             'catalyst' => $row->chemical_catalyst ?? '-',
             'copper' => $row->chemical_abu ?? '-',
