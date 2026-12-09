@@ -617,6 +617,14 @@
             $manualPanel.addClass('d-none');
         });
 
+        $('#manualBalanceNoLot').on('input', function () {
+            const raw = String($(this).val() || '');
+            const cleaned = raw.replace(/\D+/g, '').replace(/^0+(?=\d)/, '');
+            if (raw !== cleaned) {
+                $(this).val(cleaned);
+            }
+        });
+
         $manualForm.on('submit', function (e) {
             e.preventDefault();
             if (!cfg.storeUrl) return;

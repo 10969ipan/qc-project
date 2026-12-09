@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Helpers\ChecksheetHelper;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCrossCutChecksheetRequest extends FormRequest
@@ -24,6 +25,13 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
             $mergeData['qc_datetime'] = $this->qc_date . ' ' . $now->format('H:i:s');
         }
 
+        if ($this->has('no_lot')) {
+            $rawLot = trim((string) $this->no_lot);
+            $mergeData['no_lot'] = ($rawLot === '' || $rawLot === '-')
+                ? null
+                : ChecksheetHelper::normalizeLotNumber($rawLot);
+        }
+
         if (!empty($mergeData)) {
             $this->merge($mergeData);
         }
@@ -34,7 +42,7 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
         return [
             'item_id' => 'required|exists:items,id',
             'production_shift' => 'required|string|max:255',
-            'no_lot' => 'nullable|string|max:100',
+            'no_lot' => 'nullable|string|max:100|regex:/^\d+$/',
             'qc_shift' => 'required|string|max:255',
             'production_datetime' => 'required|date',
             'qc_datetime' => 'required|date',
@@ -74,7 +82,7 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
 
             $exists = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
-                ->where('no_lot', $noLot)
+                ->whereIn('no_lot', ChecksheetHelper::lotNumberVariants($noLot))
                 ->where('production_shift', $prodShift)
                 ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
@@ -87,5 +95,12 @@ class UpdateCrossCutChecksheetRequest extends FormRequest
                 );
             }
         });
+    }
+
+    public function messages(): array
+    {
+        return [
+            'no_lot.regex' => 'No Lot wajib berupa angka saja (tanpa titik, spasi, atau huruf).',
+        ];
     }
 }

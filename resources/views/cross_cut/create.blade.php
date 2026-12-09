@@ -194,7 +194,7 @@
                                             </select>
                                         </div>
                                         <input type="text" class="form-control form-control-sm mt-1" name="no_lot" id="productionNoLotInput"
-                                            placeholder="No Lot Produksi..." autocomplete="off"
+                                            placeholder="No Lot Produksi..." inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                                             data-check-lot-url="{{ route('cross_cut.check_lot_conflict') }}"
                                             data-module-label="Cross Cut" required>
                                     </div>

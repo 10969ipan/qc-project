@@ -28,7 +28,7 @@ class StorePlatingBalanceRequest extends FormRequest
     {
         $this->merge([
             'plating_shift' => trim((string) ($this->input('plating_shift') ?? '')),
-            'no_lot' => trim((string) ($this->input('no_lot') ?? '')),
+            'no_lot' => \App\Helpers\ChecksheetHelper::normalizeLotNumber((string) ($this->input('no_lot') ?? '')) ?? '',
             'remarks' => $this->input('remarks') !== null ? trim((string) $this->input('remarks')) : null,
         ]);
     }

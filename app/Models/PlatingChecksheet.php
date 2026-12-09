@@ -115,7 +115,7 @@ class PlatingChecksheet extends Model
             ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
             ->where('plating_date', $normDate)
             ->where('plating_shift', $platingShift)
-            ->where('no_lot', $noLot)
+            ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
             ->where('item_id', '!=', $itemId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->first(['id', 'item_id']);

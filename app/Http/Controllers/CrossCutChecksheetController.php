@@ -365,7 +365,7 @@ class CrossCutChecksheetController extends Controller
         $itemId = $request->input('item_id');
         $rawDate = $request->input('plating_date', $request->input('production_date'));
         $prodShift = trim((string) $request->input('plating_shift', $request->input('production_shift', '')));
-        $noLot = trim((string) $request->input('no_lot', ''));
+        $noLot = \App\Helpers\ChecksheetHelper::normalizeLotNumber((string) $request->input('no_lot', '')) ?? '';
         $ignoreId = $request->input('ignore_id');
 
         if (!$itemId || !$rawDate || $prodShift === '' || $noLot === '') {
@@ -380,11 +380,13 @@ class CrossCutChecksheetController extends Controller
 
         $karawangPlantId = \App\Models\Plant::resolveId('karawang');
 
+        $lotVariants = \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot);
+
         // 1. Part SAMA -> duplikat terlarang (hanya boleh 1 data)
         $samePartRow = CrossCutChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
-            ->where('no_lot', $noLot)
+            ->whereIn('no_lot', $lotVariants)
             ->where('production_shift', $prodShift)
             ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
             ->where('item_id', $itemId)
@@ -405,7 +407,7 @@ class CrossCutChecksheetController extends Controller
         $existing = CrossCutChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
-            ->where('no_lot', $noLot)
+            ->whereIn('no_lot', $lotVariants)
             ->where('production_shift', $prodShift)
             ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
             ->where('item_id', '!=', $itemId)

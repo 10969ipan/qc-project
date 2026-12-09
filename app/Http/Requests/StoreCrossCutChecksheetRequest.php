@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Helpers\ChecksheetHelper;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCrossCutChecksheetRequest extends FormRequest
@@ -18,7 +19,7 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             'date' => $this->qc_date ?? now()->toDateString(),
             'production_datetime' => $this->production_date ? $this->production_date . ' ' . $now->format('H:i:s') : null,
             'qc_datetime' => $this->qc_date ? $this->qc_date . ' ' . $now->format('H:i:s') : null,
-            'no_lot' => $this->filled('no_lot') ? trim((string) $this->no_lot) : null,
+            'no_lot' => ChecksheetHelper::normalizeLotNumber($this->no_lot),
         ]);
     }
 
@@ -28,7 +29,7 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             'item_id' => 'required|exists:items,id',
             'plant' => 'required',
             'production_shift' => 'required|string|max:255',
-            'no_lot' => 'required|string|max:100',
+            'no_lot' => 'required|string|max:100|regex:/^\d+$/',
             'qc_shift' => 'required|string|max:255',
             'production_datetime' => 'required|date',
             'qc_datetime' => 'required|date',
@@ -69,7 +70,7 @@ class StoreCrossCutChecksheetRequest extends FormRequest
             $existing = \App\Models\CrossCutChecksheet::withoutGlobalScope('plant')
                 ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
-                ->where('no_lot', $noLot)
+                ->whereIn('no_lot', ChecksheetHelper::lotNumberVariants($noLot))
                 ->where('production_shift', $prodShift)
                 ->whereBetween('production_datetime', ["{$prodDate} 00:00:00", "{$prodDate} 23:59:59"])
                 ->first(['id', 'item_id', 'qc_datetime', 'qc_shift', 'operator_initials', 'line']);
@@ -86,5 +87,13 @@ class StoreCrossCutChecksheetRequest extends FormRequest
                 );
             }
         });
+    }
+
+    public function messages(): array
+    {
+        return [
+            'no_lot.required' => 'No Lot wajib diisi.',
+            'no_lot.regex' => 'No Lot wajib berupa angka saja (tanpa titik, spasi, atau huruf).',
+        ];
     }
 }

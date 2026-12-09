@@ -15,6 +15,16 @@ class UpdatePlatingChecksheetRequest extends FormRequest
         return auth()->check() && !in_array(auth()->user()->role, ['manager', 'asst_manager']);
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('no_lot')) {
+            $isTrueScan = $this->boolean('is_scanned') && filled($this->qrcode);
+            $this->merge([
+                'no_lot' => $isTrueScan ? null : \App\Helpers\ChecksheetHelper::normalizeLotNumber($this->no_lot),
+            ]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -109,7 +119,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
                     && (string) $currentRow->item_id === (string) $itemId
                     && ($currentRow->plating_date ? $currentRow->plating_date->format('Y-m-d') : '') === $normDate
                     && trim((string) $currentRow->plating_shift) === $platingShift
-                    && trim((string) $currentRow->no_lot) === $noLot
+                    && (\App\Helpers\ChecksheetHelper::normalizeLotNumber($currentRow->no_lot) ?? '') === $noLot
                 ) {
                     // Mengedit data pada baris lot yang sama (termasuk lot multi-tahap) tetap diizinkan
                     return;
@@ -121,7 +131,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
                 ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)
-                ->where('no_lot', $noLot)
+                ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists();
 

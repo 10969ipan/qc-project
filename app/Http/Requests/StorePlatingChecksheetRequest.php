@@ -30,9 +30,11 @@ class StorePlatingChecksheetRequest extends FormRequest
         $cleanQr = !empty($this->qrcode) ? trim((string) $this->qrcode) : null;
         // Mode Scan QR hanya sah apabila flag is_scanned aktif DAN string qrcode benar-benar terisi
         $isTrueScan = $this->boolean('is_scanned') && $cleanQr !== null && $cleanQr !== '';
-        $hasNoLot = filled(trim((string) $this->no_lot));
+        $normNoLot = $isTrueScan ? null : \App\Helpers\ChecksheetHelper::normalizeLotNumber($this->no_lot);
+        $hasNoLot = filled($normNoLot);
 
         $this->merge([
+            'no_lot' => $normNoLot,
             'unique_code_id' => !empty($this->unique_code_id) ? $this->unique_code_id : null,
             'qrcode' => $cleanQr,
             'is_scanned' => $isTrueScan ? 1 : 0,
@@ -144,7 +146,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                 ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)
-                ->where('no_lot', $noLot)
+                ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
                 ->orderBy('id', 'asc')
                 ->get(['id', 'date', 'shift', 'operator_initials']);
 

@@ -391,13 +391,25 @@
             }
         }
 
+        function sanitizeLotInput() {
+            const raw = String(lotInput.value || '');
+            const cleaned = raw.replace(/\D+/g, '').replace(/^0+(?=\d)/, '');
+            if (raw !== cleaned) {
+                lotInput.value = cleaned;
+            }
+        }
+
         const debouncedCheck = debounce(runCheck, 300);
 
         lotInput.addEventListener('input', function () {
+            sanitizeLotInput();
             invalidatePendingState();
             debouncedCheck();
         });
-        lotInput.addEventListener('change', runCheck);
+        lotInput.addEventListener('change', function () {
+            sanitizeLotInput();
+            runCheck();
+        });
 
         const itemEl = form ? form.querySelector(selectors.item) : document.querySelector(selectors.item);
         const dateEl = form ? form.querySelector(selectors.date) : document.querySelector(selectors.date);

@@ -597,7 +597,7 @@ class PlatingChecksheetController extends Controller
         $itemId = $request->input('item_id');
         $platingDate = $request->input('plating_date');
         $platingShift = trim((string) $request->input('plating_shift', ''));
-        $noLot = trim((string) $request->input('no_lot', ''));
+        $noLot = \App\Helpers\ChecksheetHelper::normalizeLotNumber((string) $request->input('no_lot', '')) ?? '';
         $ignoreId = $request->input('ignore_id');
 
         if (!$itemId || !$platingDate || $platingShift === '' || $noLot === '') {
@@ -620,7 +620,7 @@ class PlatingChecksheetController extends Controller
                 && (string) $currentRow->item_id === (string) $itemId
                 && ($currentRow->plating_date ? $currentRow->plating_date->format('Y-m-d') : '') === $normDate
                 && trim((string) $currentRow->plating_shift) === $platingShift
-                && trim((string) $currentRow->no_lot) === $noLot
+                && (\App\Helpers\ChecksheetHelper::normalizeLotNumber($currentRow->no_lot) ?? '') === $noLot
             ) {
                 return response()->json(['conflict' => false, 'duplicate_same_part' => false]);
             }
@@ -632,7 +632,7 @@ class PlatingChecksheetController extends Controller
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
             ->where('plating_date', $normDate)
             ->where('plating_shift', $platingShift)
-            ->where('no_lot', $noLot)
+            ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
             ->where('item_id', $itemId)
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->orderBy('id', 'asc')
