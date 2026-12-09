@@ -124,6 +124,13 @@
         });
     }
 
+    function formatPartIdentityHtml(partName, partNumber) {
+        const name = String(partName || '').trim();
+        const no = String(partNumber || '').trim();
+        return '<strong>' + escapeHtml(name || '-') + '</strong>' +
+            (no && no !== '-' ? '<br><small class="text-muted">' + escapeHtml(no) + '</small>' : '');
+    }
+
     function renderPlatingList(rows) {
         if (!rows.length) {
             $('#tracePlatingList').html(emptyState('Belum ada data Checksheet Plating yang cocok untuk lot ini.'));
@@ -156,10 +163,7 @@
                 ['<span class="text-muted">NG</span>', '<strong class="text-danger">' + escapeHtml(row.total_ng) + ' pcs</strong>']
             ];
 
-            const partName = String(row.part_name || '').trim();
-            const partNo = String(row.part_number || '').trim();
-            const partHtml = '<strong>' + escapeHtml(partName || '-') + '</strong>' +
-                (partNo && partNo !== '-' ? '<br><small class="text-muted">' + escapeHtml(partNo) + '</small>' : '');
+            const partHtml = formatPartIdentityHtml(row.part_name, row.part_number);
 
             const pairs = [
                 ['Part Name / Part No', partHtml],
@@ -203,6 +207,7 @@
                     ? ' <span class="badge badge-warning ml-1" style="font-size: 0.65rem;">Trial</span>'
                     : '';
                 const table = kvTable([
+                    ['Part Name / Part No', formatPartIdentityHtml(row.part_name, row.part_number)],
                     ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>' + trialBadge],
                     ['Tgl Cek', escapeHtml(t.check_date)],
                     ['Hasil Uji', formatDurabilityDetailRows(t.detail)],
@@ -229,6 +234,7 @@
             ];
 
             const table = kvTable([
+                ['Part Name / Part No', formatPartIdentityHtml(row.part_name, row.part_number)],
                 ['Tgl / Shift Check', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials)],
                 ['Catalyst / Copper', chemicalRows],
                 ['Judgment', judgmentBadge(row.judgment)]

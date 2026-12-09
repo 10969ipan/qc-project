@@ -960,6 +960,8 @@ class LotTraceabilityService
 
         return [
             'id' => $row->id,
+            'part_name' => $row->item?->name ?? '-',
+            'part_number' => $row->item?->part_number ?? '-',
             'check_date' => $row->qc_datetime ? Carbon::parse($row->qc_datetime)->format('d/m/Y') : '-',
             'qc_shift' => $row->qc_shift ?? '-',
             'operator_initials' => $initials,
@@ -1050,6 +1052,8 @@ class LotTraceabilityService
 
         return [
             'id' => $row->id,
+            'part_name' => $row->standard?->part_name ?? '-',
+            'part_number' => $row->standard?->part_number ?? '-',
             'is_trial' => (bool) $row->is_trial,
             'tests' => $tests,
         ];
