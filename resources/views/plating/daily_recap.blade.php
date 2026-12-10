@@ -70,6 +70,17 @@
         .dataTables_filter, .dataTables_length, .dataTables_info, .dataTables_paginate, .dataTables_wrapper .row:first-child, .dataTables_wrapper .row:last-child {
             display: none !important;
         }
+        html, body, #wrapper, #content-wrapper, #content {
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        .table-responsive {
+            max-height: none !important;
+            height: auto !important;
+            overflow: visible !important;
+            box-shadow: none !important;
+        }
         #content-wrapper {
             margin: 0 !important;
             padding: 0 !important;
@@ -101,6 +112,13 @@
             width: 100% !important;
             border-collapse: collapse !important;
             table-layout: auto !important;
+        }
+        #recapTable thead, #performanceTable thead, #ngRecapTable thead {
+            display: table-header-group;
+        }
+        #recapTable tr, #performanceTable tr, #ngRecapTable tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
         #recapTable thead th, #performanceTable thead th, #ngRecapTable thead th {
             border: 1px solid #000 !important;
@@ -434,7 +452,7 @@
                                     <td class="text-center font-weight text-danger align-middle" data-ng="{{ (int)$defect->defect_qty }}">
                                         {{ number_format($defect->defect_qty) }} pcs
                                     </td>
-                                    <td class="text-center font-weight-bold text-danger align-middle">
+                                    <td class="text-center font-weight-bold text-danger align-middle" data-pct="{{ number_format((float)$defect->percentage, 2, '.', '') }}">
                                         <span class="badge badge-danger px-2 py-1" style="font-size: 0.75rem;">
                                             {{ number_format($defect->percentage, 2) }}%
                                         </span>
@@ -576,27 +594,18 @@
                     // 3. TOTAL NG hanya muncul jika pengguna melakukan pencarian
                     if (searchTerm.length > 0) {
                         var totalNg = 0;
-                        var uniqueCheckedMap = {};
+                        var totalPct = 0;
 
                         api.rows({ filter: 'applied' }).nodes().each(function(row) {
                             var $r = $(row);
-                            var itemId = $r.attr('data-item-id');
                             var ngVal = parseInt($r.find('td[data-ng]').data('ng')) || 0;
-                            var checkedVal = parseInt($r.find('td[data-checked]').data('checked')) || 0;
+                            var pctVal = parseFloat($r.find('td[data-pct]').data('pct')) || 0;
 
                             totalNg += ngVal;
-                            // Catat checkedVal per item agar tidak terduplikasi saat menjumlahkan total checked
-                            if (itemId && !(itemId in uniqueCheckedMap)) {
-                                uniqueCheckedMap[itemId] = checkedVal;
-                            }
+                            totalPct += pctVal;
                         });
 
-                        var totalChecked = 0;
-                        for (var k in uniqueCheckedMap) {
-                            totalChecked += uniqueCheckedMap[k];
-                        }
-
-                        var pct = totalChecked > 0 ? ((totalNg / totalChecked) * 100).toFixed(2) : '0.00';
+                        var pct = totalPct.toFixed(2);
 
                         $('#ngFooterLabel').html('Total NG Search: <strong>' + $('<div>').text(searchTerm).html() + '</strong>');
                         $('#ngFooterQty').text(new Intl.NumberFormat().format(totalNg) + ' pcs');
