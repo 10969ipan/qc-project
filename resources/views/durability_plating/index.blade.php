@@ -965,7 +965,7 @@
             initComplete: function(settings, json) {
                 $('#tableLoader').hide();
                 $('#tableContainer').show();
-                table.columns.adjust();
+                this.api().columns.adjust();
             }
         });
 
