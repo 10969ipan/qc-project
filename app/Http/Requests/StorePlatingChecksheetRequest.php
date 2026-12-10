@@ -113,6 +113,7 @@ class StorePlatingChecksheetRequest extends FormRequest
             'is_scanned' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
+            'same_operator_reason' => 'nullable|string|max:255',
             'qty_leftover_out' => 'nullable|integer|min:0|max:1000000',
             'balance_usages' => 'nullable|array',
             'balance_usages.*.balance_id' => 'required|integer|distinct',
@@ -216,11 +217,24 @@ class StorePlatingChecksheetRequest extends FormRequest
             });
 
             if ($sameInspectorAndShift) {
-                $validator->errors()->add(
-                    'operator_initials',
-                    "Inspector dengan Inisial ({$incomingInitials}) dan Shift {$incomingQcShift} pada tanggal yang sama tidak dapat melanjutkan data lot ini. Silakan informasikan kembali ke Leader / Karu QC masing-masing."
-                );
-                return;
+                $reason = trim((string) $this->input('same_operator_reason', ''));
+                $currentRemarks = trim((string) $this->input('remarks', ''));
+                $effectiveReason = $reason !== '' ? $reason : $currentRemarks;
+
+                if (mb_strlen($effectiveReason) < 3) {
+                    $validator->errors()->add(
+                        'remarks',
+                        "Data lot ini sudah pernah diinput oleh Inisial ({$incomingInitials}) pada Shift {$incomingQcShift} di tanggal yang sama. Harap isi alasan pada kolom Keterangan (minimal 3 karakter)."
+                    );
+                    return;
+                }
+
+                if ($reason !== '' && !str_contains($currentRemarks, $reason)) {
+                    $tag = "[Continue Lot: {$reason}]";
+                    $this->merge([
+                        'remarks' => $currentRemarks !== '' ? "{$currentRemarks}\n{$tag}" : $tag,
+                    ]);
+                }
             }
 
             // Selalu tautkan ke baris induk (Tahap 1) agar rantai tahap rapi

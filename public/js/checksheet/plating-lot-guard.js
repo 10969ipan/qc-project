@@ -23,19 +23,42 @@
             .replace(/'/g, '&#039;');
     }
 
-    function showLeaderAlert(initials, shift) {
+    function promptSameOperatorReason(initials, shift, onConfirmed) {
         const msg = 'Data lot ini sudah pernah diinput dengan Inisial (' + initials + ') dan Shift ' + shift +
-            ' pada tanggal yang sama. Anda tidak dapat melanjutkan data lot ini sendiri — silakan informasikan kembali ke Leader / Karu QC masing-masing.';
+            ' pada tanggal yang sama. Jika tetap ingin melanjutkan, wajib isi alasan (akan tampil di Keterangan).';
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                icon: 'warning',
-                title: 'Tidak Dapat Melanjutkan Lot',
+                icon: 'info',
+                title: 'Alasan Lanjutkan Lot',
                 text: msg,
-                confirmButtonText: 'Mengerti',
-                confirmButtonColor: '#e74a3b'
+                input: 'text',
+                inputLabel: 'Alasan Melanjutkan Lot (Wajib)',
+                inputPlaceholder: 'Contoh: Keranjang terpisah, part susulan, sambung check...',
+                inputAttributes: {
+                    maxlength: 255,
+                    autocomplete: 'off'
+                },
+                inputValidator: function (value) {
+                    if (String(value || '').trim().length < 3) {
+                        return 'Alasan wajib diisi minimal 3 karakter.';
+                    }
+                    return null;
+                },
+                showCancelButton: true,
+                confirmButtonColor: '#4e73df',
+                cancelButtonColor: '#858796',
+                confirmButtonText: 'Lanjutkan Lot',
+                cancelButtonText: 'Batal'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    onConfirmed(String(result.value || '').trim());
+                }
             });
         } else {
-            window.alert(msg);
+            const val = window.prompt(msg + '\n\nMasukkan alasan (min. 3 karakter):');
+            if (val !== null && val.trim().length >= 3) {
+                onConfirmed(val.trim());
+            }
         }
     }
 
@@ -87,6 +110,41 @@
             confirmSharedLotInput.name = 'confirm_shared_lot';
             confirmSharedLotInput.value = '0';
             form.appendChild(confirmSharedLotInput);
+        }
+
+        let sameOpReasonInput = form ? form.querySelector('input[name="same_operator_reason"]') : null;
+        if (form && !sameOpReasonInput) {
+            sameOpReasonInput = document.createElement('input');
+            sameOpReasonInput.type = 'hidden';
+            sameOpReasonInput.name = 'same_operator_reason';
+            sameOpReasonInput.value = '';
+            form.appendChild(sameOpReasonInput);
+        }
+
+        function setSameOperatorReason(reason) {
+            const clean = String(reason || '').trim();
+            if (sameOpReasonInput) {
+                sameOpReasonInput.value = clean;
+            }
+            if (!form) return;
+            const remarksEl = form.querySelector('textarea[name="remarks"], input[name="remarks"]');
+            if (!remarksEl) return;
+
+            const current = String(remarksEl.value || '').replace(/\n?\[Continue Lot:[^\]]*\]/g, '').trim();
+            if (clean === '') {
+                remarksEl.value = current;
+                return;
+            }
+            const tag = '[Continue Lot: ' + clean + ']';
+            remarksEl.value = current ? (current + '\n' + tag) : tag;
+        }
+
+        function hasSameOperatorReason() {
+            const hiddenVal = sameOpReasonInput ? String(sameOpReasonInput.value || '').trim() : '';
+            if (hiddenVal.length >= 3) return true;
+            if (!form) return false;
+            const remarksEl = form.querySelector('textarea[name="remarks"], input[name="remarks"]');
+            return Boolean(remarksEl && String(remarksEl.value || '').trim().length >= 3);
         }
 
         function setConfirmSharedLot(enabled) {
@@ -179,16 +237,23 @@
             if (!form || !continuedInput || !ctx || !ctx.lot_template) return;
 
             const sameMatch = findSameOperatorShiftMatch(ctx);
-            if (sameMatch) {
-                showLeaderAlert(sameMatch.initials, sameMatch.shift);
+            if (sameMatch && !hasSameOperatorReason()) {
+                promptSameOperatorReason(sameMatch.initials, sameMatch.shift, function (reason) {
+                    setSameOperatorReason(reason);
+                    applyContinueModeContext(ctx);
+                });
                 return;
             }
 
+            applyContinueModeContext(ctx);
+        }
+
+        function applyContinueModeContext(ctx) {
+            const tpl = ctx.lot_template;
             activeContinueContext = ctx;
             conflictInfo = null;
             continuedInput.value = String(ctx.root_id || '');
 
-            const tpl = ctx.lot_template;
             const itemEl = form.querySelector('#itemSelect');
             const injDateEl = form.querySelector('#injectionDateInput');
             const injShiftEl = form.querySelector('#injectionShiftInput');
@@ -240,6 +305,7 @@
             const opts = options || {};
             activeContinueContext = null;
             if (continuedInput) continuedInput.value = '';
+            setSameOperatorReason('');
             applyIdentityLocks(false);
             if (bannerEl) bannerEl.classList.add('d-none');
             clearWarningState(lotInput, hint);
@@ -460,8 +526,10 @@
             function checkOperatorConflictWhileContinuing() {
                 if (!activeContinueContext || !continuedInput.value) return;
                 const sameMatch = findSameOperatorShiftMatch(activeContinueContext);
-                if (sameMatch) {
-                    showLeaderAlert(sameMatch.initials, sameMatch.shift);
+                if (sameMatch && !hasSameOperatorReason()) {
+                    promptSameOperatorReason(sameMatch.initials, sameMatch.shift, function (reason) {
+                        setSameOperatorReason(reason);
+                    });
                 }
             }
 
@@ -576,15 +644,22 @@
                     return;
                 }
 
-                // 0. Jika sedang Mode Lanjutan Lot: wajib beda Inisial atau beda Shift QC di tanggal yang sama
+                // 0. Jika sedang Mode Lanjutan Lot dengan Inisial & Shift QC sama di tanggal sama: wajib isi alasan di Keterangan
                 if (activeContinueContext && continuedInput && continuedInput.value) {
                     const sameMatch = findSameOperatorShiftMatch(activeContinueContext);
-                    if (sameMatch) {
+                    if (sameMatch && !hasSameOperatorReason()) {
                         e.preventDefault();
                         e.stopImmediatePropagation();
-                        showLeaderAlert(sameMatch.initials, sameMatch.shift);
-                        const qcInitEl = form.querySelector('#operatorInitialsInput, input[name="operator_initials"]');
-                        if (qcInitEl) qcInitEl.focus();
+                        promptSameOperatorReason(sameMatch.initials, sameMatch.shift, function (reason) {
+                            setSameOperatorReason(reason);
+                            if (typeof form.requestSubmit === 'function') {
+                                form.requestSubmit();
+                            } else if (window.jQuery) {
+                                window.jQuery(form).trigger('submit');
+                            } else {
+                                form.submit();
+                            }
+                        });
                         return;
                     }
                     return;
