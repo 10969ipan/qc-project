@@ -639,12 +639,7 @@
                     </button>
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="editModalBody" style="max-height: 85vh; overflow-y: auto;">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>
@@ -663,11 +658,7 @@
                     </button>
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="statusModalBody" style="max-height: 85vh; overflow-y: auto;">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'detail'])
                 </div>
             </div>
         </div>
@@ -767,7 +758,7 @@
                 e.preventDefault();
                 var url = $(this).attr('href');
                 $('#editModal').modal('show');
-                $('#editModalBody').html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>');
+                $('#editModalBody').html(window.renderModalSkeleton ? window.renderModalSkeleton('edit-form') : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>');
                 
                 $.get(url, function(data) {
                     $('#editModalBody').html(data);
@@ -781,7 +772,7 @@
                 e.preventDefault();
                 var url = $(this).attr('href');
                 $('#statusModal').modal('show');
-                $('#statusModalBody').html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>');
+                $('#statusModalBody').html(window.renderModalSkeleton ? window.renderModalSkeleton('detail') : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>');
                 
                 $.get(url, function(data) {
                     $('#statusModalBody').html(data);

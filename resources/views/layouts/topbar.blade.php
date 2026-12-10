@@ -268,19 +268,22 @@
         <div class="dropdown no-arrow mx-2">
             <a class="nav-link dropdown-toggle text-white p-0" href="#" id="alertsDropdown" role="button"
                 data-toggle="dropdown">
-                <i class="fas fa-bell fa-fw" style="font-size: 1.1rem;"></i>
+                <i class="fas fa-bell fa-fw" style="font-size: 1.4rem;"></i>
                 <span class="badge badge-danger badge-counter d-none" id="notification-badge">0</span>
             </a>
-            <div class="dropdown-list dropdown-menu dropdown-menu-right shadow animated--grow-in">
-                <h6 class="dropdown-header">Notifications</h6>
-                <div id="notification-list">
-                    <div class="text-center p-3 small text-muted">Loading...</div>
+            <div class="dropdown-menu dropdown-menu-right shadow notif-nav-dropdown" aria-labelledby="alertsDropdown">
+                <div class="notif-nav-header px-3 py-2 d-flex align-items-center justify-content-between">
+                    <span class="font-weight-bold text-dark" style="font-size: 0.9rem;">Notifikasi</span>
+                    <span class="text-muted" style="font-size: 0.72rem;">Approval &amp; Info</span>
                 </div>
-                <div class="d-flex justify-content-between border-top">
-                    <a class="dropdown-item text-center small text-gray-500 border-right" href="#" id="mark-all-read">
+                <div id="notification-list">
+                    <div class="text-center p-4 small text-muted">Memuat notifikasi...</div>
+                </div>
+                <div class="d-flex justify-content-between border-top notif-nav-footer">
+                    <a class="dropdown-item text-center small text-muted border-right py-2" href="#" id="mark-all-read">
                         <i class="fas fa-check-double mr-1"></i> Mark Read
                     </a>
-                    <a class="dropdown-item text-center small text-danger" href="#" id="clear-all-notifications">
+                    <a class="dropdown-item text-center small text-danger py-2" href="#" id="clear-all-notifications">
                         <i class="fas fa-trash-alt mr-1"></i> Clear All
                     </a>
                 </div>
@@ -305,9 +308,21 @@
                     style="width: 32px; height: 32px; border: 2px solid rgba(255,255,255,0.3);"
                     src="{{ asset('startbootstrap-sb-admin-2-gh-pages/img/undraw_profile.svg') }}">
             </a>
-            <div class="dropdown-menu dropdown-menu-right shadow animated--grow-in">
+            <div class="dropdown-menu dropdown-menu-right shadow user-nav-dropdown" aria-labelledby="userDropdown">
+                <div class="user-nav-header px-3 py-2">
+                    <div class="font-weight-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">
+                        {{ Auth::user()->name ?? 'User' }}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.7rem;">
+                        {{ Auth::user()->role_display_name ?? strtoupper(Auth::user()->role ?? 'STAFF') }}
+                        @if(Auth::check() && Auth::user()->plant)
+                            &middot; {{ Auth::user()->plant->name }}
+                        @endif
+                    </div>
+                </div>
+                <div class="dropdown-divider my-1"></div>
                 <a class="dropdown-item btn-logout" href="#">
-                    <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2 text-gray-400"></i> Logout
+                    <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2"></i> Logout
                 </a>
             </div>
         </div>
@@ -319,7 +334,8 @@
         data-notifications-index-url="{{ route('notifications.index') }}"
         data-mark-all-read-url="{{ route('notifications.mark-all-read') }}"
         data-clear-all-notifications-url="{{ route('notifications.clear-all') }}"
-        data-mark-as-read-url-template="{{ route('notifications.mark-as-read', ['id' => ':id']) }}">
+        data-mark-as-read-url-template="{{ route('notifications.mark-as-read', ['id' => ':id']) }}"
+        data-default-avatar-url="{{ asset('startbootstrap-sb-admin-2-gh-pages/img/undraw_profile.svg') }}">
         {}
     </script>
     <script>
@@ -330,7 +346,8 @@
                     notificationsIndexUrl: dataEl.getAttribute('data-notifications-index-url'),
                     notificationsMarkAllReadUrl: dataEl.getAttribute('data-mark-all-read-url'),
                     notificationsClearAllUrl: dataEl.getAttribute('data-clear-all-notifications-url'),
-                    markAsReadUrlTemplate: dataEl.getAttribute('data-mark-as-read-url-template')
+                    markAsReadUrlTemplate: dataEl.getAttribute('data-mark-as-read-url-template'),
+                    defaultAvatarUrl: dataEl.getAttribute('data-default-avatar-url')
                 };
             }
 
@@ -354,17 +371,178 @@
             });
         })();
     </script>
-    <script src="{{ asset('js/layouts/layouts-topbar.js') }}?v=1.6"></script>
+    <script src="{{ asset('js/layouts/layouts-topbar.js') }}?v=2.0"></script>
+@endpush
+
     <style>
         #notification-list {
-            max-height: 340px;
+            max-height: 440px;
             overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+
+        #notification-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #notification-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #notification-list::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+
+        .notif-nav-dropdown {
+            background-color: #ffffff !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+            width: 560px !important;
+            min-width: 560px !important;
+            max-width: calc(100vw - 24px) !important;
+            padding: 0 !important;
+            margin-top: 20px !important;
+            overflow: visible !important;
+        }
+
+        @media (max-width: 640px) {
+            .notif-nav-dropdown {
+                width: calc(100vw - 24px) !important;
+                min-width: 0 !important;
+            }
+        }
+
+        .notif-nav-dropdown::before {
+            content: "";
+            position: absolute;
+            top: -9px;
+            right: 8px;
+            width: 22px;
+            height: 10px;
+            background-color: transparent;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M0 10 C6 10 9 2 11 0 C13 2 16 10 22 10 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+            filter: drop-shadow(0 -2px 3px rgba(15, 23, 42, 0.1));
+            pointer-events: none;
+        }
+
+        .notif-nav-header {
+            border-bottom: 1px solid #e2e8f0;
+            background: #ffffff;
+            border-top-left-radius: 14px;
+            border-top-right-radius: 14px;
+        }
+
+        .notif-nav-footer {
+            border-top: 1px solid #e2e8f0 !important;
+            background: #f8fafc;
+            border-bottom-left-radius: 14px;
+            border-bottom-right-radius: 14px;
+            overflow: hidden;
+        }
+
+        .notif-nav-dropdown .notification-item {
+            white-space: normal !important;
+            padding: 0.85rem 1rem !important;
+            border: 0 !important;
+            border-bottom: 1px solid #f1f5f9 !important;
+            align-items: flex-start !important;
+            gap: 0.85rem;
+            color: #1e293b !important;
+            background-color: #ffffff !important;
+            outline: none !important;
+            box-shadow: none !important;
+        }
+
+        .notif-nav-dropdown .notification-item:last-child {
+            border-bottom: 0 !important;
+        }
+
+        .notif-nav-dropdown .notification-item:hover,
+        .notif-nav-dropdown .notification-item.is-unread:hover,
+        .notif-nav-dropdown .notification-item:focus,
+        .notif-nav-dropdown .notification-item:active {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            box-shadow: none !important;
+            outline: none !important;
+            cursor: pointer;
+        }
+
+        .notif-nav-footer .dropdown-item {
+            background-color: transparent !important;
+            outline: none !important;
+            box-shadow: none !important;
+        }
+
+        .notif-nav-footer .dropdown-item:hover,
+        .notif-nav-footer .dropdown-item:focus,
+        .notif-nav-footer .dropdown-item:active {
+            background-color: #e2e8f0 !important;
+        }
+
+        .notif-profile-col {
+            width: 96px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .notif-profile-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #e2e8f0;
+            margin-bottom: 0.35rem;
+        }
+
+        .notif-profile-name {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+
+        .notif-profile-role {
+            font-size: 0.62rem;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-top: 0.15rem;
+            line-height: 1.15;
+        }
+
+        .notif-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-top: 0.35rem;
+        }
+
+        .notif-meta-chip {
+            display: inline-flex;
+            align-items: center;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 0.7rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            line-height: 1.25;
         }
 
         .line-clamp-notification {
             display: -webkit-box;
-            -webkit-line-clamp: 2;
-            line-clamp: 2;
+            -webkit-line-clamp: 4;
+            line-clamp: 4;
             -webkit-box-orient: vertical;
             overflow: hidden;
         }
@@ -504,6 +682,59 @@
 
         #topbar-nav-menu .dropdown-item:hover i {
             color: #ffffff;
+        }
+
+        .user-nav-dropdown {
+            background-color: #ffffff !important;
+            background-image: none !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+            min-width: 220px !important;
+            padding: 0.45rem 0 !important;
+            margin-top: 20px !important;
+            overflow: visible !important;
+        }
+
+        .user-nav-dropdown::before {
+            content: "";
+            position: absolute;
+            top: -9px;
+            right: 10px;
+            width: 22px;
+            height: 10px;
+            background-color: transparent;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10'%3E%3Cpath d='M0 10 C6 10 9 2 11 0 C13 2 16 10 22 10 Z' fill='%23ffffff'/%3E%3C/svg%3E");
+            filter: drop-shadow(0 -2px 3px rgba(15, 23, 42, 0.1));
+            pointer-events: none;
+        }
+
+        .user-nav-dropdown .dropdown-divider {
+            border-top: 1px solid #e2e8f0 !important;
+        }
+
+        .user-nav-dropdown .dropdown-item {
+            color: #1e293b !important;
+            font-size: 0.82rem !important;
+            font-weight: 500;
+            padding: 0.5rem 1rem !important;
+        }
+
+        .user-nav-dropdown .dropdown-item i {
+            color: #64748b !important;
+        }
+
+        .user-nav-dropdown .dropdown-item:hover,
+        .user-nav-dropdown .dropdown-item:focus,
+        .user-nav-dropdown .dropdown-item:active {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+
+        .user-nav-dropdown .dropdown-item:hover i {
+            color: #0f172a !important;
         }
 
         .dropdown-item-hover .dropdown-menu {
@@ -704,4 +935,3 @@
             }
         }
     </style>
-@endpush

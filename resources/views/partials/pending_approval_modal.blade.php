@@ -76,9 +76,13 @@
                         </thead>
                         <tbody id="tbodyPendingLoginItems">
                             <tr>
-                                <td colspan="8" class="text-center py-4 text-muted">
-                                    <i class="fas fa-spinner fa-spin mr-1"></i> Memuat data pending approval...
-                                </td>
+                                <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 94%;"></div></td>
+                            </tr>
+                            <tr>
+                                <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 86%;"></div></td>
+                            </tr>
+                            <tr>
+                                <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 90%;"></div></td>
                             </tr>
                         </tbody>
                     </table>

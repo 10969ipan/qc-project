@@ -15,22 +15,71 @@ document.addEventListener('DOMContentLoaded', function () {
         expandedItems.forEach(item => item.classList.remove('expanded'));
     }
 
-    function fetchNotifications() {
-        if (!config.notificationsIndexUrl) return;
+    let notifOffset = 0;
+    let isLoadingMoreNotifs = false;
+    const NOTIF_PAGE_SIZE = 20;
 
-        fetch(config.notificationsIndexUrl)
+    function fetchNotifications(append = false, offset = 0) {
+        if (!config.notificationsIndexUrl) return;
+        if (append && isLoadingMoreNotifs) return;
+
+        if (append) {
+            isLoadingMoreNotifs = true;
+            const loadMoreWrap = document.getElementById('notif-load-more-wrap');
+            if (loadMoreWrap) {
+                loadMoreWrap.innerHTML = `
+                    <div class="px-3 py-2">
+                        <div class="sk-box mb-2" style="height: 16px; width: 85%;"></div>
+                        <div class="sk-box" style="height: 14px; width: 65%;"></div>
+                    </div>
+                `;
+            }
+        }
+
+        const sep = config.notificationsIndexUrl.includes('?') ? '&' : '?';
+        const url = `${config.notificationsIndexUrl}${sep}limit=${NOTIF_PAGE_SIZE}&offset=${offset}`;
+
+        fetch(url)
             .then(response => {
                 if (response.status === 419) {
                     window.location.reload();
                     return;
                 }
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
                 return response.json();
             })
             .then(data => {
+                if (!data) return;
                 updateBadge(data.unread_count);
-                renderNotifications(data.notifications);
+                notifOffset = typeof data.next_offset === 'number'
+                    ? data.next_offset
+                    : (offset + (data.notifications ? data.notifications.length : 0));
+                renderNotifications(data.notifications || [], append, Boolean(data.has_more), data.remaining_count || 0);
             })
-            .catch(error => console.error('Error fetching notifications:', error));
+            .catch(error => {
+                console.error('Error fetching notifications:', error);
+                if (append) {
+                    const loadMoreWrap = document.getElementById('notif-load-more-wrap');
+                    if (loadMoreWrap) {
+                        loadMoreWrap.innerHTML = '<a href="#" id="btn-notif-load-more" class="font-weight-bold text-danger text-decoration-none d-inline-block py-1" style="font-size: 0.8rem; cursor: pointer;">Gagal memuat. Coba lagi</a>';
+                        const retryBtn = document.getElementById('btn-notif-load-more');
+                        if (retryBtn) {
+                            retryBtn.addEventListener('click', function (e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                fetchNotifications(true, notifOffset);
+                            });
+                        }
+                    }
+                } else if (notificationList) {
+                    notificationList.innerHTML = '<div class="text-center p-4 small text-muted">Gagal memuat notifikasi.</div>';
+                }
+            })
+            .finally(() => {
+                isLoadingMoreNotifs = false;
+            });
     }
 
     function updateBadge(count) {
@@ -43,62 +92,71 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function renderNotifications(notifications) {
-        if (!notificationList) return;
+    function buildNotificationItemHtml(notif, avatarUrl) {
+        const timeAgo = formatTimeAgo(new Date(notif.created_at));
+        const detailUrl = notif.data && notif.data.url ? notif.data.url : '#';
+        const unreadClass = notif.is_read ? '' : 'is-unread';
+        const requesterName = notif.requester_name || 'Staff';
+        const requesterRole = notif.requester_role || 'STAFF';
 
-        if (notifications.length === 0) {
-            notificationList.innerHTML = '<div class="text-center p-3 small text-muted">No notifications</div>';
-            return;
+        let detailHtml = `<div class="small text-secondary line-clamp-notification" style="font-size: 0.78rem; line-height: 1.4;">${notif.message}</div>`;
+        if (notif.type === 'calibration_due_soon') {
+            detailHtml = `
+                <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
+                    Jadwal verifikasi <strong class="text-warning">${notif.target_date || '-'}</strong> &middot; Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
+                </div>
+                <div class="notif-meta-row">
+                    ${notif.serial_number ? `<span class="notif-meta-chip"><span class="text-muted mr-1">S/N:</span><strong class="font-monospace">${notif.serial_number}</strong></span>` : ''}
+                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Bagian:</span><strong>${notif.bagian}</strong></span>` : ''}
+                </div>
+            `;
+        } else if (notif.plant_name || notif.part_number || notif.category_name) {
+            detailHtml = `
+                <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
+                    Menunggu approval di Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
+                </div>
+                <div class="notif-meta-row">
+                    ${notif.part_number ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Part:</span><strong class="font-monospace">${notif.part_number}</strong></span>` : ''}
+                    ${notif.category_name ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Kategori:</span><strong>${notif.category_name}</strong></span>` : ''}
+                </div>
+            `;
         }
 
-        notificationList.innerHTML = notifications.map(notif => {
-            let iconClass = 'bg-primary';
-            let icon = 'fas fa-info-circle';
+        const leftVisual = notif.type === 'calibration_due_soon'
+            ? `<div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning text-white mb-1" style="width: 38px; height: 38px;"><i class="fas fa-calendar-alt"></i></div>`
+            : `<img class="notif-profile-avatar" src="${avatarUrl}" alt="${requesterName}">`;
 
-            if (notif.type === 'master_item_approval') {
-                iconClass = 'bg-primary';
-                icon = 'fas fa-clipboard-check';
-            } else if (notif.type === 'master_item_rejected') {
-                iconClass = 'bg-danger';
-                icon = 'fas fa-times-circle';
-            } else if (notif.type === 'approval') {
-                iconClass = 'bg-success';
-                icon = 'fas fa-check-double';
-            } else if (notif.type === 'abnormal') {
-                iconClass = 'bg-warning';
-                icon = 'fas fa-exclamation-circle';
-            }
+        return `
+            <a class="dropdown-item d-flex notification-item ${unreadClass}" href="${detailUrl}" data-id="${notif.id}" data-type="${notif.type || ''}">
+                <div class="notif-profile-col">
+                    ${leftVisual}
+                    <div class="notif-profile-name">${requesterName}</div>
+                    <div class="notif-profile-role">${requesterRole}</div>
+                </div>
+                <div style="flex: 1; min-width: 0;">
+                    <div class="font-weight-bold text-dark mb-1" style="font-size: 0.85rem; line-height: 1.3;">${notif.title}</div>
+                    ${detailHtml}
+                </div>
+                <div class="flex-shrink-0 ml-2" style="text-align: right;">
+                    <span class="small text-muted text-nowrap" style="font-size: 0.72rem;">${timeAgo}</span>
+                </div>
+            </a>
+        `;
+    }
 
-            const timeAgo = formatTimeAgo(new Date(notif.created_at));
-            const detailUrl = notif.data && notif.data.url ? notif.data.url : '#';
-            const unreadClass = notif.is_read ? '' : 'font-weight-bold bg-light';
-
-            return `
-                <a class="dropdown-item d-flex align-items-center notification-item ${unreadClass}" href="${detailUrl}" data-id="${notif.id}" data-type="${notif.type || ''}">
-                    <div class="mr-3">
-                        <div class="icon-circle ${iconClass}">
-                            <i class="${icon} text-white"></i>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="small text-gray-500">${timeAgo}</div>
-                        <span class="${unreadClass}">${notif.title}</span>
-                        <div class="small text-gray-600 line-clamp-notification">${notif.message}</div>
-                    </div>
-                </a>
-            `;
-        }).join('');
-
-        document.querySelectorAll('.notification-item').forEach(item => {
+    function bindNotificationItemClicks(rootEl) {
+        rootEl.querySelectorAll('.notification-item').forEach(item => {
+            if (item.dataset.boundClick === '1') return;
+            item.dataset.boundClick = '1';
             item.addEventListener('click', function (e) {
                 const id = this.getAttribute('data-id');
                 const type = this.getAttribute('data-type');
                 const href = this.getAttribute('href');
 
-                // Master item approval notifications stay persistent until approved/rejected
-                const isMasterApproval = type === 'master_item_approval';
+                // Master item approval & calibration due soon stay persistent until actioned
+                const isPersistent = type === 'master_item_approval' || type === 'calibration_due_soon';
 
-                if (!isMasterApproval) {
+                if (!isPersistent) {
                     // Immediately remove the clicked element from the dropdown list
                     this.remove();
 
@@ -113,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     // Update/decrement badge count
                     let currentBadgeText = notificationBadge ? notificationBadge.textContent : '0';
                     if (currentBadgeText.includes('+')) {
-                        fetchNotifications();
+                        fetchNotifications(false, 0);
                     } else {
                         let count = parseInt(currentBadgeText) || 0;
                         if (count > 0) {
@@ -133,7 +191,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     markAsRead(id);
                 } else {
                     e.preventDefault();
-                    
+
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
                     fetch(readUrl, {
                         method: 'POST',
@@ -159,6 +217,52 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function renderNotifications(notifications, append = false, hasMore = false, remainingCount = 0) {
+        if (!notificationList) return;
+
+        const avatarUrl = config.defaultAvatarUrl || '/startbootstrap-sb-admin-2-gh-pages/img/undraw_profile.svg';
+
+        const existingLoadMore = document.getElementById('notif-load-more-wrap');
+        if (existingLoadMore) {
+            existingLoadMore.remove();
+        }
+
+        if (!append && notifications.length === 0) {
+            notificationList.innerHTML = '<div class="text-center p-3 small text-muted">No notifications</div>';
+            return;
+        }
+
+        const itemsHtml = notifications.map(notif => buildNotificationItemHtml(notif, avatarUrl)).join('');
+
+        if (append) {
+            notificationList.insertAdjacentHTML('beforeend', itemsHtml);
+        } else {
+            notificationList.innerHTML = itemsHtml;
+        }
+
+        if (hasMore) {
+            const nextBatch = Math.min(NOTIF_PAGE_SIZE, remainingCount || NOTIF_PAGE_SIZE);
+            const loadMoreHtml = `
+                <div id="notif-load-more-wrap" class="p-2 text-center border-top" style="background: #f8fafc;">
+                    <a href="#" id="btn-notif-load-more" class="font-weight-bold text-dark text-decoration-none d-inline-block py-1" style="font-size: 0.8rem; cursor: pointer;">
+                        Lihat selanjutnya (+${nextBatch}${remainingCount > nextBatch ? ` dari ${remainingCount} lainnya` : ''})
+                    </a>
+                </div>
+            `;
+            notificationList.insertAdjacentHTML('beforeend', loadMoreHtml);
+            const loadMoreBtn = document.getElementById('btn-notif-load-more');
+            if (loadMoreBtn) {
+                loadMoreBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    fetchNotifications(true, notifOffset);
+                });
+            }
+        }
+
+        bindNotificationItemClicks(notificationList);
+    }
+
     function markAsRead(id) {
         const readUrl = config.markAsReadUrlTemplate
             ? config.markAsReadUrlTemplate.replace(':id', id)
@@ -182,6 +286,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (markAllReadBtn) {
         markAllReadBtn.addEventListener('click', function (e) {
             e.preventDefault();
+            e.stopPropagation();
             if (!config.notificationsMarkAllReadUrl) return;
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -197,7 +302,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     window.location.reload();
                     return;
                 }
-                fetchNotifications();
+                fetchNotifications(false, 0);
             });
         });
     }
@@ -205,6 +310,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (clearAllBtn) {
         clearAllBtn.addEventListener('click', function (e) {
             e.preventDefault();
+            e.stopPropagation();
             if (!config.notificationsClearAllUrl) return;
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -222,7 +328,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 return response.json();
             }).then(data => {
-                fetchNotifications();
+                fetchNotifications(false, 0);
             }).catch(error => console.error('Error clearing notifications:', error));
         });
     }
@@ -237,7 +343,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     window.fetchTopNotifications = fetchNotifications;
-    window.addEventListener('notification-updated', fetchNotifications);
+    window.addEventListener('notification-updated', function () {
+        fetchNotifications(false, 0);
+    });
 
     fetchNotifications();
 

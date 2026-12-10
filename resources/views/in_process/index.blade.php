@@ -1712,12 +1712,7 @@
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="editModalBody">
                     <!-- Loaded via AJAX -->
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                        <p class="mt-2 text-muted small">Memuat data checksheet...</p>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>
@@ -1738,11 +1733,7 @@
                 </div>
                 <div class="modal-body" id="statusModalBody">
                     <!-- Loaded via AJAX -->
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-info" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'detail'])
                 </div>
             </div>
         </div>
@@ -1958,12 +1949,16 @@
                                                 </tr>
                                             </thead>
                                             <tbody id="tbodyHiddenItems">
-                                                 <tr>
-                                                     <td colspan="5" class="text-center text-muted py-4">
-                                                         <i class="fas fa-spinner fa-spin mr-2 text-primary"></i> Memuat data item...
-                                                     </td>
-                                                 </tr>
-                                             </tbody>
+                                                <tr>
+                                                    <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 92%;"></div></td>
+                                                </tr>
+                                                <tr>
+                                                    <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 84%;"></div></td>
+                                                </tr>
+                                                <tr>
+                                                    <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 78%;"></div></td>
+                                                </tr>
+                                            </tbody>
                                         </table>
                                     </div>
                                 </div>

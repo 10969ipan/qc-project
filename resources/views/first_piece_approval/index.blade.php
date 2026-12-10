@@ -1544,11 +1544,7 @@
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="editModalBody">
                     <!-- Loaded via AJAX -->
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>
@@ -1569,11 +1565,7 @@
                 </div>
                 <div class="modal-body" id="statusModalBody">
                     <!-- Loaded via AJAX -->
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-info" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'detail'])
                 </div>
             </div>
         </div>

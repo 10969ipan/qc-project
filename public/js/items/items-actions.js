@@ -296,11 +296,8 @@
         const loader = $('#tableLoader');
         const container = $('#tableContainer');
         if (loader.length && container.length) {
-            setTimeout(function () {
-                loader.fadeOut(180, function () {
-                    container.fadeIn(220);
-                });
-            }, 80);
+            loader.hide();
+            container.show();
         }
     });
 

@@ -49,6 +49,7 @@
             17 => ['brand' => '-', 'tonnage' => '180'],
             18 => ['brand' => '-', 'tonnage' => '120'],
             19 => ['brand' => '-', 'tonnage' => '160'],
+            20 => ['brand' => '-', 'tonnage' => '650'],
         ];
     @endphp
 

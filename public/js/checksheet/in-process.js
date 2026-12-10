@@ -58,7 +58,7 @@ class InProcessIndex {
             const url = $(this).attr("href");
             $("#editModal").modal("show");
             $("#editModalBody").html(
-                '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>',
+                window.renderModalSkeleton ? window.renderModalSkeleton("edit-form") : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div></div>',
             );
 
             $.ajax({
@@ -89,7 +89,7 @@ class InProcessIndex {
             const url = $(this).attr("href");
             $("#statusModal").modal("show");
             $("#statusModalBody").html(
-                '<div class="text-center py-5"><div class="spinner-border text-info" role="status"><span class="sr-only">Loading...</span></div></div>',
+                window.renderModalSkeleton ? window.renderModalSkeleton("detail") : '<div class="text-center py-5"><div class="spinner-border text-info" role="status"><span class="sr-only">Loading...</span></div></div>',
             );
 
             $.ajax({

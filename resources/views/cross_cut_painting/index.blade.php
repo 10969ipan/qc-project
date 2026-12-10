@@ -683,10 +683,7 @@
                     <button type="button" class="close" data-dismiss="modal">&times;</button>
                 </div>
                 <div class="modal-body" id="editModalBody">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status"></div>
-                        <p class="mt-2 text-muted">Memuat data...</p>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>

@@ -1148,9 +1148,13 @@
                                     </thead>
                                     <tbody id="masterItemTableBody">
                                         <tr>
-                                            <td colspan="6" class="text-center text-muted py-3">
-                                                <i class="fas fa-spinner fa-spin mr-1"></i> Memuat daftar item audit...
-                                            </td>
+                                            <td colspan="6" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 92%;"></div></td>
+                                        </tr>
+                                        <tr>
+                                            <td colspan="6" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 84%;"></div></td>
+                                        </tr>
+                                        <tr>
+                                            <td colspan="6" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 88%;"></div></td>
                                         </tr>
                                     </tbody>
                                 </table>

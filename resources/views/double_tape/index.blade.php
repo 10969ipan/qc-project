@@ -886,11 +886,7 @@
                     </button>
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="editModalBody" style="max-height: 65vh; overflow-y: auto;">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>
@@ -908,11 +904,7 @@
                     </button>
                 </div>
                 <div class="modal-body" id="statusModalBody">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-info" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'detail'])
                 </div>
             </div>
         </div>

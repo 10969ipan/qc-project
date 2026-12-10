@@ -792,7 +792,7 @@ $(document).ready(function () {
         }
         var colSpan = cleanBagian ? 6 : 5;
         if (!silent) {
-            $('#masterItemTableBody').html('<tr><td colspan="' + colSpan + '" class="text-center text-muted py-3"><i class="fas fa-spinner fa-spin mr-1"></i> Memuat daftar item audit...</td></tr>');
+            $('#masterItemTableBody').html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(colSpan, 4) : '');
         }
 
         // Batalkan request list sebelumnya agar response lama tidak menimpa tampilan terbaru

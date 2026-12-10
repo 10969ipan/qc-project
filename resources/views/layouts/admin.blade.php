@@ -1090,113 +1090,195 @@
         #global-loader {
             display: none;
             position: fixed;
-            top: 0;
+            top: 60px;
             left: 0;
             width: 100%;
-            height: 100%;
-            background: transparent;
-            z-index: 10000;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            height: calc(100% - 60px);
+            background: #f8fafc;
+            z-index: 1020;
+            overflow: hidden;
+            transition: opacity 0.25s ease;
         }
 
-        .loader-card {
-            background: transparent;
-            padding: 2rem;
-            text-align: center;
-            animation: loaderPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        .sk-shell {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        .sk-main {
+            flex: 1;
+            min-width: 0;
             display: flex;
             flex-direction: column;
-            align-items: center;
+            background: #f8fafc;
         }
 
-        @keyframes loaderPop {
-            from {
-                opacity: 0;
-                transform: scale(0.9) translateY(20px);
-            }
-
-            to {
-                opacity: 1;
-                transform: scale(1) translateY(0);
-            }
-        }
-
-        .dna-loader {
+        .sk-content {
+            flex: 1;
+            padding: 1.5rem;
             display: flex;
-            gap: 12px;
-            margin-bottom: 25px;
+            flex-direction: column;
+            gap: 1.25rem;
+            overflow: hidden;
         }
 
-        .dna-dot {
-            width: 16px;
-            height: 16px;
-            background: #4e73df;
-            border-radius: 50%;
-            animation: dnaPulse 1.2s infinite ease-in-out;
-        }
-
-        .dna-dot:nth-child(2) {
-            animation-delay: 0.2s;
-            background: #224abe;
-        }
-
-        .dna-dot:nth-child(3) {
-            animation-delay: 0.4s;
-            background: #26d873ff;
-        }
-
-        @keyframes dnaPulse {
-
-            0%,
-            100% {
-                transform: scale(0.8);
-                opacity: 0.4;
-            }
-
-            50% {
-                transform: scale(1.4);
-                opacity: 1;
-                box-shadow: 0 0 20px rgba(78, 115, 223, 0.4);
-            }
-        }
-
-        .loader-brand {
-            font-size: 1.1rem;
-            font-weight: 800;
-            background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 8px;
-            letter-spacing: 1px;
-        }
-
-        .loader-status {
-            color: #5a5c69;
-            font-weight: 500;
-            font-size: 0.85rem;
-            letter-spacing: 0.5px;
+        .sk-header-row {
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            gap: 1rem;
         }
 
-        .loader-status::after {
+        .sk-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        .sk-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+        }
+
+        .sk-table-card {
+            flex: 1;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+            overflow: hidden;
+        }
+
+        .sk-table-row {
+            display: grid;
+            grid-template-columns: 0.6fr 2fr 1.5fr 1fr 1fr;
+            gap: 1rem;
+            align-items: center;
+            padding: 0.55rem 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .sk-box {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.3s infinite linear;
+            border-radius: 6px;
+        }
+
+        .sk-circle {
+            border-radius: 9999px;
+        }
+
+        .sk-variant {
+            display: none;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .sk-variant.is-active {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .sk-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        .sk-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        .sk-settings-split {
+            display: grid;
+            grid-template-columns: 270px minmax(0, 1fr);
+            gap: 1.25rem;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .sk-form-row {
+            display: grid;
+            grid-template-columns: 1.4fr 1.1fr 1fr 1fr 1fr 0.9fr 0.8fr;
+            gap: 0.75rem;
+            align-items: center;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .sk-modal-wrap {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            padding: 0.25rem;
+        }
+
+        .sk-modal-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .unified-ips-field:not(:has(.ips-wrapper)) {
+            position: relative;
+            min-height: 24px;
+        }
+
+        .unified-ips-field:not(:has(.ips-wrapper))::before {
             content: "";
-            width: 12px;
-            height: 12px;
-            border: 2px solid #4e73df;
-            border-top-color: transparent;
-            border-radius: 50%;
-            display: inline-block;
-            animation: miniSpin 0.6s linear infinite;
+            display: block;
+            height: 16px;
+            margin: 4px 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.3s infinite linear;
         }
 
-        @keyframes miniSpin {
-            to {
-                transform: rotate(360deg);
+        @keyframes skeletonShimmer {
+            0% {
+                background-position: 200% 0;
+            }
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .sk-stats-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .sk-grid-2,
+            .sk-grid-3,
+            .sk-settings-split {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            .sk-topbar-nav .sk-nav-pill {
+                display: none;
+            }
+            .sk-table-row {
+                grid-template-columns: 1fr 2fr 1fr;
+            }
+            .sk-table-row > :nth-child(n+4) {
+                display: none;
             }
         }
         .main-content-container {
@@ -1360,12 +1442,242 @@
 
     <script src="{{ asset('js/sticky-scroll.js') }}?v={{ time() }}"></script>
 
-    <div id="global-loader">
-        <div class="loader-card">
-            <div class="dna-loader">
-                <div class="dna-dot"></div>
-                <div class="dna-dot"></div>
-                <div class="dna-dot"></div>
+    <div id="global-loader" aria-hidden="true">
+        <div class="sk-shell">
+            <div class="sk-main">
+                <div class="sk-content">
+                    {{-- Variant: Dashboard (Welcome Banner + 3 Chart Cards + Monitoring Grids) --}}
+                    <div class="sk-variant" data-skeleton="dashboard">
+                        <div class="sk-card" style="padding: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; flex-direction: column; gap: 0.6rem; width: 55%;">
+                                <div class="sk-box" style="height: 24px; width: 65%;"></div>
+                                <div class="sk-box" style="height: 14px; width: 40%;"></div>
+                                <div class="sk-box" style="height: 28px; width: 130px; border-radius: 9999px; margin-top: 0.25rem;"></div>
+                            </div>
+                            <div class="sk-box" style="height: 36px; width: 180px; border-radius: 10px;"></div>
+                        </div>
+                        <div class="sk-grid-3">
+                            @for ($c = 0; $c < 3; $c++)
+                                <div class="sk-card" style="height: 220px; display: flex; flex-direction: column; justify-content: space-between;">
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        <div class="sk-box" style="height: 36px; width: 36px; border-radius: 10px;"></div>
+                                        <div style="flex: 1;">
+                                            <div class="sk-box" style="height: 14px; width: 60%; margin-bottom: 0.35rem;"></div>
+                                            <div class="sk-box" style="height: 10px; width: 40%;"></div>
+                                        </div>
+                                    </div>
+                                    <div class="sk-box" style="height: 140px; width: 100%;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                        <div class="sk-grid-2" style="flex: 1; min-height: 0;">
+                            @for ($panel = 0; $panel < 2; $panel++)
+                                <div class="sk-card" style="overflow: hidden;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                                        <div class="sk-box" style="height: 18px; width: 190px;"></div>
+                                        <div class="sk-box" style="height: 24px; width: 90px; border-radius: 9999px;"></div>
+                                    </div>
+                                    <div class="sk-grid-3">
+                                        @for ($m = 0; $m < 6; $m++)
+                                            <div class="sk-card" style="background: #f8fafc; padding: 0.75rem;">
+                                                <div class="sk-box" style="height: 14px; width: 55%; margin-bottom: 0.45rem;"></div>
+                                                <div class="sk-box" style="height: 11px; width: 85%; margin-bottom: 0.3rem;"></div>
+                                                <div class="sk-box" style="height: 11px; width: 65%;"></div>
+                                            </div>
+                                        @endfor
+                                    </div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+
+                    {{-- Variant: Form / Input Checksheet (Doc Header + Wide Input Table) --}}
+                    <div class="sk-variant" data-skeleton="form">
+                        <div class="sk-card" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                            <div style="display: flex; align-items: center; gap: 1rem;">
+                                <div class="sk-box" style="height: 48px; width: 62px;"></div>
+                                <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                                    <div class="sk-box" style="height: 20px; width: 260px;"></div>
+                                    <div class="sk-box" style="height: 12px; width: 170px;"></div>
+                                </div>
+                            </div>
+                            <div class="sk-box" style="height: 54px; width: 190px;"></div>
+                        </div>
+                        <div class="sk-table-card">
+                            <div class="sk-form-row" style="border-bottom-width: 2px;">
+                                @for ($fh = 0; $fh < 7; $fh++)
+                                    <div class="sk-box" style="height: 16px;"></div>
+                                @endfor
+                            </div>
+                            @for ($skFormRow = 0; $skFormRow < 4; $skFormRow++)
+                                <div class="sk-form-row">
+                                    <div class="sk-box" style="height: 36px; width: 95%;"></div>
+                                    <div class="sk-box" style="height: 36px; width: 92%;"></div>
+                                    <div class="sk-box" style="height: 36px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 36px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 36px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 36px; width: 88%;"></div>
+                                    <div class="sk-box" style="height: 32px; width: 80%;"></div>
+                                </div>
+                            @endfor
+                            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: auto;">
+                                <div class="sk-box" style="height: 36px; width: 110px; border-radius: 9999px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 150px; border-radius: 9999px;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Variant: Report / Kalibrasi / Monthly Summary (Cards + Table) --}}
+                    <div class="sk-variant" data-skeleton="report">
+                        <div class="sk-header-row">
+                            <div class="sk-box" style="height: 28px; width: 260px;"></div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <div class="sk-box" style="height: 34px; width: 110px; border-radius: 8px;"></div>
+                                <div class="sk-box" style="height: 34px; width: 130px; border-radius: 8px;"></div>
+                            </div>
+                        </div>
+                        <div class="sk-stats-grid">
+                            @for ($i = 0; $i < 4; $i++)
+                                <div class="sk-card">
+                                    <div class="sk-box" style="height: 12px; width: 55%; margin-bottom: 0.65rem;"></div>
+                                    <div class="sk-box" style="height: 26px; width: 40%;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                        <div class="sk-card" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                            <div class="sk-box" style="height: 34px; width: 170px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 150px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 140px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 90px; margin-left: auto;"></div>
+                        </div>
+                        <div class="sk-table-card">
+                            <div class="sk-table-row" style="border-bottom-width: 2px;">
+                                @for ($rh = 0; $rh < 5; $rh++)
+                                    <div class="sk-box" style="height: 16px;"></div>
+                                @endfor
+                            </div>
+                            @for ($rr = 0; $rr < 5; $rr++)
+                                <div class="sk-table-row">
+                                    <div class="sk-box" style="height: 14px; width: 70%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 80%;"></div>
+                                    <div class="sk-box" style="height: 22px; width: 65%; border-radius: 9999px;"></div>
+                                    <div class="sk-box" style="height: 26px; width: 75%;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+
+                    {{-- Variant: Traceability / Audit / Compliance --}}
+                    <div class="sk-variant" data-skeleton="traceability">
+                        <div class="sk-header-row">
+                            <div class="sk-box" style="height: 28px; width: 250px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 130px;"></div>
+                        </div>
+                        <div class="sk-card" style="display: flex; gap: 0.75rem; align-items: center;">
+                            <div class="sk-box" style="height: 40px; flex: 1;"></div>
+                            <div class="sk-box" style="height: 40px; width: 120px;"></div>
+                        </div>
+                        <div class="sk-grid-3">
+                            @for ($t = 0; $t < 3; $t++)
+                                <div class="sk-card" style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                    <div class="sk-box" style="height: 16px; width: 60%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 75%;"></div>
+                                    <div class="sk-box" style="height: 26px; width: 45%; border-radius: 9999px;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                        <div class="sk-table-card">
+                            @for ($tr = 0; $tr < 4; $tr++)
+                                <div class="sk-table-row">
+                                    <div class="sk-box" style="height: 14px; width: 75%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 80%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 70%;"></div>
+                                    <div class="sk-box" style="height: 24px; width: 70%;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+
+                    {{-- Variant: Settings (Left Vertical Menu Card + Right Config Panel) --}}
+                    <div class="sk-variant" data-skeleton="settings">
+                        <div class="sk-header-row">
+                            <div class="sk-box" style="height: 28px; width: 210px;"></div>
+                        </div>
+                        <div class="sk-settings-split">
+                            <div class="sk-card" style="display: flex; flex-direction: column; gap: 0.55rem; align-self: start;">
+                                <div class="sk-box" style="height: 12px; width: 45%; margin-bottom: 0.25rem;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 12px; width: 60%; margin-top: 0.5rem; margin-bottom: 0.25rem;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                                <div class="sk-box" style="height: 36px; width: 100%; border-radius: 10px;"></div>
+                            </div>
+                            <div class="sk-card" style="flex: 1; display: flex; flex-direction: column; gap: 1rem;">
+                                <div class="sk-header-row">
+                                    <div>
+                                        <div class="sk-box" style="height: 20px; width: 180px; margin-bottom: 0.4rem;"></div>
+                                        <div class="sk-box" style="height: 12px; width: 250px;"></div>
+                                    </div>
+                                    <div class="sk-box" style="height: 36px; width: 150px; border-radius: 9999px;"></div>
+                                </div>
+                                @for ($s = 0; $s < 4; $s++)
+                                    <div class="sk-card" style="background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+                                        <div style="width: 65%;">
+                                            <div class="sk-box" style="height: 15px; width: 55%; margin-bottom: 0.4rem;"></div>
+                                            <div class="sk-box" style="height: 11px; width: 85%;"></div>
+                                        </div>
+                                        <div class="sk-box" style="height: 24px; width: 48px; border-radius: 9999px;"></div>
+                                    </div>
+                                @endfor
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Variant: Table / Laporan Checksheet / Master Data (Default) --}}
+                    <div class="sk-variant is-active" data-skeleton="table">
+                        <div class="sk-header-row">
+                            <div class="sk-box" style="height: 28px; width: 250px;"></div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <div class="sk-box" style="height: 34px; width: 110px; border-radius: 8px;"></div>
+                                <div class="sk-box" style="height: 34px; width: 130px; border-radius: 8px;"></div>
+                            </div>
+                        </div>
+                        <div class="sk-card" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                            <div class="sk-box" style="height: 34px; width: 180px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 150px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 140px;"></div>
+                            <div class="sk-box" style="height: 34px; width: 90px; margin-left: auto;"></div>
+                        </div>
+                        <div class="sk-table-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                <div class="sk-box" style="height: 28px; width: 140px;"></div>
+                                <div class="sk-box" style="height: 30px; width: 210px;"></div>
+                            </div>
+                            <div class="sk-table-row" style="border-bottom-width: 2px;">
+                                <div class="sk-box" style="height: 16px;"></div>
+                                <div class="sk-box" style="height: 16px;"></div>
+                                <div class="sk-box" style="height: 16px;"></div>
+                                <div class="sk-box" style="height: 16px;"></div>
+                                <div class="sk-box" style="height: 16px;"></div>
+                            </div>
+                            @for ($skRow = 0; $skRow < 7; $skRow++)
+                                <div class="sk-table-row">
+                                    <div class="sk-box" style="height: 14px; width: 70%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 90%;"></div>
+                                    <div class="sk-box" style="height: 14px; width: 80%;"></div>
+                                    <div class="sk-box" style="height: 22px; width: 65%; border-radius: 9999px;"></div>
+                                    <div class="sk-box" style="height: 26px; width: 75%;"></div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1552,7 +1864,7 @@
 
         function showPrintPreview(url) {
             $('#printQrPreviewModalBody').html(
-                '<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-primary"></i><p class="mt-2 text-muted">Memuat pratinjau label...</p></div>'
+                window.renderModalSkeleton ? window.renderModalSkeleton('preview') : '<div class="sk-modal-wrap"><div class="sk-modal-card"><div class="sk-box" style="height: 220px; width: 100%;"></div></div></div>'
             );
             $('#printQrPreviewModal').modal('show');
             

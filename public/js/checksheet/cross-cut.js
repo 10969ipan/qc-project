@@ -176,7 +176,7 @@ class CrossCutIndex {
             const bodyId = self.config.isPainting ? '#editModalBody' : '#editModalBody';
 
             $(modalId).modal('show');
-            $(bodyId).html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>');
+            $(bodyId).html(window.renderModalSkeleton ? window.renderModalSkeleton('edit-form') : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>');
 
             $.ajax({
                 url: url,
@@ -190,7 +190,7 @@ class CrossCutIndex {
             e.preventDefault();
             const url = $(this).attr('href');
             $('#statusModal').modal('show');
-            $('#statusModalBody').html('<div class="text-center py-5"><div class="spinner-border text-info" role="status"></div></div>');
+            $('#statusModalBody').html(window.renderModalSkeleton ? window.renderModalSkeleton('detail') : '<div class="text-center py-5"><div class="spinner-border text-info" role="status"></div></div>');
 
             $.ajax({
                 url: url,

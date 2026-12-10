@@ -570,8 +570,8 @@
             <div class="modal-body p-0 bg-light text-center">
                 <div id="previewContainer" class="d-flex justify-content-center align-items-center"
                     style="min-height: 400px;">
-                    <div class="spinner-border text-primary" role="status" id="previewLoading">
-                        <span class="sr-only">Loading...</span>
+                    <div id="previewLoading" class="w-100 p-4">
+                        @include('partials.modal_skeleton', ['type' => 'preview'])
                     </div>
                     <img id="previewImage" src="" class="img-fluid" style="max-height: 80vh; display: none;">
                     <iframe id="previewPdf" src=""

@@ -784,17 +784,19 @@ class StandardPerformanceTestController extends Controller
         // Calculate averages across all matching reports before pagination for THICKNESS and CORRODKOTE reports
         $averages = null;
         if ($testType === 'thickness') {
-            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'actual_cr', 'actual_ni', 'actual_cu'])->get();
+            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'actual_cr', 'actual_ni', 'actual_cu'])->toBase()->get();
 
             $cr1 = []; $ni1 = []; $cu1 = [];
             $cr2 = []; $ni2 = []; $cu2 = [];
 
             if (!$isTrial) {
                 if (count($allMatching) > 0) {
-                    $allIds = $allMatching->pluck('id')->filter()->unique();
-                    $allTrials = DurabilityThicknessReport::where('is_trial', true)
+                    $allIds = $allMatching->pluck('id')->filter()->unique()->values()->all();
+                    $allTrials = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->where('is_trial', true)
                         ->whereIn('data1_id', $allIds)
                         ->select(['id', 'data1_id', 'actual_cr', 'actual_ni', 'actual_cu'])
+                        ->toBase()
                         ->get()
                         ->keyBy('data1_id');
 
@@ -819,9 +821,11 @@ class StandardPerformanceTestController extends Controller
                 }
             } else {
                 if (count($allMatching) > 0) {
-                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique();
-                    $allData1 = DurabilityThicknessReport::whereIn('id', $data1Ids)
+                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique()->values()->all();
+                    $allData1 = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->whereIn('id', $data1Ids)
                         ->select(['id', 'actual_cr', 'actual_ni', 'actual_cu'])
+                        ->toBase()
                         ->get()
                         ->keyBy('id');
 
@@ -856,7 +860,7 @@ class StandardPerformanceTestController extends Controller
                 'cu2' => count($cu2) ? number_format(array_sum($cu2) / count($cu2), 2) : '-',
             ];
         } elseif ($testType === 'corrodkote') {
-            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'aktual_corrosion'])->get();
+            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'aktual_corrosion'])->toBase()->get();
 
             $parseVal = function($val) {
                 if (is_null($val)) return null;
@@ -869,10 +873,12 @@ class StandardPerformanceTestController extends Controller
 
             if (!$isTrial) {
                 if (count($allMatching) > 0) {
-                    $allIds = $allMatching->pluck('id')->filter()->unique();
-                    $allTrials = DurabilityThicknessReport::where('is_trial', true)
+                    $allIds = $allMatching->pluck('id')->filter()->unique()->values()->all();
+                    $allTrials = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->where('is_trial', true)
                         ->whereIn('data1_id', $allIds)
                         ->select(['id', 'data1_id', 'aktual_corrosion'])
+                        ->toBase()
                         ->get()
                         ->keyBy('data1_id');
 
@@ -895,9 +901,11 @@ class StandardPerformanceTestController extends Controller
                 }
             } else {
                 if (count($allMatching) > 0) {
-                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique();
-                    $allData1 = DurabilityThicknessReport::whereIn('id', $data1Ids)
+                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique()->values()->all();
+                    $allData1 = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->whereIn('id', $data1Ids)
                         ->select(['id', 'aktual_corrosion'])
+                        ->toBase()
                         ->get()
                         ->keyBy('id');
 
@@ -926,7 +934,7 @@ class StandardPerformanceTestController extends Controller
                 'corrosion2' => count($corr2) ? number_format(array_sum($corr2) / count($corr2), 2) : '-',
             ];
         } elseif ($testType === 'cass') {
-            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'aktual_rn'])->get();
+            $allMatching = (clone $query)->withoutEagerLoads()->select(['id', 'data1_id', 'aktual_rn'])->toBase()->get();
 
             $parseVal = function($val) {
                 if (is_null($val)) return null;
@@ -939,10 +947,12 @@ class StandardPerformanceTestController extends Controller
 
             if (!$isTrial) {
                 if (count($allMatching) > 0) {
-                    $allIds = $allMatching->pluck('id')->filter()->unique();
-                    $allTrials = DurabilityThicknessReport::where('is_trial', true)
+                    $allIds = $allMatching->pluck('id')->filter()->unique()->values()->all();
+                    $allTrials = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->where('is_trial', true)
                         ->whereIn('data1_id', $allIds)
                         ->select(['id', 'data1_id', 'aktual_rn'])
+                        ->toBase()
                         ->get()
                         ->keyBy('data1_id');
 
@@ -965,9 +975,11 @@ class StandardPerformanceTestController extends Controller
                 }
             } else {
                 if (count($allMatching) > 0) {
-                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique();
-                    $allData1 = DurabilityThicknessReport::whereIn('id', $data1Ids)
+                    $data1Ids = $allMatching->pluck('data1_id')->filter()->unique()->values()->all();
+                    $allData1 = DurabilityThicknessReport::withoutGlobalScopes()
+                        ->whereIn('id', $data1Ids)
                         ->select(['id', 'aktual_rn'])
+                        ->toBase()
                         ->get()
                         ->keyBy('id');
 
@@ -1144,11 +1156,18 @@ class StandardPerformanceTestController extends Controller
             ->filter()
             ->unique();
 
-        $items = \App\Models\StandardPerformanceTest::whereIn('id', $testReportIds)
+        $masterItems = \App\Models\StandardPerformanceTest::select([
+                'id', 'part_name', 'part_number', 'customer_name', 'customer_standard',
+                'category', 'thickness_cr', 'thickness_ni', 'thickness_cu',
+                'cass_time', 'salt_spray_time', 'porecount_std_min'
+            ])
             ->orderBy('part_name', 'asc')
             ->get();
 
-        $masterItems = \App\Models\StandardPerformanceTest::orderBy('part_name', 'asc')->get();
+        $testReportIdSet = $testReportIds->flip();
+        $items = $masterItems->filter(function ($item) use ($testReportIdSet) {
+            return $testReportIdSet->has($item->id);
+        })->values();
 
         $customers = $items->pluck('customer_name')
             ->filter(fn($c) => !empty(trim((string)$c)) && $c !== '-')
@@ -1175,6 +1194,7 @@ class StandardPerformanceTestController extends Controller
                 ->withoutEagerLoads()
                 ->reorder()
                 ->select('standard_performance_test_id', 'actual_cr', 'actual_ni', 'actual_cu')
+                ->toBase()
                 ->cursor();
 
             foreach ($thicknessRows as $row) {

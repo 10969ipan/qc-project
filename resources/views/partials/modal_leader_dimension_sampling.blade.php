@@ -171,10 +171,9 @@
                     HASIL PENGUKURAN SAMPLING (SELURUH CAVITY & POINT)
                 </div>
 
-                <!-- Loader Table -->
-                <div id="modalLeaderSamplingLoader" class="text-center py-4">
-                    <div class="spinner-border text-primary spinner-border-sm mr-2" role="status"></div>
-                    <span class="text-muted small">Menyiapkan form pengukuran...</span>
+                <!-- Loader Skeleton -->
+                <div id="modalLeaderSamplingLoader" class="py-2">
+                    @include('partials.modal_skeleton', ['type' => 'table'])
                 </div>
 
                 <!-- Dynamic Dimension Input Table Container -->

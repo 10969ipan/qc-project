@@ -26,7 +26,7 @@ $(document).ready(function () {
                 },
                 initComplete: function(settings, json) {
                     $('#tableLoader').hide();
-                    $('#tableContainer').fadeIn(300);
+                    $('#tableContainer').show();
                 }
             });
         } catch (e) {
@@ -40,7 +40,7 @@ $(document).ready(function () {
     setTimeout(function() {
         if ($('#tableLoader').is(':visible')) {
             $('#tableLoader').hide();
-            $('#tableContainer').fadeIn(300);
+            $('#tableContainer').show();
         }
     }, 400);
 

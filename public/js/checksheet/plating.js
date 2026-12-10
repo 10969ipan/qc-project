@@ -47,7 +47,7 @@ class PlatingIndex {
             const url = $(e.currentTarget).attr("href");
             $("#editModal").modal("show");
             $("#editModalBody").html(
-                '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>',
+                window.renderModalSkeleton ? window.renderModalSkeleton("edit-form") : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>',
             );
             $.ajax({
                 url: url,
@@ -70,7 +70,7 @@ class PlatingIndex {
             const url = $(e.currentTarget).attr("href");
             $("#statusModal").modal("show");
             $("#statusModalBody").html(
-                '<div class="text-center py-5"><div class="spinner-border text-info" role="status"></div></div>',
+                window.renderModalSkeleton ? window.renderModalSkeleton("detail") : '<div class="text-center py-5"><div class="spinner-border text-info" role="status"></div></div>',
             );
             $.ajax({
                 url: url,

@@ -314,13 +314,8 @@
             </div>
         </form>
 
-        <!-- Loading Spinner -->
-        <div id="tableLoader" class="text-center py-5">
-            <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
-                <span class="sr-only">Loading...</span>
-            </div>
-            <h6 class="text-muted font-weight-bold">Memuat Data Alat Ukur...</h6>
-        </div>
+        <!-- Loading Skeleton -->
+        @include('partials.table_skeleton', ['loaderId' => 'tableLoader', 'rows' => 6])
 
         <!-- Table Container -->
         <div id="tableContainer" style="display: none;">
@@ -651,9 +646,13 @@
                                         </thead>
                                         <tbody id="tbodyHiddenTools">
                                             <tr>
-                                                <td colspan="5" class="text-center text-muted py-4">
-                                                    <i class="fas fa-spinner fa-spin mr-2 text-primary"></i> Memuat data alat ukur...
-                                                </td>
+                                                <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 92%;"></div></td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 84%;"></div></td>
+                                            </tr>
+                                            <tr>
+                                                <td colspan="5" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 78%;"></div></td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -772,7 +771,7 @@
             var hiddenToolsLoaded = false;
             $('#modalHiddenTools').on('show.bs.modal', function () {
                 if (!hiddenToolsLoaded) {
-                    $('#tbodyHiddenTools').html('<tr><td colspan="5" class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-2 text-primary"></i> Memuat data alat ukur...</td></tr>');
+                    $('#tbodyHiddenTools').html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(5, 4) : '');
                     fetch("{{ route('calibration.tools.hidden_tools_data', ['plant' => $plantCode]) }}")
                         .then(function(res) { return res.json(); })
                         .then(function(data) {

@@ -279,7 +279,7 @@ $(document).ready(function () {
         var hiddenItemsLoaded = false;
         $('#modalHiddenItems, #modalManageHiddenItems').on('show.bs.modal', function () {
             if (!hiddenItemsLoaded) {
-                $('#tbodyHiddenItems').html('<tr><td colspan="5" class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin mr-2 text-primary"></i> Memuat data item...</td></tr>');
+                $('#tbodyHiddenItems').html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(5, 4) : '');
                 fetch(window.inProcessConfig.routeHiddenItemsData)
                     .then(function(res) { return res.json(); })
                     .then(function(data) {

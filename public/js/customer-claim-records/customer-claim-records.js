@@ -64,9 +64,8 @@ $(document).ready(function () {
         },
         initComplete: function () {
             $('#tableLoader').hide();
-            $('#tableContainer').fadeIn('fast', function () {
-                table.columns.adjust();
-            });
+            $('#tableContainer').show();
+            this.api().columns.adjust();
         },
         drawCallback: function () {
             const api = this.api();
@@ -288,7 +287,7 @@ $(document).ready(function () {
 
         $('#previewModalLabel').text('Preview: ' + filename);
         $('#btn-download-full').attr('href', url);
-        previewBody.html('<div class="text-center p-5 text-white"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading...</div>');
+        previewBody.html(window.renderModalSkeleton ? window.renderModalSkeleton('preview') : '<div class="text-center p-5 text-white"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading...</div>');
 
         if (['jpg', 'jpeg', 'png', 'gif'].includes(extension)) {
             previewBody.html(`<img src="${url}" class="img-fluid d-block mx-auto shadow">`);

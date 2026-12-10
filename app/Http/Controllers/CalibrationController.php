@@ -657,6 +657,8 @@ class CalibrationController extends Controller
             }
         }
 
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
+
         return redirect()->route('calibration.tools.index', [
             'plant' => $request->plant,
             'year' => $request->input('year', date('Y'))
@@ -805,6 +807,8 @@ class CalibrationController extends Controller
             }
         }
 
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
+
         return redirect()->route('calibration.tools.index', [
             'plant' => $request->plant,
             'year' => $request->input('year', date('Y'))
@@ -836,6 +840,7 @@ class CalibrationController extends Controller
         $plantCode = $request->input('plant') ?? ($tool->plant ? $tool->plant->code : 'jakarta');
         $tool->delete();
         ActivityLogger::log('deleted', null, "Menghapus Master Data Alat Kalibrasi: {$toolName}");
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
 
         return redirect()->route('calibration.tools.index', [
             'plant' => $plantCode,
@@ -879,6 +884,7 @@ class CalibrationController extends Controller
             'user_id' => auth()->id(),
         ]);
         ActivityLogger::log('created', $tool, "Melaporkan masalah ({$request->problem_type}) pada alat kalibrasi: {$tool->name_alat}");
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
 
         return redirect()->route('calibration.tools.index', [
             'plant' => $request->plant,
@@ -936,6 +942,8 @@ class CalibrationController extends Controller
             $tool->delete();
             $message = 'Judgment NG berhasil disimpan. Alat telah dihapus.';
         }
+
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
 
         return redirect()->route('calibration.tools.problem-logs', [
             'plant' => $request->plant,
@@ -1610,6 +1618,8 @@ class CalibrationController extends Controller
                 }
             }
 
+            \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
+
             return redirect()->route('calibration.tools.index', [
                 'plant' => $request->plant,
                 'year' => date('Y', strtotime($request->tanggal_verifikasi))
@@ -1769,6 +1779,8 @@ class CalibrationController extends Controller
                 // to preserve manual offsets or lifetime counters.
             }
 
+            \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
+
             return redirect()->route('calibration.verifications.index', [
                 'plant' => $request->plant,
                 'year' => $request->input('year', date('Y'))
@@ -1811,6 +1823,8 @@ class CalibrationController extends Controller
             $currentC = (int) preg_replace('/[^0-9]/', '', $tool->riwayat_kalibrasi ?? '1');
             $tool->update(['riwayat_kalibrasi' => max(0, $currentC - 1) . ' Kali']);
         }
+
+        \Illuminate\Support\Facades\Cache::forget('notifications_calibration_due_soon_v2');
 
         return redirect()->route('calibration.verifications.index', [
             'plant' => $plantCode,

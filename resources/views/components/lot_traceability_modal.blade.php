@@ -64,10 +64,22 @@
                     </div>
                 </div>
 
-                {{-- Loading Indicator --}}
-                <div id="traceLoadingState" class="text-center py-5 d-none">
-                    <div class="spinner-border text-primary mb-2" role="status"></div>
-                    <div class="small font-weight-bold text-muted">Mengambil data traceability...</div>
+                {{-- Loading Indicator (Skeleton 2 Kolom sesuai konten traceability) --}}
+                <div id="traceLoadingState" class="d-none py-2">
+                    <div class="sk-grid-2">
+                        <div class="sk-modal-card">
+                            <div class="sk-box" style="height: 16px; width: 45%; margin-bottom: 0.25rem;"></div>
+                            <div class="sk-box" style="height: 54px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 54px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 54px; width: 92%;"></div>
+                        </div>
+                        <div class="sk-modal-card">
+                            <div class="sk-box" style="height: 16px; width: 55%; margin-bottom: 0.25rem;"></div>
+                            <div class="sk-box" style="height: 54px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 54px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 54px; width: 88%;"></div>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Error State --}}

@@ -116,9 +116,8 @@ $(document).ready(function () {
             initComplete: function(settings, json) {
                 // ponytail: Prevent FOUC
                 $('#tableLoader').hide();
-                $('#tableContainer').fadeIn('fast', function() {
-                    table.columns.adjust();
-                });
+                $('#tableContainer').show();
+                this.api().columns.adjust();
             },
             drawCallback: function(settings) {
                 // ponytail: Highlight search keywords safely using TreeWalker

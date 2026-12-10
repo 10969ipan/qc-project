@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AppMenu;
+use App\Models\CalibrationTool;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class NotificationController extends Controller
 {
@@ -19,9 +22,11 @@ class NotificationController extends Controller
 
         $user = auth()->user();
         $role = $user->role ?? '';
-        $approverRoles = ['supervisor', 'supervisor_qc', 'asst_manager', 'asst_manager_qc', 'admin'];
-        $notifications = collect();
-        $unreadCount = 0;
+        $offset = max(0, (int) $request->input('offset', 0));
+        $limit = min(50, max(1, (int) $request->input('limit', 20)));
+
+        $masterTotal = 0;
+        $masterNotifications = collect();
 
         // 1. Approval Master Data Item untuk Approver
         if ($user && $user->canApproveMasterItem()) {
@@ -44,40 +49,204 @@ class NotificationController extends Controller
                     ->whereNull('asst_mgr_approved_at');
             }
 
-            $unreadCount = (clone $pendingQuery)->count();
-            $pendingItems = $pendingQuery->latest('updated_at')->limit(20)->get();
+            $masterTotal = (clone $pendingQuery)->count();
+            if ($offset < $masterTotal) {
+                $pendingItems = $pendingQuery->latest('updated_at')->skip($offset)->take($limit)->get();
 
-            $notifications = $pendingItems->map(function ($item) {
-                $plantName = optional($item->plant)->name ?? 'Plant';
-                $plantCode = optional($item->plant)->code ?: 'total';
-                $isNew = empty($item->pending_changes);
-                $title = ($isNew ? 'Master Item Baru: ' : 'Pembaruan Item: ') . $item->name;
-                $message = "Menunggu approval di Plant {$plantName} (Diajukan oleh: " . (optional($item->requester)->name ?? 'Staff') . ")";
+                $masterNotifications = $pendingItems->map(function ($item) {
+                    $plantName = optional($item->plant)->name ?? 'Plant';
+                    $plantCode = optional($item->plant)->code ?: 'total';
+                    $isNew = empty($item->pending_changes);
+                    $title = ($isNew ? 'Master Item Baru: ' : 'Pembaruan Item: ') . $item->name;
+                    $requester = $item->requester;
+                    $requesterName = optional($requester)->name ?? 'Staff';
+                    $requesterRole = optional($requester)->role_display_name ?? strtoupper(optional($requester)->role ?? 'STAFF');
+                    $categoryName = optional($item->category)->name;
 
-                return (object)[
-                    'id' => $item->id,
-                    'type' => 'master_item_approval',
-                    'title' => $title,
-                    'message' => $message,
-                    'is_read' => false,
-                    'created_at' => $item->updated_at ?? $item->created_at,
-                    'data' => [
-                        'url' => route('admin.items.index', [
-                            'plant' => $plantCode,
-                            'approval_status' => 'pending',
-                            'f_item_id' => $item->id,
-                            'item_id' => $item->id
-                        ]),
-                        'item_id' => $item->id,
-                        'is_pending_approval' => true
-                    ]
-                ];
-            });
+                    $detailParts = ["Menunggu approval di Plant {$plantName}"];
+                    if (!empty($item->part_number)) {
+                        $detailParts[] = "Part No: {$item->part_number}";
+                    }
+                    if (!empty($categoryName)) {
+                        $detailParts[] = "Kategori: {$categoryName}";
+                    }
+                    $message = implode(' • ', $detailParts);
+
+                    return (object)[
+                        'id' => $item->id,
+                        'type' => 'master_item_approval',
+                        'title' => $title,
+                        'message' => $message,
+                        'plant_name' => $plantName,
+                        'part_number' => $item->part_number,
+                        'category_name' => $categoryName,
+                        'requester_name' => $requesterName,
+                        'requester_role' => $requesterRole,
+                        'is_read' => false,
+                        'created_at' => $item->updated_at ?? $item->created_at,
+                        'data' => [
+                            'url' => route('admin.items.index', [
+                                'plant' => $plantCode,
+                                'approval_status' => 'pending',
+                                'f_item_id' => $item->id,
+                                'item_id' => $item->id
+                            ]),
+                            'item_id' => $item->id,
+                            'is_pending_approval' => true
+                        ]
+                    ];
+                });
+            }
         }
+
+        $calTotal = 0;
+        $calNotifications = collect();
+
+        // 2. Kalibrasi: Alat Mendekati Jadwal Verifikasi (status_kalibrasi === 'due_soon')
+        // Hanya untuk role/user yang memiliki akses ke menu Kalibrasi
+        if ($user && AppMenu::hasAnyRoutePermission(['calibration.tools.index', 'calibration.schedule.index', 'calibration.verifications.index'], 'view', $user)) {
+            $allDueSoon = Cache::remember('notifications_calibration_due_soon_v2', 300, function () {
+                $today = now()->startOfDay();
+                $tools = CalibrationTool::withoutGlobalScope('plant')
+                    ->select(['id', 'plant_id', 'name_alat', 'serial_number', 'bagian', 'jenis_kalibrasi', 'frekuensi_kalibrasi', 'schedule_planning', 'status'])
+                    ->with([
+                        'plant:id,name,code',
+                        'latestVerification',
+                        'schedules:id,tool_id,schedule_date',
+                        'verifications:id,tool_id,tanggal_verifikasi',
+                        'pendingLogs:id,calibration_tool_id,judgment_status',
+                    ])
+                    ->whereRaw('UPPER(jenis_kalibrasi) = ?', ['INTERNAL'])
+                    ->where(function ($q) {
+                        $q->whereNull('status')->orWhere('status', '!=', 'BROKEN');
+                    })
+                    ->get();
+
+                return $tools->map(function ($tool) use ($today) {
+                    if ($tool->pendingLogs->isNotEmpty()) {
+                        return null;
+                    }
+
+                    // Hitung next_calibration_date dari relasi yang sudah di-eager-load (0 query tambahan)
+                    $next = null;
+                    $latest = $tool->latestVerification;
+                    if ($latest && $latest->tanggal_verifikasi) {
+                        if ($latest->next_kalibrasi) {
+                            $next = \Carbon\Carbon::parse((string) $latest->next_kalibrasi)->startOfDay();
+                        } elseif ($tool->frekuensi_kalibrasi) {
+                            $vDate = \Carbon\Carbon::parse((string) $latest->tanggal_verifikasi)->startOfDay();
+                            $freq = strtolower($tool->frekuensi_kalibrasi);
+                            $nVDate = clone $vDate;
+                            if (strpos($freq, 'bulan') !== false) {
+                                $val = (int) filter_var($freq, FILTER_SANITIZE_NUMBER_INT);
+                                $nVDate->addMonths($val ?: 6);
+                            } elseif (strpos($freq, 'tahun') !== false) {
+                                $val = (int) filter_var($freq, FILTER_SANITIZE_NUMBER_INT);
+                                $nVDate->addYears($val ?: 1);
+                            } else {
+                                $nVDate->addMonths(12);
+                            }
+                            $next = $nVDate;
+                        }
+                    }
+
+                    if (!$next) {
+                        $nextSch = $tool->schedules
+                            ->filter(fn ($s) => $s->schedule_date && $s->schedule_date->gte($today))
+                            ->sortBy('schedule_date')
+                            ->first();
+                        if ($nextSch) {
+                            $next = \Carbon\Carbon::parse((string) $nextSch->schedule_date)->startOfDay();
+                        } else {
+                            $lastSch = $tool->schedules->sortByDesc('schedule_date')->first();
+                            if ($lastSch && $lastSch->schedule_date) {
+                                $next = \Carbon\Carbon::parse((string) $lastSch->schedule_date)->startOfDay();
+                            } elseif ($tool->schedule_planning) {
+                                $next = \Carbon\Carbon::parse((string) $tool->schedule_planning)->startOfDay();
+                            }
+                        }
+                    }
+
+                    if (!$next || $today->gt($next)) {
+                        return null;
+                    }
+
+                    $monthStart = $next->copy()->startOfMonth();
+                    $hasValidVerif = $tool->verifications->contains(function ($v) use ($monthStart) {
+                        return $v->tanggal_verifikasi && \Carbon\Carbon::parse((string) $v->tanggal_verifikasi)->gte($monthStart);
+                    });
+                    if ($hasValidVerif) {
+                        return null;
+                    }
+
+                    $daysToNext = $today->diffInDays($next, false);
+                    if ($daysToNext < 0 || $daysToNext >= 7) {
+                        return null;
+                    }
+
+                    $plantName = optional($tool->plant)->name ?? 'Plant';
+                    $plantCode = optional($tool->plant)->code ?: 'jakarta';
+                    $targetDateStr = $next->format('d/m/Y');
+
+                    return [
+                        'id' => 'cal_' . $tool->id,
+                        'plant_id' => $tool->plant_id,
+                        'type' => 'calibration_due_soon',
+                        'title' => 'Mendekati Jadwal Verifikasi: ' . $tool->name_alat,
+                        'message' => "Target kalibrasi {$targetDateStr} di Plant {$plantName}",
+                        'plant_name' => $plantName,
+                        'serial_number' => $tool->serial_number,
+                        'bagian' => $tool->bagian,
+                        'target_date' => $targetDateStr,
+                        'requester_name' => 'Jadwal Kalibrasi',
+                        'requester_role' => strtoupper($plantName),
+                        'is_read' => false,
+                        'created_at' => $next->toIso8601String(),
+                        'data' => [
+                            'url' => route('calibration.tools.index', [
+                                'plant' => $plantCode,
+                                'tool_id' => $tool->id,
+                            ]),
+                            'tool_id' => $tool->id,
+                            'is_pending_approval' => true,
+                        ],
+                    ];
+                })->filter()->values();
+            });
+
+            $totalPlantId = \App\Models\Plant::where('code', 'total')->value('id');
+            $isCrossPlant = in_array($role, ['admin', 'asst_manager', 'asst_manager_qc']);
+
+            $filteredDueSoon = $allDueSoon->filter(function ($item) use ($isCrossPlant, $user, $totalPlantId) {
+                if ($isCrossPlant || empty($user->plant_id) || $user->plant_id === $totalPlantId) {
+                    return true;
+                }
+                return (string) ($item['plant_id'] ?? '') === (string) $user->plant_id;
+            })->values();
+
+            $calTotal = $filteredDueSoon->count();
+            $calOffset = max(0, $offset - $masterTotal);
+            $calTake = max(0, $limit - $masterNotifications->count());
+
+            if ($calTake > 0 && $calOffset < $calTotal) {
+                $calNotifications = $filteredDueSoon->slice($calOffset, $calTake)->map(function ($item) {
+                    unset($item['plant_id']);
+                    return (object) $item;
+                })->values();
+            }
+        }
+
+        $notifications = $masterNotifications->concat($calNotifications)->values();
+        $unreadCount = $masterTotal + $calTotal;
+        $nextOffset = $offset + $notifications->count();
+        $hasMore = $nextOffset < $unreadCount;
 
         return response()->json([
             'notifications' => $notifications,
-            'unread_count' => $unreadCount
+            'unread_count' => $unreadCount,
+            'has_more' => $hasMore,
+            'next_offset' => $nextOffset,
+            'remaining_count' => max(0, $unreadCount - $nextOffset),
         ]);
     }
 
@@ -89,6 +258,10 @@ class NotificationController extends Controller
     public function markAsRead($id)
     {
         $user = auth()->user();
+
+        if (is_string($id) && str_starts_with($id, 'cal_')) {
+            return response()->json(['success' => true]);
+        }
 
         // 1. Cek apakah ini ID dari Master Data Item (Approval Pending)
         $item = \App\Models\Item::withoutGlobalScope('plant')->find($id);

@@ -793,12 +793,7 @@
                 </div>
                 <div class="modal-body bg-light px-4 py-4" id="editModalBody">
                     <!-- Loaded via AJAX -->
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="sr-only">Loading...</span>
-                        </div>
-                        <p class="mt-2 text-muted small">Memuat data checksheet...</p>
-                    </div>
+                    @include('partials.modal_skeleton', ['type' => 'edit-form'])
                 </div>
             </div>
         </div>
@@ -1080,10 +1075,13 @@
                                     </thead>
                                     <tbody id="arrivalLogTableBody" style="color: #334155;">
                                         <tr>
-                                            <td colspan="8" class="text-center py-4 text-muted">
-                                                <i class="fas fa-spinner fa-spin fa-2x mb-2 d-block text-primary"></i>
-                                                Memuat log data stok...
-                                            </td>
+                                            <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 92%;"></div></td>
+                                        </tr>
+                                        <tr>
+                                            <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 85%;"></div></td>
+                                        </tr>
+                                        <tr>
+                                            <td colspan="8" class="py-2 px-3"><div class="sk-box" style="height: 18px; width: 88%;"></div></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1390,14 +1388,7 @@
             e.preventDefault();
             const url = $(this).attr('href');
             $('#editModal').modal('show');
-            $('#editModalBody').html(`
-                <div class="text-center py-5">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="sr-only">Loading...</span>
-                    </div>
-                    <p class="mt-2 text-muted small">Memuat data checksheet...</p>
-                </div>
-            `);
+            $('#editModalBody').html(window.renderModalSkeleton ? window.renderModalSkeleton('edit-form') : '');
 
             $.get(url, function (data) {
                 $('#editModalBody').html(data);
@@ -1483,7 +1474,7 @@
         // --- Log Activity & Riwayat Stok Kedatangan ---
         function fetchArrivalLogsIndex() {
             var $tbody = $('#arrivalLogTableBody');
-            $tbody.html('<tr><td colspan="8" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin fa-2x mb-2 d-block text-primary"></i><br>Memuat log data stok...</td></tr>');
+            $tbody.html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(8, 4) : '');
 
             var urlPlant = new URLSearchParams(window.location.search).get('plant');
             var currentPlant = urlPlant || '{{ request("plant") ?? auth()->user()->plant_id }}';

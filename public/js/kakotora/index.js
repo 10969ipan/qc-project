@@ -366,9 +366,8 @@
                 initComplete: function(settings, json) {
                     // ponytail: Prevent FOUC (Flash of Unstyled Content) by showing table only after fully initialized
                     $('#tableLoader').hide();
-                    $('#tableContainer').fadeIn('fast', function() {
-                        table.columns.adjust(); // fix squished headers
-                    });
+                    $('#tableContainer').show();
+                    this.api().columns.adjust(); // fix squished headers
                 },
                 drawCallback: function(settings) {
                     // ponytail: Highlight search keywords safely using TreeWalker (supports multiple words & overlapping)

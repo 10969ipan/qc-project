@@ -4,9 +4,8 @@ $(document).ready(function() {
             processing: true,
             initComplete: function(settings, json) {
                 $('#tableLoader').hide();
-                $('#tableContainer').fadeIn('fast', function() {
-                    table.columns.adjust();
-                });
+                $('#tableContainer').show();
+                this.api().columns.adjust();
             }
         });
 

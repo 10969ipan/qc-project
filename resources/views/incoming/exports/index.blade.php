@@ -660,10 +660,7 @@
                 </div>
                 <div class="modal-body" style="background:#f8fafc; padding:1.5rem; max-height:65vh; overflow-y:auto;">
                     <div id="editExportFormContainer">
-                        <div class="text-center py-5">
-                            <div class="spinner-border text-primary" role="status"><span class="sr-only">Loading...</span></div>
-                            <p class="mt-2 text-muted">Memuat form edit...</p>
-                        </div>
+                        @include('partials.modal_skeleton', ['type' => 'edit-form'])
                     </div>
                 </div>
             </div>
@@ -695,7 +692,7 @@
             const url = $(this).data('url');
             const updateUrl = $(this).data('update-url');
             $('#editExportFormContainer').html(
-                '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Memuat form edit...</p></div>'
+                window.renderModalSkeleton ? window.renderModalSkeleton('edit-form') : '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">Memuat form edit...</p></div>'
             );
             $('#editExportModal').modal('show');
             $.ajax({

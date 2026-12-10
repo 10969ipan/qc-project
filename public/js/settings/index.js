@@ -787,14 +787,7 @@ $(document).ready(function () {
     // Activity Logs Logic
     function fetchActivityLogs(page = 1) {
         const search = $('#searchLogs').val() || '';
-        $('#activityLogsBody').html(`
-                <tr>
-                    <td colspan="4" class="text-center py-5">
-                        <div class="spinner-border spinner-border-sm text-primary mr-2" role="status"></div>
-                        Memuat data log...
-                    </td>
-                </tr>
-            `);
+        $('#activityLogsBody').html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(4, 5) : '');
 
         $.ajax({
             url: window.settingsConfig.var_7 + "?page=" + page + "&search=" + encodeURIComponent(search),
@@ -1421,7 +1414,7 @@ $(document).ready(function () {
     // Load Document Headers
     function loadDocumentHeaders() {
         var tbody = $('#documentHeadersTable tbody');
-        tbody.html('<tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm mr-2 text-primary"></div> Memuat data...</td></tr>');
+        tbody.html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(6, 4) : '');
 
         $.ajax({
             url: window.settingsConfig.var_13,
@@ -1575,9 +1568,9 @@ $(document).ready(function () {
         const menuContainer = $('#bodyTableMenuBackups');
         if (dbContainer.length === 0) return;
 
-        dbContainer.html('<tr><td colspan="5" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2 text-warning"></i>Memuat daftar file backup database...</td></tr>');
+        dbContainer.html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(5, 3) : '');
         if (menuContainer.length > 0) {
-            menuContainer.html('<tr><td colspan="5" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin mr-2 text-warning"></i>Memuat daftar file backup per-menu...</td></tr>');
+            menuContainer.html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(5, 3) : '');
         }
 
         const backupBaseUrl = (window.settingsConfig && window.settingsConfig.var_backup) ? window.settingsConfig.var_backup : '/admin/backup';

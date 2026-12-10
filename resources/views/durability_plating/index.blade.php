@@ -294,13 +294,8 @@
                 </button>
             </div>
         </form>
-        <!-- Loading Spinner -->
-        <div id="tableLoader" class="text-center py-5">
-            <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
-                <span class="sr-only">Loading...</span>
-            </div>
-            <h6 class="text-muted font-weight-bold">Memuat Data...</h6>
-        </div>
+        <!-- Loading Skeleton -->
+        @include('partials.table_skeleton', ['loaderId' => 'tableLoader', 'rows' => 6])
 
         <!-- Table Container (Hidden until initialized) -->
         <div id="tableContainer" style="display: none;">
@@ -969,9 +964,8 @@
             pageLength: 10,
             initComplete: function(settings, json) {
                 $('#tableLoader').hide();
-                $('#tableContainer').fadeIn('fast', function() {
-                    table.columns.adjust();
-                });
+                $('#tableContainer').show();
+                table.columns.adjust();
             }
         });
 

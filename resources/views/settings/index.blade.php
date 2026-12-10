@@ -2,6 +2,10 @@
 
 @section('title', 'Pengaturan Sistem Utama')
 
+@push('styles')
+    @include('settings.styles')
+@endpush
+
 @section('content')
 <div class="d-sm-flex align-items-center justify-content-between mb-4">
     <div>
@@ -45,7 +49,7 @@
                     </a>
                     @if(in_array(strtolower(auth()->user()->role ?? ''), ['admin', 'superadmin', 'administrator']))
                     <a class="nav-link settings-sidebar-item" id="backup-restore-tab" data-toggle="pill" href="#backup-restore" role="tab" aria-controls="backup-restore" aria-selected="false">
-                        <span><i class="fas fa-database text-warning mr-1"></i> Backup & Restore</span>
+                        <span>Backup & Restore</span>
                     </a>
                     @endif
 
@@ -59,7 +63,7 @@
         <div class="tab-content" id="settings-tabContent">
             
             <!-- Tab 0: Pengaturan Umum -->
-            <div class="tab-pane fade show active" id="general" role="tabpanel" aria-labelledby="general-tab">
+            <div class="tab-pane show active" id="general" role="tabpanel" aria-labelledby="general-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-4 d-flex justify-content-between align-items-center border-bottom-0 px-4">
                         <div>
@@ -242,7 +246,7 @@
 
                                     <div class="tab-content" id="pillsPlantMeasuringToolsContent">
                                         @foreach($activePlants as $index => $plant)
-                                            <div class="tab-pane fade {{ $index === 0 ? 'show active' : '' }}" id="content-mtool-{{ $plant->id }}" role="tabpanel">
+                                            <div class="tab-pane {{ $index === 0 ? 'show active' : '' }}" id="content-mtool-{{ $plant->id }}" role="tabpanel">
                                                 <div class="table-responsive measuring-tools-wrapper">
                                                     <table class="table table-hover table-sm text-nowrap table-inprocess-tools mb-0" id="tableMeasuringTools_{{ $plant->id }}">
                                                         <thead>
@@ -488,7 +492,7 @@
             </div>
 
             <!-- Tab: Dashboard Layout -->
-            <div class="tab-pane fade" id="dashboard-layout" role="tabpanel" aria-labelledby="dashboard-layout-tab">
+            <div class="tab-pane" id="dashboard-layout" role="tabpanel" aria-labelledby="dashboard-layout-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-4 d-flex justify-content-between align-items-center border-bottom-0 px-4">
                         <div>
@@ -566,7 +570,7 @@
             </div>
 
             <!-- Tab: Header Dokumen -->
-            <div class="tab-pane fade" id="header-dokumen" role="tabpanel" aria-labelledby="header-dokumen-tab">
+            <div class="tab-pane" id="header-dokumen" role="tabpanel" aria-labelledby="header-dokumen-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-4 d-flex justify-content-between align-items-center border-bottom-0 px-4">
                         <div>
@@ -603,7 +607,7 @@
             </div>
 
             <!-- Tab 1: Manajemen Akun -->
-            <div class="tab-pane fade" id="users" role="tabpanel" aria-labelledby="users-tab">
+            <div class="tab-pane" id="users" role="tabpanel" aria-labelledby="users-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-3 border-bottom-0">
                         <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-3">
@@ -722,7 +726,7 @@
 
 
             <!-- Tab 3: Hak Akses Modul -->
-            <div class="tab-pane fade" id="permissions" role="tabpanel" aria-labelledby="permissions-tab">
+            <div class="tab-pane" id="permissions" role="tabpanel" aria-labelledby="permissions-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-4 d-flex flex-wrap justify-content-between align-items-center border-bottom-0 px-4">
                         <div>
@@ -844,7 +848,7 @@
 
 
             <!-- Tab: Header Dokumen -->
-            <div class="tab-pane fade" id="header-dokumen" role="tabpanel" aria-labelledby="header-dokumen-tab">
+            <div class="tab-pane" id="header-dokumen" role="tabpanel" aria-labelledby="header-dokumen-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom-0">
                         <div>
@@ -880,7 +884,7 @@
             </div>
 
             <!-- Tab 4: Log Aktivitas -->
-            <div class="tab-pane fade" id="activity-logs" role="tabpanel" aria-labelledby="activity-logs-tab">
+            <div class="tab-pane" id="activity-logs" role="tabpanel" aria-labelledby="activity-logs-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom-0">
                         <h6 class="m-0 font-weight-bold text-dark">System Activity Logs</h6>
@@ -922,7 +926,7 @@
 
             @if(in_array(strtolower(auth()->user()->role ?? ''), ['admin', 'superadmin', 'administrator']))
             <!-- Tab: Backup & Restore -->
-            <div class="tab-pane fade" id="backup-restore" role="tabpanel" aria-labelledby="backup-restore-tab">
+            <div class="tab-pane" id="backup-restore" role="tabpanel" aria-labelledby="backup-restore-tab">
                 <!-- Section 1: Full System Backup & Restore -->
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
                     <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom-0">
@@ -1593,7 +1597,6 @@
 @endsection
 
 @push('scripts')
-    @include('settings.styles')
     <!-- Modal Import User -->
     <div class="modal fade" id="modalImportUser" tabindex="-1" role="dialog" aria-hidden="true" style="z-index: 1060;">
         <div class="modal-dialog modal-dialog-centered" role="document" style="z-index: 1061; pointer-events: auto;">

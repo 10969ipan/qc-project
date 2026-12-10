@@ -320,13 +320,8 @@
                 </style>
             </form>
 
-            <!-- Loading Spinner Animasi (Kakotora & In-Process Standard) -->
-            <div id="tableLoader" class="text-center py-5">
-                <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
-                    <span class="sr-only">Loading...</span>
-                </div>
-                <h6 class="text-muted font-weight-bold" style="font-size: 0.85rem; letter-spacing: 0.3px;">Memuat Data Master Item...</h6>
-            </div>
+            <!-- Loading Skeleton -->
+            @include('partials.table_skeleton', ['loaderId' => 'tableLoader', 'rows' => 6])
 
             <div class="table-responsive" id="tableContainer" style="display: none;">
                 <table id="checksheetTable" class="table table-hover text-center" width="100%" cellspacing="0">
@@ -1429,7 +1424,7 @@
                 function loadLogData(itemId, page = 1) {
                     const tbody = $('#tableLogItem tbody');
                     const pagination = $('#logItemPagination');
-                    tbody.html('<tr><td colspan="4" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary" role="status"></span> Memuat data...</td></tr>');
+                    tbody.html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(4, 4) : '');
                     pagination.empty();
 
                     $.ajax({

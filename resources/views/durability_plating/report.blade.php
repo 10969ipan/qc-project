@@ -64,10 +64,10 @@
         text-align: center !important;
     }
     
-    /* Sticky top offsets are set by JS dynamically */
+    /* Sticky top offsets (fallback before JS refinement) */
     #dataTable > thead > tr:nth-child(1) > th { top: 0 !important; z-index: 10 !important; }
-    #dataTable > thead > tr:nth-child(2) > th { z-index: 9 !important; }
-    #dataTable > thead > tr:nth-child(3) > th { z-index: 8 !important; }
+    #dataTable > thead > tr:nth-child(2) > th { top: 28px; z-index: 9 !important; }
+    #dataTable > thead > tr:nth-child(3) > th { top: 54px; z-index: 8 !important; }
 
     /* Fix column layout via table-layout auto */
     #dataTable {
@@ -516,16 +516,8 @@
 
 
 
-        <!-- Loading Spinner -->
-        <div id="tableLoader" class="text-center py-5">
-            <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
-                <span class="sr-only">Loading...</span>
-            </div>
-            <h6 class="text-muted font-weight-bold">Memuat Data Laporan...</h6>
-        </div>
-
-        <!-- Table Container (Hidden until initialized) -->
-        <div id="tableContainer" style="display: none;">
+        <!-- Table Container (Rendered immediately without double-loader flicker) -->
+        <div id="tableContainer">
             <div class="table-responsive mb-0" style="min-height: 280px;">
                 <table class="table table-bordered table-hover" id="dataTable">
                     {{-- ponytail: Hapus colgroup fixed-width, biarkan table-layout:auto menentukan lebar kolom otomatis --}}
@@ -637,6 +629,7 @@
                     </tr>
                 </thead>
                                                 <tbody>
+                    @php $reportItemsMap = []; @endphp
                     @foreach($reports as $index => $report)
                         @php
                             $std = $report->standard;
@@ -650,14 +643,40 @@
                             $evAfterTime = $evAfter . '_uploaded_at';
                             $evAfterTrialTime = $evAfterTrial . '_uploaded_at';
                             
-                            $reportData = $report->toArray();
+                            $reportData = $report->getAttributes();
                             $reportData['aktual_rn_trial'] = $report->aktual_rn_trial ?? null;
+                            $reportData['actual_cr_trial'] = $report->actual_cr_trial ?? null;
+                            $reportData['actual_ni_trial'] = $report->actual_ni_trial ?? null;
+                            $reportData['actual_cu_trial'] = $report->actual_cu_trial ?? null;
+                            $reportData['actual_corrodkote_waktu_trial'] = $report->actual_corrodkote_waktu_trial ?? null;
+                            $reportData['standar_jam_corrodkote_trial'] = $report->standar_jam_corrodkote_trial ?? null;
+                            $reportData['aktual_corrosion_trial'] = $report->aktual_corrosion_trial ?? null;
+                            $reportData['actual_cass_waktu_trial'] = $report->actual_cass_waktu_trial ?? null;
+                            $reportData['standar_jam_cass_trial'] = $report->standar_jam_cass_trial ?? null;
+                            $reportData['actual_salt_spray_waktu_trial'] = $report->actual_salt_spray_waktu_trial ?? null;
+                            $reportData['standar_jam_salt_spray_trial'] = $report->standar_jam_salt_spray_trial ?? null;
+                            $reportData['actual_porecount_trial'] = $report->actual_porecount_trial ?? null;
+                            $reportData['result_judgment_trial'] = $report->result_judgment_trial ?? null;
+                            $reportData['result_judgment_corrodkote_trial'] = $report->result_judgment_corrodkote_trial ?? null;
+                            $reportData['result_judgment_cass_trial'] = $report->result_judgment_cass_trial ?? null;
+                            $reportData['result_judgment_salt_spray_trial'] = $report->result_judgment_salt_spray_trial ?? null;
+                            $reportData['result_judgment_porecount_trial'] = $report->result_judgment_porecount_trial ?? null;
+                            $reportData['description_trial'] = $report->description_trial ?? null;
+                            $reportData['description_corrodkote_trial'] = $report->description_corrodkote_trial ?? null;
+                            $reportData['description_cass_trial'] = $report->description_cass_trial ?? null;
+                            $reportData['description_salt_spray_trial'] = $report->description_salt_spray_trial ?? null;
+                            $reportData['description_porecount_trial'] = $report->description_porecount_trial ?? null;
                             $reportData['evidence_before'] = $report->$evBefore;
                             $reportData['evidence_after'] = $report->$evAfter;
                             $reportData['evidence_after_trial'] = $report->$evAfterTrial;
                             $reportData['evidence_before_uploaded_at'] = $report->$evBeforeTime;
                             $reportData['evidence_after_uploaded_at'] = $report->$evAfterTime;
                             $reportData['evidence_after_trial_uploaded_at'] = $report->$evAfterTrialTime;
+                            foreach (['updatedBy' => 'updated_by', 'analis' => 'analis', 'analisCorrodkote' => 'analis_corrodkote', 'analisCass' => 'analis_cass', 'analisSaltSpray' => 'analis_salt_spray', 'analisPorecount' => 'analis_porecount'] as $rel => $key) {
+                                $relObj = $report->$rel;
+                                $reportData[$key] = $relObj ? ['name' => $relObj->name] : null;
+                            }
+                            $reportItemsMap[$report->id] = $reportData;
                         @endphp
                         <tr>
                             <td class="align-middle text-center">
@@ -982,7 +1001,11 @@
                                                         <i class="fas fa-check mr-1"></i> Approve{{ $isAdmin ? ' ' . $lbl : '' }}
                                                     </button>
                                                 </form>
-                                                <button type="button" class="btn btn-danger btn-sm shadow-sm" data-toggle="modal" data-target="#rejectModal{{ $report->id }}{{ $approvalRole }}" style="font-size: 0.72rem; padding: 3px 8px;" title="Reject">
+                                                <button type="button" class="btn btn-danger btn-sm shadow-sm btn-reject-modal"
+                                                    data-toggle="modal"
+                                                    data-target="#rejectModal"
+                                                    data-action="{{ route('standard-performance-tests.reject', ['id' => $report->id, 'type' => $approvalRole]) }}"
+                                                    style="font-size: 0.72rem; padding: 3px 8px;" title="Reject">
                                                     <i class="fas fa-times mr-1"></i> Reject
                                                 </button>
                                             @endif
@@ -1010,7 +1033,6 @@
                                                 @if($canEditReport)
                                                     <button type="button" class="dropdown-item btn-edit-thickness" 
                                                         data-id="{{ $report->id }}" 
-                                                        data-item="{{ json_encode($reportData) }}" 
                                                         data-part="{{ $std->part_name ?? '-' }}"
                                                         data-stdcu="{{ $std->thickness_cu ?? '' }}"
                                                         data-stdni="{{ $std->thickness_ni ?? '' }}"
@@ -1034,24 +1056,24 @@
 
                                                 @if(($canCreateReport || $canEditReport))
                                                     @if($testType == 'thickness')
-                                                        <button type="button" class="dropdown-item btn-input-corrodkote" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->corrodkote_time ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-corrodkote" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->corrodkote_time ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Corrodkote
                                                         </button>
-                                                        <button type="button" class="dropdown-item btn-input-cass" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->cass_time ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-cass" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->cass_time ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Cass Test
                                                         </button>
-                                                        <button type="button" class="dropdown-item btn-input-salt-spray" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->salt_spray_time ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-salt-spray" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->salt_spray_time ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Salt Spray
                                                         </button>
-                                                        <button type="button" class="dropdown-item btn-input-porecount" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-stdmin="{{ $std->porecount_std_min ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-porecount" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-stdmin="{{ $std->porecount_std_min ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Porecount
                                                         </button>
                                                     @elseif($testType == 'porecount')
-                                                        <button type="button" class="dropdown-item btn-input-cass" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->cass_time ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-cass" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-time="{{ $std->cass_time ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Cass Test
                                                         </button>
                                                     @elseif($testType == 'cass')
-                                                        <button type="button" class="dropdown-item btn-input-porecount" data-id="{{ $report->id }}" data-item="{{ json_encode($report) }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-stdmin="{{ $std->porecount_std_min ?? '' }}">
+                                                        <button type="button" class="dropdown-item btn-input-porecount" data-id="{{ $report->id }}" data-part="{{ $std->part_name ?? '-' }}" data-customer="{{ $std->customer_name ?? '-' }}" data-std="{{ $std->customer_standard ?? '-' }}" data-stdmin="{{ $std->porecount_std_min ?? '' }}">
                                                             <i class="fas fa-plus text-primary fa-fw mr-2"></i> Input Porecount
                                                         </button>
                                                     @endif
@@ -2766,6 +2788,7 @@
 <script src="{{ asset('js/vendor/item-search.js') }}?v={{ filemtime(public_path('js/vendor/item-search.js')) }}"></script>
 <script src="{{ asset('js/traceability/lot-trace.js') }}?v={{ filemtime(public_path('js/traceability/lot-trace.js')) }}"></script>
 <script>
+    window.__DURABILITY_REPORT_ITEMS__ = @json($reportItemsMap ?? []);
     window.__DURABILITY_PLATING_REPORT__ = {
         updateUrl: "{{ route('standard-performance-tests.thickness.update', ':id') }}",
         updateApprovalUrl: "{{ route('standard-performance-tests.update_approval', ':id') }}",
@@ -3334,55 +3357,36 @@
 </div>
 @endif
 
-<!-- Rejection Modals -->
-@foreach($reports as $report)
-    @foreach(['supervisor', 'supervisor_plating', 'asst_manager', 'asst_manager_plating'] as $rejectType)
-        @php
-            $canReject = false;
-            $userRole = auth()->user()->role;
-            if ($rejectType == 'supervisor' && (($userRole === 'supervisor' || $userRole === 'supervisor_qc' || $userRole === 'admin') && (!$report->supervisor_qc || $report->supervisor_qc === 'REJECTED'))) {
-                $canReject = true;
-            } elseif ($rejectType == 'supervisor_plating' && (($userRole === 'supervisor_plating' || $userRole === 'admin') && (!$report->supervisor_plating || $report->supervisor_plating === 'REJECTED'))) {
-                $canReject = true;
-            } elseif ($rejectType == 'asst_manager' && (($userRole === 'asst_manager' || $userRole === 'asst_manager_qc' || $userRole === 'admin') && (!$report->asst_manager_qc || $report->asst_manager_qc === 'REJECTED'))) {
-                $canReject = true;
-            } elseif ($rejectType == 'asst_manager_plating' && (($userRole === 'asst_manager_plating' || $userRole === 'admin') && (!$report->asst_manager_plating || $report->asst_manager_plating === 'REJECTED'))) {
-                $canReject = true;
-            }
-        @endphp
-        @if($canReject)
-            <div class="modal fade" id="rejectModal{{ $report->id }}{{ $rejectType }}" tabindex="-1" role="dialog" aria-labelledby="rejectModalLabel{{ $report->id }}{{ $rejectType }}" aria-hidden="true">
-                <div class="modal-dialog" role="document">
-                    <div class="modal-content border-0 shadow">
-                        <div class="modal-header bg-danger text-white py-2 px-3" style="border-radius: 12px 12px 0 0;">
-                            <h5 class="modal-title font-weight-bold" style="font-size: 0.95rem;">
-                                <i class="fas fa-exclamation-circle mr-1"></i> Alasan Penolakan Laporan
-                            </h5>
-                            <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                                <span aria-hidden="true">&times;</span>
-                            </button>
-                        </div>
-                        <form action="{{ route('standard-performance-tests.reject', ['id' => $report->id, 'type' => $rejectType]) }}" method="POST" class="reject-form">
-                            @csrf
-                            <div class="modal-body p-3">
-                                <div class="form-group mb-2">
-                                    <label for="rejection_remarks_{{ $report->id }}_{{ $rejectType }}" class="small font-weight-bold text-gray-700">Keterangan / Alasan Reject:</label>
-                                    <textarea name="rejection_remarks" id="rejection_remarks_{{ $report->id }}_{{ $rejectType }}" class="form-control form-control-sm border-0 shadow-sm" rows="3" required placeholder="Masukkan alasan penolakan..."></textarea>
-                                </div>
-                            </div>
-                            <div class="modal-footer py-2 px-3 bg-light" style="border-radius: 0 0 12px 12px;">
-                                <button type="button" class="btn btn-light btn-sm border" data-dismiss="modal">Batal</button>
-                                <button type="submit" class="btn btn-danger btn-sm shadow-sm">
-                                    <i class="fas fa-paper-plane mr-1"></i> Kirim Penolakan
-                                </button>
-                            </div>
-                        </form>
+<!-- Reusable Rejection Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1" role="dialog" aria-labelledby="rejectModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white py-2 px-3" style="border-radius: 12px 12px 0 0;">
+                <h5 class="modal-title font-weight-bold" id="rejectModalLabel" style="font-size: 0.95rem;">
+                    <i class="fas fa-exclamation-circle mr-1"></i> Alasan Penolakan Laporan
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="reusableRejectForm" action="" method="POST" class="reject-form">
+                @csrf
+                <div class="modal-body p-3">
+                    <div class="form-group mb-2">
+                        <label for="reusable_rejection_remarks" class="small font-weight-bold text-gray-700">Keterangan / Alasan Reject:</label>
+                        <textarea name="rejection_remarks" id="reusable_rejection_remarks" class="form-control form-control-sm border-0 shadow-sm" rows="3" required placeholder="Masukkan alasan penolakan..."></textarea>
                     </div>
                 </div>
-            </div>
-        @endif
-    @endforeach
-@endforeach
+                <div class="modal-footer py-2 px-3 bg-light" style="border-radius: 0 0 12px 12px;">
+                    <button type="button" class="btn btn-light btn-sm border" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger btn-sm shadow-sm">
+                        <i class="fas fa-paper-plane mr-1"></i> Kirim Penolakan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <!-- Modal Edit Status Approval -->
 <div class="modal fade" id="modalEditApproval" tabindex="-1" role="dialog" aria-hidden="true">

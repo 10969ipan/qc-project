@@ -203,6 +203,170 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     };
 
+    function resolveSkeletonVariant(rawUrl) {
+        let pathname = '';
+        try {
+            const parsed = new URL(rawUrl || '', window.location.origin);
+            pathname = (parsed.pathname || '').toLowerCase();
+        } catch (err) {
+            pathname = String(rawUrl || '').toLowerCase();
+        }
+
+        if (pathname === '/' || pathname === '/dashboard' || pathname.endsWith('/dashboard')) {
+            return 'dashboard';
+        }
+        if (
+            pathname.includes('/create') ||
+            pathname.includes('/edit') ||
+            (pathname.includes('sub-assy') && !pathname.includes('checksheets') && !pathname.includes('index'))
+        ) {
+            return 'form';
+        }
+        if (
+            pathname.includes('traceability') ||
+            pathname.includes('lot-trace') ||
+            pathname.includes('dandory') ||
+            pathname.includes('operator-compliance') ||
+            pathname.includes('leveling')
+        ) {
+            return 'traceability';
+        }
+        if (
+            pathname.includes('monthly-reports') ||
+            pathname.includes('customer-claims') ||
+            pathname.includes('durability-plating') ||
+            pathname.includes('calibration')
+        ) {
+            return 'report';
+        }
+        if (
+            pathname.includes('settings') ||
+            pathname.includes('profile') ||
+            pathname.includes('users')
+        ) {
+            return 'settings';
+        }
+
+        return 'table';
+    }
+
+    function showGlobalSkeleton(variant) {
+        const $loader = $('#global-loader');
+        if (!$loader.length) return;
+
+        const targetVariant = variant || 'table';
+        $loader.find('.sk-variant').removeClass('is-active');
+        const $matched = $loader.find(`.sk-variant[data-skeleton="${targetVariant}"]`);
+        if ($matched.length) {
+            $matched.addClass('is-active');
+        } else {
+            $loader.find('.sk-variant[data-skeleton="table"]').addClass('is-active');
+        }
+
+        $loader.css({
+            'display': 'flex',
+            'pointer-events': 'auto'
+        });
+    }
+    window.showGlobalSkeleton = showGlobalSkeleton;
+
+    window.renderModalSkeleton = function (type) {
+        const mode = type || 'detail';
+        if (mode === 'edit-form') {
+            return `
+                <div class="sk-modal-wrap">
+                    <div class="sk-grid-2">
+                        <div class="sk-modal-card">
+                            <div class="sk-box" style="height: 16px; width: 55%; margin-bottom: 0.25rem;"></div>
+                            <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                            <div class="sk-grid-2">
+                                <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                                <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                            </div>
+                            <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 34px; width: 85%;"></div>
+                        </div>
+                        <div class="sk-modal-card">
+                            <div class="sk-box" style="height: 16px; width: 50%; margin-bottom: 0.25rem;"></div>
+                            <div class="sk-grid-2">
+                                <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                                <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                            </div>
+                            <div class="sk-box" style="height: 34px; width: 100%;"></div>
+                            <div class="sk-box" style="height: 68px; width: 100%;"></div>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                        <div class="sk-box" style="height: 34px; width: 90px;"></div>
+                        <div class="sk-box" style="height: 34px; width: 130px;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (mode === 'table') {
+            return `
+                <div class="sk-modal-wrap">
+                    <div class="sk-modal-card">
+                        <div class="sk-box" style="height: 16px; width: 35%;"></div>
+                        <div class="sk-box" style="height: 32px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 32px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 32px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 32px; width: 92%;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (mode === 'preview') {
+            return `
+                <div class="sk-modal-wrap" style="align-items: center;">
+                    <div class="sk-modal-card" style="width: 100%; max-width: 420px; align-items: center;">
+                        <div class="sk-box" style="height: 16px; width: 60%;"></div>
+                        <div class="sk-box" style="height: 200px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 14px; width: 75%;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Default: 'detail' / 'status'
+        return `
+            <div class="sk-modal-wrap">
+                <div class="sk-modal-card">
+                    <div class="sk-box" style="height: 18px; width: 45%;"></div>
+                    <div class="sk-grid-3">
+                        <div class="sk-box" style="height: 44px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 44px; width: 100%;"></div>
+                        <div class="sk-box" style="height: 44px; width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="sk-modal-card">
+                    <div class="sk-box" style="height: 16px; width: 35%;"></div>
+                    <div class="sk-box" style="height: 28px; width: 100%;"></div>
+                    <div class="sk-box" style="height: 28px; width: 95%;"></div>
+                    <div class="sk-box" style="height: 28px; width: 88%;"></div>
+                </div>
+            </div>
+        `;
+    };
+
+    window.renderTableRowsSkeleton = function (colSpan, rows) {
+        const cols = colSpan || 5;
+        const count = rows || 4;
+        let html = '';
+        for (let i = 0; i < count; i++) {
+            html += `
+                <tr>
+                    <td colspan="${cols}" class="py-2 px-3">
+                        <div class="sk-box" style="height: 18px; width: ${92 - (i % 3) * 8}%;"></div>
+                    </td>
+                </tr>
+            `;
+        }
+        return html;
+    };
+
     // Global Form Submission Loader
     $(document).on('submit', 'form', function (e) {
         if ($(this).attr('method') && $(this).attr('method').toUpperCase() === 'GET') {
@@ -213,11 +377,13 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
+        if ($(this).attr('target') === '_blank') return;
+
         if ($(this).hasClass('ajax-form') || $(this).hasClass('no-loader') || e.isDefaultPrevented()) {
             return;
         }
 
-        $('#global-loader').css('display', 'flex');
+        showGlobalSkeleton('form');
 
         setTimeout(() => {
             $(this).find('button[type="submit"]').prop('disabled', true);
@@ -246,10 +412,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        $('#global-loader').css({
-            'display': 'flex',
-            'pointer-events': 'auto' // Re-enable pointer events when showing
-        });
+        showGlobalSkeleton(resolveSkeletonVariant(href));
 
         // Safety: auto-hide loader if navigation doesn't complete (e.g. external link, back nav)
         if (window.__globalLoaderTimeout) clearTimeout(window.__globalLoaderTimeout);

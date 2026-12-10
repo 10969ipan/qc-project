@@ -296,13 +296,8 @@
                 }
             </style>
 
-            <!-- Loading Spinner -->
-            <div id="tableLoader" class="text-center py-5">
-                <div class="spinner-border text-primary mb-2" role="status" style="width: 2.5rem; height: 2.5rem;">
-                    <span class="sr-only">Loading...</span>
-                </div>
-                <p class="text-muted small mb-0 font-weight-bold">Loading claim data...</p>
-            </div>
+            <!-- Loading Skeleton -->
+            @include('partials.table_skeleton', ['loaderId' => 'tableLoader', 'rows' => 6])
 
             <div id="tableContainer" style="display: none;">
                 <table class="table table-hover" id="dataTable" width="100%" cellspacing="0">

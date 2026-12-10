@@ -5,10 +5,16 @@ $(document).ready(function () {
     }
 
     const config = window.__DURABILITY_PLATING_REPORT__ || {};
+    function getReportRowItem($btn) {
+        const inlineItem = $btn.data('item');
+        if (inlineItem) return inlineItem;
+        const id = $btn.data('id');
+        return (window.__DURABILITY_REPORT_ITEMS__ && window.__DURABILITY_REPORT_ITEMS__[id]) || {};
+    }
     var editStdCr = 0, editStdNi = 0, editStdCu = 0;
 
     $('.btn-edit-thickness').click(function () {
-        let item = $(this).data('item');
+        let item = getReportRowItem($(this));
         let partName = $(this).data('part');
         let url = config.updateUrl;
         url = url.replace(':id', item.id);
@@ -485,7 +491,7 @@ $(document).ready(function () {
     });
 
     $('.btn-input-corrodkote').click(function () {
-        let item = $(this).data('item');
+        let item = getReportRowItem($(this));
         let form = $('#formInputCorrodkote');
         form[0].reset();
 
@@ -551,7 +557,7 @@ $(document).ready(function () {
     });
 
     $('.btn-input-cass').click(function () {
-        let item = $(this).data('item');
+        let item = getReportRowItem($(this));
         let form = $('#formInputCass');
         form[0].reset();
 
@@ -608,7 +614,7 @@ $(document).ready(function () {
     });
 
     $('.btn-input-salt-spray').click(function () {
-        let item = $(this).data('item');
+        let item = getReportRowItem($(this));
         let form = $('#formInputSaltSpray');
         form[0].reset();
 
@@ -663,7 +669,7 @@ $(document).ready(function () {
     });
 
     $('.btn-input-porecount').click(function () {
-        let item = $(this).data('item');
+        let item = getReportRowItem($(this));
         let form = $('#formInputPorecount');
         form[0].reset();
 
@@ -905,10 +911,17 @@ $(document).ready(function () {
         }
     }
 
-    // Hide loader and show container, then calculate sticky headers
+    // Hide loader and show container immediately, then calculate sticky headers synchronously to avoid visual jump/glitch
     $('#tableLoader').hide();
-    $('#tableContainer').fadeIn('fast', function () {
-        fixStickyHeaderTops();
+    $('#tableContainer').show();
+    fixStickyHeaderTops();
+
+    $(document).on('click', '.btn-reject-modal', function () {
+        var actionUrl = $(this).data('action');
+        if (actionUrl) {
+            $('#reusableRejectForm').attr('action', actionUrl);
+            $('#reusable_rejection_remarks').val('');
+        }
     });
 
     $(window).on('resize', fixStickyHeaderTops);
