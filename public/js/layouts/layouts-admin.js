@@ -203,72 +203,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     };
 
-    function resolveSkeletonVariant(rawUrl) {
-        let pathname = '';
-        try {
-            const parsed = new URL(rawUrl || '', window.location.origin);
-            pathname = (parsed.pathname || '').toLowerCase();
-        } catch (err) {
-            pathname = String(rawUrl || '').toLowerCase();
-        }
-
-        if (pathname === '/' || pathname === '/dashboard' || pathname.endsWith('/dashboard')) {
-            return 'dashboard';
-        }
-        if (
-            pathname.includes('/create') ||
-            pathname.includes('/edit') ||
-            (pathname.includes('sub-assy') && !pathname.includes('checksheets') && !pathname.includes('index'))
-        ) {
-            return 'form';
-        }
-        if (
-            pathname.includes('traceability') ||
-            pathname.includes('lot-trace') ||
-            pathname.includes('dandory') ||
-            pathname.includes('operator-compliance') ||
-            pathname.includes('leveling')
-        ) {
-            return 'traceability';
-        }
-        if (
-            pathname.includes('monthly-reports') ||
-            pathname.includes('customer-claims') ||
-            pathname.includes('durability-plating') ||
-            pathname.includes('calibration')
-        ) {
-            return 'report';
-        }
-        if (
-            pathname.includes('settings') ||
-            pathname.includes('profile') ||
-            pathname.includes('users')
-        ) {
-            return 'settings';
-        }
-
-        return 'table';
-    }
-
-    function showGlobalSkeleton(variant) {
-        const $loader = $('#global-loader');
-        if (!$loader.length) return;
-
-        const targetVariant = variant || 'table';
-        $loader.find('.sk-variant').removeClass('is-active');
-        const $matched = $loader.find(`.sk-variant[data-skeleton="${targetVariant}"]`);
-        if ($matched.length) {
-            $matched.addClass('is-active');
-        } else {
-            $loader.find('.sk-variant[data-skeleton="table"]').addClass('is-active');
-        }
-
-        $loader.css({
-            'display': 'flex',
-            'pointer-events': 'auto'
-        });
-    }
-    window.showGlobalSkeleton = showGlobalSkeleton;
+    // Skeleton hanya digunakan untuk request AJAX/Fetch & isi data tabel, bukan perpindahan menu
+    window.showGlobalSkeleton = function () {};
 
     window.renderModalSkeleton = function (type) {
         const mode = type || 'detail';
@@ -383,49 +319,14 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        showGlobalSkeleton('form');
-
         setTimeout(() => {
             $(this).find('button[type="submit"]').prop('disabled', true);
         }, 10);
     });
 
-    // Page Navigation Loader
-    $(document).on('click', 'a', function (e) {
-        const href = $(this).attr('href');
-        const dataToggle = $(this).attr('data-toggle');
-
-        // Aggressive exclusion: don't show loader for table links, modals, or simple hash links
-        if (!href ||
-            href === '#' ||
-            href.startsWith('javascript:') ||
-            $(this).attr('target') === '_blank' ||
-            href.startsWith('#') ||
-            $(this).closest('table').length || // NEW: Ignore links inside tables
-            $(this).hasClass('no-loader') ||
-            $(this).hasClass('btn-edit-tool') ||
-            $(this).hasClass('btn-logout') ||
-            $(this).hasClass('dropdown-toggle') ||
-            dataToggle === 'modal' ||
-            dataToggle === 'dropdown' ||
-            e.isDefaultPrevented()) {
-            return;
-        }
-
-        showGlobalSkeleton(resolveSkeletonVariant(href));
-
-        // Safety: auto-hide loader if navigation doesn't complete (e.g. external link, back nav)
-        if (window.__globalLoaderTimeout) clearTimeout(window.__globalLoaderTimeout);
-        window.__globalLoaderTimeout = setTimeout(function () {
-            $('#global-loader').fadeOut(function() {
-                $(this).css('pointer-events', 'none'); // Ensure it's not blocking after fade
-            });
-        }, 3000);
-    });
-
-    // Hide loader if it was shown but navigation didn't complete
-    $(window).on('pageshow', function (event) {
-        $('#global-loader').fadeOut();
+    // Pastikan overlay global tidak pernah memblokir halaman
+    $(window).on('pageshow', function () {
+        $('#global-loader').hide().css('pointer-events', 'none');
     });
 
     // Session Heartbeat
@@ -454,12 +355,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Specific handler for downloads
+    // Specific handler for downloads (indikator di tombol agar layar tidak tertutup)
     $(document).on('click', '.btn-download', function () {
-        $('#global-loader').css('display', 'flex');
+        const $btn = $(this);
+        if ($btn.data('downloading')) return;
+        const originalHtml = $btn.html();
+        $btn.data('downloading', true)
+            .addClass('disabled')
+            .css('pointer-events', 'none')
+            .html('<i class="fas fa-circle-notch fa-spin mr-1"></i> Menyiapkan...');
         setTimeout(function () {
-            $('#global-loader').fadeOut();
-        }, 5000);
+            $btn.data('downloading', false)
+                .removeClass('disabled')
+                .css('pointer-events', '')
+                .html(originalHtml);
+        }, 3000);
     });
     // Global Native Validation Indonesian Translation
     document.addEventListener('invalid', (function () {
