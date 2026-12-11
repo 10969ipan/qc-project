@@ -121,7 +121,7 @@ $(document).ready(function () {
             url: config.partPresetUrl,
             type: 'GET',
             data: {
-                operator_id: config.operatorId,
+                operator_id: $('#awalOperatorId').val() || config.operatorId,
                 item_id: itemId
             },
             dataType: 'json',
@@ -398,7 +398,17 @@ $(document).ready(function () {
             dataType: 'json',
             success: function (res) {
                 if (res.success) {
+                    var submittedOpId = $('#awalOperatorId').val();
                     $('#modalAwalDandory').modal('hide');
+                    function reloadAfterAwal() {
+                        if (submittedOpId && String(submittedOpId) !== String(config.operatorId)) {
+                            var nextUrl = new URL(window.location.href);
+                            nextUrl.searchParams.set('operator_id', submittedOpId);
+                            window.location.href = nextUrl.toString();
+                        } else {
+                            location.reload();
+                        }
+                    }
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
                             icon: 'success',
@@ -406,11 +416,9 @@ $(document).ready(function () {
                             text: res.message,
                             timer: 1400,
                             showConfirmButton: false
-                        }).then(function () {
-                            location.reload();
-                        });
+                        }).then(reloadAfterAwal);
                     } else {
-                        location.reload();
+                        reloadAfterAwal();
                     }
                 } else {
                     btnSubmit.prop('disabled', false).html(originalBtnHtml);

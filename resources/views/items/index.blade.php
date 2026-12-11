@@ -208,15 +208,6 @@
                 </div>
             @endif
 
-            @if(session('error'))
-                <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert">
-                    {{ session('error') }}
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-            @endif
-
             <form action="{{ route('admin.items.index') }}" method="GET"
                 class="d-flex flex-nowrap align-items-center bg-white p-2 rounded mb-3 border"
                 style="gap: 8px; overflow-x: auto; white-space: nowrap; border-color: #e2e8f0 !important;" id="filterFormItems">

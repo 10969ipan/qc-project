@@ -578,15 +578,6 @@
                     </table>
                 </div>
 
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible fade show no-print" role="alert">
-                        {{ session('success') }}
-                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                @endif
-
                 <!-- 3. Bar Filter Data Schedule (Dropdown Operator, Minggu, Shift, Bulan, & Tahun) -->
                 <form id="scheduleFilterForm" action="{{ route('checksheet.operator_compliance.schedule') }}" method="GET" 
                     class="d-flex flex-wrap align-items-end bg-white p-0 rounded mb-3 no-print" 

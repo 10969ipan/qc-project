@@ -998,8 +998,18 @@
                         </div>
                         <div class="col-md-3">
                             <label class="small font-weight-bold text-gray-700 mb-1">Operator</label>
-                            <input type="hidden" name="operator_id" value="{{ $selectedOperatorId }}">
-                            <input type="text" class="form-control form-control-sm border bg-light text-dark font-weight-bold" value="{{ $selectedOperator->name }}" readonly>
+                            @if(in_array(auth()->user()->role, ['operator', 'inspector']))
+                                <input type="hidden" name="operator_id" id="awalOperatorId" value="{{ $selectedOperatorId }}">
+                                <input type="text" class="form-control form-control-sm border bg-light text-dark font-weight-bold" value="{{ $selectedOperator->name }}" readonly>
+                            @else
+                                <select name="operator_id" id="awalOperatorId" class="form-control form-control-sm border" required>
+                                    @foreach($inspectors as $insp)
+                                        <option value="{{ $insp->id }}" {{ $selectedOperatorId == $insp->id ? 'selected' : '' }}>
+                                            {{ $insp->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
                         </div>
                     </div>
 

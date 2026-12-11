@@ -115,7 +115,7 @@ class DandoryChecksheetService
     {
         $plant = Plant::whereRaw('LOWER(code) = ?', [strtolower($plantCode)])->first();
 
-        $query = User::whereIn('role', ['operator', 'inspector'])->where('is_active', true);
+        $query = User::whereIn('role', ['operator', 'inspector', 'karu_qc'])->where('is_active', true);
         if ($plant) {
             $query->where('plant_id', $plant->id);
         }

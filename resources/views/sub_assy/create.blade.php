@@ -39,17 +39,6 @@
         $tableOptions = $tableOptions ?? range(1, 20);
     @endphp
 
-
-
-    @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            {{ session('success') }}
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-    @endif
-
     @if(isset($errors) && (is_array($errors) ? count($errors) > 0 : $errors->any()))
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <h6 class="font-weight-bold">Terjadi Kesalahan!</h6>
@@ -58,15 +47,6 @@
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            {{ session('error') }}
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
