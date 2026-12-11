@@ -832,8 +832,8 @@
                                         {{-- Kolom Aksi --}}
                                         <td class="p-1 text-nowrap align-middle text-center" id="actionCell_{{ $cs->id }}">
                                             <div class="dandory-action-group">
-                                                {{-- Tombol Input Akhir Dandory: Khusus Inspector/Operator saja --}}
-                                                @if(in_array(auth()->user()->role, ['inspector', 'operator']))
+                                                {{-- Tombol Input Akhir Dandory: Inspector/Operator/Karu --}}
+                                                @if(in_array(auth()->user()->role, ['inspector', 'operator', 'karu_qc']))
                                                     @if(!$cs->is_akhir_done)
                                                         <button type="button" class="btn btn-outline-success btn-xs rounded-pill px-2 shadow-xs btn-open-akhir"
                                                                 data-id="{{ $cs->id }}"
@@ -868,8 +868,8 @@
                                                     @endif
                                                 @endif
 
-                                                {{-- Tombol Ajukan Ulang Setelah Reject (Inspector/Operator/Admin) --}}
-                                                @if($cs->is_rejected && !$cs->leader_checked && in_array(auth()->user()->role, ['inspector', 'operator', 'admin']))
+                                                {{-- Tombol Ajukan Ulang Setelah Reject (Inspector/Operator/Karu/Admin) --}}
+                                                @if($cs->is_rejected && !$cs->leader_checked && in_array(auth()->user()->role, ['inspector', 'operator', 'karu_qc', 'admin']))
                                                     <button type="button" class="btn btn-warning btn-xs rounded-pill px-2 shadow-xs btn-resubmit-row text-dark font-weight-bold"
                                                             data-id="{{ $cs->id }}"
                                                             data-part="{{ $cs->part_name }}"
