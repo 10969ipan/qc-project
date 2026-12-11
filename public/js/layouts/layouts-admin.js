@@ -371,22 +371,28 @@ document.addEventListener('DOMContentLoaded', function () {
                 .html(originalHtml);
         }, 3000);
     });
-    // Global Native Validation Indonesian Translation
-    document.addEventListener('invalid', (function () {
-        return function (e) {
-            e.preventDefault();
-            const target = e.target;
-            if (target.validity.valueMissing) {
-                target.setCustomValidity('Harap isi bidang ini.');
-            } else if (target.validity.typeMismatch && target.type === 'email') {
-                target.setCustomValidity('Harap masukkan alamat email yang valid.');
-            }
-        };
-    })(), true);
+    // Highlight field invalid tanpa menahan/menghilangkan validasi native browser
+    document.addEventListener('invalid', function (e) {
+        const target = e.target;
+        if (!target) return;
+        target.classList.add('is-invalid');
+    }, true);
 
     document.addEventListener('input', function (e) {
-        if (e.target && typeof e.target.setCustomValidity === 'function') {
-            e.target.setCustomValidity('');
+        if (e.target) {
+            e.target.classList.remove('is-invalid');
+            if (typeof e.target.setCustomValidity === 'function') {
+                e.target.setCustomValidity('');
+            }
+        }
+    });
+
+    document.addEventListener('change', function (e) {
+        if (e.target) {
+            e.target.classList.remove('is-invalid');
+            if (typeof e.target.setCustomValidity === 'function') {
+                e.target.setCustomValidity('');
+            }
         }
     });
 });

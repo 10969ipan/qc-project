@@ -18,7 +18,11 @@ $(document).ready(function () {
     });
 
     // --- Modal Verifikasi logic ---
-    $('.btn-verifikasi').on('click', function () {
+    if ($('#modalVerifikasiBaru').attr('data-open-on-load') === '1') {
+        $('#modalVerifikasiBaru').modal('show');
+    }
+
+    $(document).on('click', '.btn-verifikasi', function () {
         var toolId = $(this).data('tool-id');
         $('#modal_verif_tool_select').val(toolId).trigger('change');
     });
@@ -26,13 +30,63 @@ $(document).ready(function () {
     $('#modal_verif_tool_select').on('change', function () {
         var selected = $(this).find('option:selected');
         if (selected.val()) {
-            $('#modal_verif_name_alat').val(selected.data('name'));
-            $('#modal_verif_serial_number').val(selected.data('serial'));
-            $('#modal_verif_rentang_ukur').val(selected.data('range'));
-            $('#modal_verif_resolusi').val(selected.data('resolusi'));
-            $('#modal_verif_frekuensi_kalibrasi').val(selected.data('frekuensi'));
+            $('#modal_verif_name_alat').val(selected.data('name') || '');
+            $('#modal_verif_merk').val(selected.data('merk') || '');
+            $('#modal_verif_serial_number').val(selected.data('serial') || '');
+            $('#modal_verif_rentang_ukur').val(selected.data('range') || '');
+            $('#modal_verif_resolusi').val(selected.data('resolusi') || '');
+            $('#modal_verif_frekuensi_kalibrasi').val(selected.data('frekuensi') || '');
+
+            // Bersihkan pesan error validasi setelah field terisi otomatis
+            $('#formVerifikasiBaru .is-invalid').removeClass('is-invalid');
+            $('#formVerifikasiBaru .verif-field-error').remove();
 
             modalVerifUpdateNextCalibrationDate();
+        }
+    });
+
+    function clearVerifFormErrors() {
+        $('#formVerifikasiBaru .is-invalid').removeClass('is-invalid');
+        $('#formVerifikasiBaru .verif-field-error').remove();
+    }
+
+    $('#modalVerifikasiBaru').on('show.bs.modal', function () {
+        clearVerifFormErrors();
+    });
+
+    $(document).on('input change', '#formVerifikasiBaru [required]', function () {
+        if ($(this).val() && String($(this).val()).trim() !== '') {
+            $(this).removeClass('is-invalid');
+            $(this).closest('.col-sm-8, .form-group').find('.verif-field-error').remove();
+        }
+    });
+
+    $('#formVerifikasiBaru').on('submit', function (e) {
+        clearVerifFormErrors();
+        var firstInvalid = null;
+
+        $(this).find('[required]').each(function () {
+            var val = $(this).val();
+            if (!val || String(val).trim() === '') {
+                $(this).addClass('is-invalid');
+                var $container = $(this).closest('.col-sm-8');
+                if (!$container.length) $container = $(this).parent();
+                if ($container.find('.verif-field-error').length === 0) {
+                    $container.append('<div class="text-danger small mt-1 verif-field-error" style="font-size: 0.72rem;">Harap isi bidang ini.</div>');
+                }
+                if (!firstInvalid) {
+                    firstInvalid = this;
+                }
+            }
+        });
+
+        if (firstInvalid) {
+            e.preventDefault();
+            firstInvalid.focus();
+            var $modalBody = $('#modalVerifikasiBaru .modal-body');
+            if ($modalBody.length) {
+                $modalBody.scrollTop($(firstInvalid).offset().top - $modalBody.offset().top + $modalBody.scrollTop() - 24);
+            }
         }
     });
 

@@ -1,5 +1,6 @@
 <!-- Modal Verifikasi Alat (From Tools Index) -->
-<div class="modal fade" id="modalVerifikasiBaru" tabindex="-1" role="dialog" aria-labelledby="modalVerifikasiBaruLabel" aria-hidden="true">
+<div class="modal fade" id="modalVerifikasiBaru" tabindex="-1" role="dialog" aria-labelledby="modalVerifikasiBaruLabel" aria-hidden="true"
+    data-open-on-load="{{ (isset($errors) && $errors->any() && session('modal') == 'create') ? '1' : '0' }}">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content border-0" style="border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
             <div class="modal-header bg-white border-bottom py-3 px-4" style="border-radius: 12px 12px 0 0;">
@@ -10,12 +11,21 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form action="{{ route('calibration.verifications.store') }}" method="POST" enctype="multipart/form-data">
+            <form id="formVerifikasiBaru" action="{{ route('calibration.verifications.store') }}" method="POST" enctype="multipart/form-data" novalidate>
                 @csrf
                 <input type="hidden" name="plant" value="{{ $plantCode }}">
                 <input type="hidden" name="year" value="{{ $year ?? date('Y') }}">
                 
                 <div class="modal-body px-4 py-4" style="background-color: #f8fafc; max-height: 65vh; overflow-y: auto;">
+                    @if(isset($errors) && $errors->any() && session('modal') == 'create')
+                        <div class="alert alert-danger px-3 py-2 small shadow-sm border-0 mb-3">
+                            <ul class="mb-0 pl-3">
+                                @foreach($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     <div class="row">
                         <div class="col-md-6 text-left">
                             <div class="form-group row align-items-center mb-2">
@@ -26,11 +36,13 @@
                                         @foreach($tools as $t)
                                             <option value="{{ $t->id }}" 
                                                 data-name="{{ $t->name_alat }}"
+                                                data-merk="{{ $t->merk }}"
                                                 data-serial="{{ $t->serial_number }}" 
                                                 data-range="{{ $t->range }}"
                                                 data-resolusi="{{ $t->resolusi }}"
                                                 data-frekuensi="{{ $t->frekuensi_kalibrasi }}"
-                                                data-schedules="{{ json_encode($t->schedules->pluck('schedule_date')->map(fn($d) => $d->format('Y-m-d'))) }}">
+                                                data-schedules="{{ json_encode($t->schedules->pluck('schedule_date')->map(fn($d) => $d->format('Y-m-d'))) }}"
+                                                {{ old('tool_id') == $t->id ? 'selected' : '' }}>
                                                 {{ $t->name_alat }} ({{ $t->serial_number }})
                                             </option>
                                         @endforeach
@@ -38,33 +50,33 @@
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold">Nama Alat</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold">Nama Alat <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="name_alat" id="modal_verif_name_alat" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="name_alat" id="modal_verif_name_alat" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('name_alat') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Merk <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="merk" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="merk" id="modal_verif_merk" class="form-control form-control-sm border-0 shadow-sm no-autoupper" value="{{ old('merk') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold">No. Seri</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold">No. Seri <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="serial_number" id="modal_verif_serial_number" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="serial_number" id="modal_verif_serial_number" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('serial_number') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold">Rentang</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold">Rentang <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="rentang_ukur" id="modal_verif_rentang_ukur" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="rentang_ukur" id="modal_verif_rentang_ukur" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('rentang_ukur') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold">Resolusi</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold">Resolusi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="resolusi" id="modal_verif_resolusi" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="resolusi" id="modal_verif_resolusi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('resolusi') }}" required>
                                 </div>
                             </div>
                         </div>
@@ -73,47 +85,47 @@
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Tgl. Kalibrasi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="date" name="tanggal_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="date" name="tanggal_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('tanggal_kalibrasi') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Tgl. Verifikasi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="date" name="tanggal_verifikasi" id="modal_verif_tanggal_verifikasi" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="date" name="tanggal_verifikasi" id="modal_verif_tanggal_verifikasi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('tanggal_verifikasi') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Next Kalibrasi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="date" name="next_kalibrasi" id="modal_verif_next_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="date" name="next_kalibrasi" id="modal_verif_next_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('next_kalibrasi') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
-                                <label class="col-sm-4 col-form-label small font-weight-bold">Freq. Kalibrasi</label>
+                                <label class="col-sm-4 col-form-label small font-weight-bold">Freq. Kalibrasi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="frekuensi_kalibrasi" id="modal_verif_frekuensi_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <input type="text" name="frekuensi_kalibrasi" id="modal_verif_frekuensi_kalibrasi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('frekuensi_kalibrasi') }}" required>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Judgment <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
                                     <select name="judgment" class="form-control form-control-sm border-0 shadow-sm" required>
-                                        <option value="-">-</option>
-                                        <option value="OK">OK</option>
-                                        <option value="NG">NG</option>
+                                        <option value="-" {{ old('judgment') == '-' ? 'selected' : '' }}>-</option>
+                                        <option value="OK" {{ old('judgment') == 'OK' ? 'selected' : '' }}>OK</option>
+                                        <option value="NG" {{ old('judgment') == 'NG' ? 'selected' : '' }}>NG</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Toleransi <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="std_toleransi" class="form-control form-control-sm border-0 shadow-sm" required placeholder="Std">
+                                    <input type="text" name="std_toleransi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('std_toleransi') }}" required placeholder="Std">
                                 </div>
                             </div>
                             <div class="form-group row align-items-center mb-2">
                                 <label class="col-sm-4 col-form-label small font-weight-bold">Acuan <span class="text-danger">*</span></label>
                                 <div class="col-sm-8">
-                                    <input type="text" name="acuan_toleransi" class="form-control form-control-sm border-0 shadow-sm" required placeholder="Acuan">
+                                    <input type="text" name="acuan_toleransi" class="form-control form-control-sm border-0 shadow-sm" value="{{ old('acuan_toleransi') }}" required placeholder="Acuan">
                                 </div>
                             </div>
                         </div>
@@ -131,7 +143,7 @@
                                             <th style="width: 20%; background-color: #ffffff !important; color: #5a5c69 !important; border-bottom: 2px solid #e3e6f0;">Ketidakpastian</th>
                                             <th style="width: 25%; background-color: #ffffff !important; color: #5a5c69 !important; border-bottom: 2px solid #e3e6f0;">Hasil Verifikasi <small class="text-muted d-block">(Koreksi + U)</small></th>
                                             <th style="width: 50px; background-color: #ffffff !important; color: #5a5c69 !important; border-bottom: 2px solid #e3e6f0;">
-                                                <button type="button" class="btn btn-xs btn-primary add-edit-schedule-row" id="modal-verif-add-row"><i class="fas fa-plus"></i></button>
+                                                <button type="button" class="btn btn-xs btn-primary" id="modal-verif-add-row"><i class="fas fa-plus"></i></button>
                                             </th>
                                         </tr>
                                     </thead>
