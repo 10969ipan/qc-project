@@ -6,39 +6,52 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 6mm;
         }
-        body {
+        html, body {
+            width: 100%;
             font-family: 'Arial', sans-serif;
-            font-size: 7px;
+            font-size: 6.5px;
             color: #333;
             margin: 0;
+            padding: 0;
         }
-        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-        .header-table td { border: 1px solid #000; padding: 5px; vertical-align: middle; }
-        .logo { width: 80px; text-align: center; }
-        .title { text-align: center; font-size: 14px; font-weight: bold; }
-        .doc-info { width: 180px; font-size: 9px; }
+        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+        .header-table td { border: 1px solid #000; padding: 3px 5px; vertical-align: middle; }
+        .logo { width: 70px; text-align: center; }
+        .title { text-align: center; font-size: 13px; font-weight: bold; }
+        .doc-info { width: 170px; font-size: 8px; }
         .doc-info table { width: 100%; border: none; }
         .doc-info td { border: none; padding: 1px 2px; }
 
-        .table { width: 100%; border-collapse: collapse; margin-top: 5px; }
+        .table { width: 100%; border-collapse: collapse; margin-top: 3px; page-break-inside: auto; }
+        .table thead { display: table-header-group; }
+        .table tr { page-break-inside: avoid; break-inside: avoid; }
         .table th {
             background-color: #f2f2f2;
             border: 1px solid #000;
-            padding: 4px 2px;
+            padding: 3px 2px;
             text-align: center;
             font-weight: bold;
-            font-size: 7px;
+            font-size: 6.5px;
+            line-height: 1.15;
         }
         .table td {
             border: 1px solid #000;
-            padding: 3px 2px;
+            padding: 2px 2px;
             text-align: center;
-            font-size: 7px;
+            font-size: 6.5px;
+            line-height: 1.15;
             word-break: break-word;
         }
-        .footer { margin-top: 10px; font-size: 8px; color: #666; text-align: right; }
+        .footer {
+            margin-top: 5px;
+            font-size: 7px;
+            color: #666;
+            text-align: right;
+            page-break-before: avoid;
+            break-before: avoid;
+        }
         
         .badge {
             padding: 2px 4px;
@@ -103,17 +116,14 @@
                 <th rowspan="3">Kategori</th>
                 <th colspan="7">STANDARD</th>
                 <th colspan="10">ACTUAL</th>
-                <th rowspan="3">Tgl Produksi</th>
-                <th rowspan="3">Shift</th>
-                <th rowspan="3">No Lot</th>
                 @if($testType == 'corrodkote')
                 <th rowspan="3">Aktual % Corrosion</th>
                 @elseif($testType == 'cass')
                 <th rowspan="3">Aktual RN</th>
                 @endif
-                <th rowspan="3">Tgl Check</th>
+                <th rowspan="3">Plating<br>(Date / Shift / Lot No)</th>
+                <th rowspan="3">Checked<br>(Date / Shift / PIC)</th>
                 <th rowspan="3">Result</th>
-                <th rowspan="3">PIC</th>
                 <th rowspan="3">Description</th>
             </tr>
             <tr>
@@ -181,9 +191,6 @@
                     <td>{{ $report->standar_jam_salt_spray ?? '-' }}</td>
                     <td>{{ $report->actual_porecount ?? '-' }}</td>
                     <!-- INFO -->
-                    <td>{{ $report->production_date ? \Carbon\Carbon::parse($report->production_date)->format('d-m-Y') : '-' }}</td>
-                    <td>{{ $report->shift ?? '-' }}</td>
-                    <td>{{ $report->lot_no ?? '-' }}</td>
                     @if($testType == 'corrodkote')
                     <td>
                         {{ (isset($report->aktual_corrosion) && $report->aktual_corrosion !== '' && $report->aktual_corrosion !== '-') ? $report->aktual_corrosion . '%' : '-' }}
@@ -193,7 +200,24 @@
                         {{ (isset($report->aktual_rn) && $report->aktual_rn !== '' && $report->aktual_rn !== '-') ? $report->aktual_rn : '-' }}
                     </td>
                     @endif
-                    <td>{{ $report->tanggal_cek ? \Carbon\Carbon::parse($report->tanggal_cek)->format('d-m-Y') : '-' }}</td>
+                    @php
+                        $prodText = ($report->production_date ? \Carbon\Carbon::parse($report->production_date)->format('d-m-Y') : '-')
+                            . ' / ' . ($report->shift ?? '-')
+                            . ' / ' . (filled($report->lot_no) ? $report->lot_no : '-');
+                        $pic = match($testType) {
+                            'corrodkote' => $report->analisCorrodkote ?? $report->analis,
+                            'cass'       => $report->analisCass ?? $report->analis,
+                            'salt_spray' => $report->analisSaltSpray ?? $report->analis,
+                            'porecount'  => $report->analisPorecount ?? $report->analis,
+                            default      => $report->analis,
+                        };
+                        $picLabel = $pic ? ($pic->name ?? '-') : (optional($report->analyst)->name ?? '-');
+                        $checkDate = ($testType === 'porecount')
+                            ? ($report->tanggal_cek_porecount ?? $report->tanggal_cek)
+                            : $report->tanggal_cek;
+                    @endphp
+                    <td>{{ $prodText }}</td>
+                    <td>{{ $checkDate ? \Carbon\Carbon::parse($checkDate)->format('d-m-Y') : '-' }} / {{ $report->shift_qc ?? '-' }} / {{ $picLabel }}</td>
                     <td>
                         @php
                             $rjRaw = $report->result_judgment ?? '-';
@@ -222,12 +246,11 @@
                             @endif
                         @endif
                     </td>
-                    <td>{{ optional($report->analyst)->name ?? '-' }}</td>
                     <td style="text-align: left;">{{ $report->description ?? '-' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="29" style="padding: 20px;">Tidak ada data laporan.</td>
+                    <td colspan="27" style="padding: 20px;">Tidak ada data laporan.</td>
                 </tr>
             @endforelse
         </tbody>
