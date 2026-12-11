@@ -34,11 +34,11 @@ class NotificationController extends Controller
         $userPlantCode = $user && $user->plant ? strtolower($user->plant->code) : '';
         $isTotalPlantUser = !$user || empty($user->plant_id) || $user->plant_id === $totalPlantId;
 
-        // 1. Notifikasi Personal / Checksheet Ditolak (tabel notifications, mis. rejection_alert untuk Inspector)
+        // 1. Notifikasi Penolakan (hanya rejection_alert / master_item_rejected milik user, tidak menyertakan temuan NG checksheet)
         if ($user) {
-            $personalQuery = Notification::where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)->orWhereNull('user_id');
-            })->unread();
+            $personalQuery = Notification::where('user_id', $user->id)
+                ->whereIn('type', ['rejection_alert', 'master_item_rejected'])
+                ->unread();
 
             $personalTotal = (clone $personalQuery)->count();
             $unreadCount += $personalTotal;
@@ -50,17 +50,22 @@ class NotificationController extends Controller
                     ->get()
                     ->map(function ($n) {
                         $data = is_array($n->data) ? $n->data : [];
+                        $cleanTitle = str_replace(
+                            ['Laporan Ditolak:', 'Master Item Ditolak:'],
+                            ['Rejected Report:', 'Rejected Master Item:'],
+                            (string) $n->title
+                        );
                         $cleanMessage = trim(preg_replace('/\s+/', ' ', strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' ', (string) $n->message))));
 
                         return (object) [
                             'id' => $n->id,
                             'type' => $n->type ?: 'rejection_alert',
-                            'title' => $n->title,
+                            'title' => $cleanTitle,
                             'message' => $cleanMessage,
                             'checksheet_type' => $data['checksheet_type'] ?? null,
                             'rejected_by' => $data['rejected_by'] ?? null,
                             'requester_name' => $data['rejected_by'] ?? 'QC System',
-                            'requester_role' => strtoupper((string) ($data['checksheet_type'] ?? ($n->type === 'rejection_alert' ? 'REJECTED CHECKSHEET' : 'INFO'))),
+                            'requester_role' => strtoupper((string) ($data['checksheet_type'] ?? ($n->type === 'rejection_alert' ? 'REJECTED CHECKSHEET' : 'REJECTED'))),
                             'is_read' => (bool) $n->is_read,
                             'created_at' => $n->created_at,
                             'data' => $data,
