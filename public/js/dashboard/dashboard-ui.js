@@ -26,7 +26,7 @@
         document.getElementById('modalUnitName').textContent = unitName;
 
         let content = '';
-        const unitLabel = unitName.includes('MEJA') ? 'MEJA' : (unitName.includes('DOUBLE TAPE') ? 'DOUBLE TAPE' : 'MESIN');
+        const unitLabel = (unitName.includes('TABLE') || unitName.includes('MEJA')) ? 'TABLE' : (unitName.includes('DOUBLE TAPE') ? 'DOUBLE TAPE' : 'MACHINE');
 
         if (status === 'active') {
             content = `
@@ -34,7 +34,7 @@
                 <div class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200 dark:border-slate-700">
                     <div class="flex items-center gap-2 mb-4">
                         <span class="material-icons-round text-primary">inventory_2</span>
-                        <h6 class="font-bold m-0 uppercase tracking-wider text-xs">Informasi Item</h6>
+                        <h6 class="font-bold m-0 uppercase tracking-wider text-xs">Item Information</h6>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-1">
@@ -42,17 +42,17 @@
                             <p class="text-sm font-mono font-bold">${partNumber}</p>
                         </div>
                         <div class="space-y-1">
-                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Nama Item</p>
+                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Item Name</p>
                             <p class="text-sm font-bold">${itemName}</p>
                         </div>
-                        ${unitLabel !== 'MEJA' && tonnage !== '-' ? `
+                        ${unitLabel !== 'TABLE' && tonnage !== '-' ? `
                         <div class="space-y-1">
-                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Kapasitas (Tonnage)</p>
+                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Capacity (Tonnage)</p>
                             <p class="text-sm font-bold">${tonnage}T</p>
                         </div>
                         ` : ''}
                         <div class="space-y-1">
-                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Waktu Update</p>
+                            <p class="text-[0.65rem] text-slate-500 uppercase font-bold">Updated At</p>
                             <p class="text-sm font-bold">${time} WIB</p>
                         </div>
                     </div>
@@ -72,7 +72,7 @@
                             </div>
                         </div>
                         <div class="bg-white dark:bg-slate-800 p-3 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
-                            <p class="text-[0.6rem] text-slate-500 uppercase font-bold mb-1">Status Judgment</p>
+                            <p class="text-[0.6rem] text-slate-500 uppercase font-bold mb-1">Judgment Status</p>
                             <div class="flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full ${judgment === 'OK' ? 'bg-green-500' : 'bg-red-500'}"></span>
                                 <span class="text-sm font-extrabold ${judgment === 'OK' ? 'text-green-600' : 'text-red-600'}">${judgment}</span>
@@ -103,19 +103,19 @@
                             <span class="material-icons-round text-lg">person</span>
                         </div>
                         <div>
-                            <p class="text-[0.6rem] text-slate-500 uppercase font-bold leading-none mb-1">Inspector Quality Control</p>
+                            <p class="text-[0.6rem] text-slate-500 uppercase font-bold leading-none mb-1">Quality Control Inspector</p>
                             <p class="text-xs font-bold leading-none">${operator}</p>
                         </div>
                     </div>
                     <div class="text-right">
-                        <p class="text-[0.6rem] text-slate-500 uppercase font-bold leading-none mb-1">Shift / Tanggal</p>
+                        <p class="text-[0.6rem] text-slate-500 uppercase font-bold leading-none mb-1">Shift / Date</p>
                         <p class="text-xs font-medium leading-none">Shift ${shift} | ${date}</p>
                     </div>
                 </div>
             </div>`;
 
         } else if (['maintenance', 'stopped', 'trouble'].includes(status)) {
-            let badge = status === 'maintenance' ? 'GANTI MOLD/SETTING' : (status === 'stopped' ? 'STAND BY' : 'TROUBLE');
+            let badge = status === 'maintenance' ? 'MOLD CHANGE/SETTING' : (status === 'stopped' ? 'STAND BY' : 'TROUBLE');
             let color = status === 'maintenance' ? 'yellow' : (status === 'stopped' ? 'gray' : 'red');
             let icon  = status === 'maintenance' ? 'engineering' : (status === 'stopped' ? 'pause_circle_outline' : 'warning');
 
@@ -126,10 +126,10 @@
                 </div>
                 <h4 class="text-xl font-black mb-2 uppercase italic">${unitLabel} IN ${badge}</h4>
                 <div class="max-w-xs mx-auto bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 mt-6">
-                    <p class="text-[0.65rem] text-slate-500 uppercase font-bold mb-2">Keterangan / Masalah</p>
-                    <p class="text-sm font-medium italic">"${manualDescription || 'Tidak ada keterangan tambahan'}"</p>
+                    <p class="text-[0.65rem] text-slate-500 uppercase font-bold mb-2">Remarks / Issue</p>
+                    <p class="text-sm font-medium italic">"${manualDescription || 'No additional remarks'}"</p>
                     <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-[0.6rem]">
-                        <span class="text-slate-400 uppercase font-bold">Dibuat Oleh: ${manualBy}</span>
+                        <span class="text-slate-400 uppercase font-bold">Created By: ${manualBy}</span>
                         <span class="text-slate-400 font-medium">${manualUpdated}</span>
                     </div>
                 </div>
@@ -145,8 +145,8 @@
                     </div>
                 </div>
                 <h4 class="text-lg font-bold mb-2 tracking-tight">Status: ${unitLabel} IDLE</h4>
-                <p class="text-sm text-slate-500 dark:text-slate-400 max-w-[240px] mx-auto">Menunggu pengecekan dari tim Quality Control.</p>
-                <button class="mt-8 px-6 py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-full text-xs font-bold uppercase tracking-widest shadow-lg shadow-slate-200 dark:shadow-none hover:scale-105 transition-transform" data-dismiss="modal">Tutup Detail</button>
+                <p class="text-sm text-slate-500 dark:text-slate-400 max-w-[240px] mx-auto">Waiting for Quality Control team inspection.</p>
+                <button class="mt-8 px-6 py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-full text-xs font-bold uppercase tracking-widest shadow-lg shadow-slate-200 dark:shadow-none hover:scale-105 transition-transform" data-dismiss="modal">Close Detail</button>
             </div>`;
         }
 
@@ -157,9 +157,9 @@
     function updateDateTime() {
         const now = new Date();
 
-        const hariList  = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        const bulanList = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-                           'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const hariList  = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const bulanList = ['January', 'February', 'March', 'April', 'May', 'June',
+                           'July', 'August', 'September', 'October', 'November', 'December'];
 
         const namaHari  = hariList[now.getDay()];
         const tanggal   = now.getDate();

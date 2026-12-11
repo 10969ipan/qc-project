@@ -60,7 +60,7 @@ class NotificationController extends Controller
                             'checksheet_type' => $data['checksheet_type'] ?? null,
                             'rejected_by' => $data['rejected_by'] ?? null,
                             'requester_name' => $data['rejected_by'] ?? 'QC System',
-                            'requester_role' => strtoupper((string) ($data['checksheet_type'] ?? ($n->type === 'rejection_alert' ? 'CHECKSHEET DITOLAK' : 'INFO'))),
+                            'requester_role' => strtoupper((string) ($data['checksheet_type'] ?? ($n->type === 'rejection_alert' ? 'REJECTED CHECKSHEET' : 'INFO'))),
                             'is_read' => (bool) $n->is_read,
                             'created_at' => $n->created_at,
                             'data' => $data,
@@ -106,18 +106,18 @@ class NotificationController extends Controller
                     $plantName = optional($item->plant)->name ?? 'Plant';
                     $plantCode = optional($item->plant)->code ?: 'total';
                     $isNew = empty($item->pending_changes);
-                    $title = ($isNew ? 'Master Item Baru: ' : 'Pembaruan Item: ') . $item->name;
+                    $title = ($isNew ? 'New Master Item: ' : 'Item Update: ') . $item->name;
                     $requester = $item->requester;
                     $requesterName = optional($requester)->name ?? 'Staff';
                     $requesterRole = optional($requester)->role_display_name ?? strtoupper(optional($requester)->role ?? 'STAFF');
                     $categoryName = optional($item->category)->name;
 
-                    $detailParts = ["Menunggu approval di Plant {$plantName}"];
+                    $detailParts = ["Pending approval at Plant {$plantName}"];
                     if (!empty($item->part_number)) {
                         $detailParts[] = "Part No: {$item->part_number}";
                     }
                     if (!empty($categoryName)) {
-                        $detailParts[] = "Kategori: {$categoryName}";
+                        $detailParts[] = "Category: {$categoryName}";
                     }
                     $message = implode(' • ', $detailParts);
 
@@ -191,7 +191,7 @@ class NotificationController extends Controller
                         $plantCode = strtolower((string) ($row->plant_code ?: 'karawang'));
                         $plantName = $row->plant_name ?: ucfirst($plantCode);
                         $isWaiting = $row->ng_status === 'waiting_verify';
-                        $statusLabel = $isWaiting ? 'Menunggu Verifikasi' : 'Open (Belum Diperbaiki)';
+                        $statusLabel = $isWaiting ? 'Waiting Verification' : 'Open (Not Yet Fixed)';
                         $auditDateStr = $row->audit_date
                             ? \Carbon\Carbon::parse((string) $row->audit_date)->format('d/m/Y')
                             : '-';
@@ -202,8 +202,8 @@ class NotificationController extends Controller
                             'type' => 'leveling_ng',
                             'ng_status' => $row->ng_status,
                             'status_label' => $statusLabel,
-                            'title' => 'Temuan NG Leveling: ' . ($row->point_check ?: $row->prinsip),
-                            'message' => "{$statusLabel} • Audit {$auditDateStr} di Plant {$plantName}",
+                            'title' => 'Leveling NG Finding: ' . ($row->point_check ?: $row->prinsip),
+                            'message' => "{$statusLabel} • Audit {$auditDateStr} at Plant {$plantName}",
                             'plant_name' => $plantName,
                             'bagian' => $row->bagian,
                             'part_name' => $row->part_name,
@@ -339,13 +339,13 @@ class NotificationController extends Controller
                         'id' => 'cal_' . $tool->id,
                         'plant_id' => $tool->plant_id,
                         'type' => 'calibration_due_soon',
-                        'title' => 'Mendekati Jadwal Verifikasi: ' . $tool->name_alat,
-                        'message' => "Target kalibrasi {$targetDateStr} di Plant {$plantName}",
+                        'title' => 'Upcoming Verification Due: ' . $tool->name_alat,
+                        'message' => "Calibration due {$targetDateStr} at Plant {$plantName}",
                         'plant_name' => $plantName,
                         'serial_number' => $tool->serial_number,
                         'bagian' => $tool->bagian,
                         'target_date' => $targetDateStr,
-                        'requester_name' => 'Jadwal Kalibrasi',
+                        'requester_name' => 'Calibration Schedule',
                         'requester_role' => strtoupper($plantName),
                         'is_read' => false,
                         'created_at' => $next->toIso8601String(),
@@ -482,6 +482,6 @@ class NotificationController extends Controller
         // Catatan: Notifikasi master data pending approval tidak terhapus oleh clearAll,
         // karena item fisik di tabel items masih berstatus pending dan membutuhkan approval nyata.
 
-        return response()->json(['success' => true, 'message' => 'Semua notifikasi berhasil dihapus']);
+        return response()->json(['success' => true, 'message' => 'All notifications cleared successfully']);
     }
 }

@@ -167,7 +167,7 @@
 
                 <div class="row align-items-center position-relative" style="z-index: 2;">
                     <div class="col-lg-8 text-center text-lg-left">
-                        <h4 class="font-weight-bold mb-1">Selamat Datang, {{ Auth::user()->name }}! </h4>
+                        <h4 class="font-weight-bold mb-1">Welcome, <span id="dashboard-welcome-name">{{ Auth::user()->name }}</span>!</h4>
                         <p class="mb-0" style="opacity: 0.9; font-size: 0.9rem;">Quality Department</p>
                         <div class="mt-3">
                             <span class="badge badge-light text-primary px-3 py-2 rounded-pill shadow-sm" style="font-size: 0.85rem;">
@@ -202,8 +202,8 @@
                 <form action="{{ route('dashboard') }}" method="GET" class="form-inline gap-2">
                     @php
                         $months = [
-                            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-                            7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                            1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April', 5 => 'May', 6 => 'June',
+                            7 => 'July', 8 => 'August', 9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December'
                         ];
                         $selectedMonth = $selectedMonth ?? date('n');
                         $selectedYear = $selectedYear ?? date('Y');
@@ -237,7 +237,7 @@
                         </div>
                         <div>
                             <h6 class="modern-card-title mb-0">Claim Jakarta</h6>
-                            <div class="text-xs font-weight-bold text-slate-400 mt-1">Bulan ini: <span class="text-indigo-600">{{ array_sum($claimData['combined_total'] ?? []) }}</span></div>
+                            <div class="text-xs font-weight-bold text-slate-400 mt-1">This month: <span class="text-indigo-600">{{ array_sum($claimData['combined_total'] ?? []) }}</span></div>
                         </div>
                     </div>
                     <div class="card-body p-4">
@@ -258,7 +258,7 @@
                         </div>
                         <div>
                             <h6 class="modern-card-title mb-0">Claim Karawang</h6>
-                            <div class="text-xs font-weight-bold text-slate-400 mt-1">Bulan ini: <span class="text-emerald-600">{{ array_sum($claimData['combined_total'] ?? []) }}</span></div>
+                            <div class="text-xs font-weight-bold text-slate-400 mt-1">This month: <span class="text-emerald-600">{{ array_sum($claimData['combined_total'] ?? []) }}</span></div>
                         </div>
                     </div>
                     <div class="card-body p-4">
@@ -279,8 +279,8 @@
                         <i class="fas fa-chart-bar" style="font-size: 1.1rem;"></i>
                     </div>
                     <div>
-                        <h6 class="modern-card-title mb-0">Frekuensi</h6>
-                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Total Frekuensi Jakarta & Karawang</div>
+                        <h6 class="modern-card-title mb-0">Frequency</h6>
+                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Total Frequency Jakarta & Karawang</div>
                     </div>
                 </div>
                 <div class="card-body p-4">
@@ -315,7 +315,7 @@
                                     </div>
                                     <div>
                                         <h6 class="modern-card-title mb-0">Approval Jakarta - {{ $months[$selectedMonth] }} {{ $selectedYear }}</h6>
-                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Status Verifikasi & Validasi</div>
+                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Verification & Validation Status</div>
                                     </div>
                                 </div>
                                 <div class="card-body bg-light" style="background: #fdfdfe;">
@@ -334,8 +334,8 @@
                                         <i class="fas fa-tachometer-alt" style="font-size: 1.1rem;"></i>
                                     </div>
                                     <div>
-                                        <h6 class="modern-card-title mb-0">Approval Daily Jakarta</h6>
-                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Persentase Approval Harian</div>
+                                        <h6 class="modern-card-title mb-0">Daily Approval Jakarta</h6>
+                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Daily Approval Percentage</div>
                                     </div>
                                 </div>
                                 <div class="card-body">
@@ -363,7 +363,7 @@
                                     </div>
                                     <div>
                                         <h6 class="modern-card-title mb-0">Approval Karawang - {{ $months[$selectedMonth] }} {{ $selectedYear }}</h6>
-                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Status Verifikasi & Validasi</div>
+                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Verification & Validation Status</div>
                                     </div>
                                 </div>
                                 <div class="card-body bg-light" style="background: #fdfdfe;">
@@ -382,8 +382,8 @@
                                         <i class="fas fa-tachometer-alt" style="font-size: 1.1rem;"></i>
                                     </div>
                                     <div>
-                                        <h6 class="modern-card-title mb-0">Approval Daily Karawang</h6>
-                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Persentase Approval Harian</div>
+                                        <h6 class="modern-card-title mb-0">Daily Approval Karawang</h6>
+                                        <div class="text-xs font-weight-bold text-slate-400 mt-1">Daily Approval Percentage</div>
                                     </div>
                                 </div>
                                 <div class="card-body">
@@ -407,8 +407,8 @@
                                     <i class="fas fa-chart-line"></i>
                                 </div>
                                 <div>
-                                    <h6 class="modern-card-title">MONITORING RATE NG - JAKARTA</h6>
-                                    <div class="small text-muted">Trend Rate NG 1 Bulan Terakhir</div>
+                                    <h6 class="modern-card-title">NG RATE MONITORING - JAKARTA</h6>
+                                    <div class="small text-muted">Last 1 Month NG Rate Trend</div>
                                 </div>
                             </div>
                         </div>
@@ -429,8 +429,8 @@
                                     <i class="fas fa-chart-line"></i>
                                 </div>
                                 <div>
-                                    <h6 class="modern-card-title">MONITORING RATE NG - KARAWANG</h6>
-                                    <div class="small text-muted">Trend Rate NG 1 Bulan Terakhir</div>
+                                    <h6 class="modern-card-title">NG RATE MONITORING - KARAWANG</h6>
+                                    <div class="small text-muted">Last 1 Month NG Rate Trend</div>
                                 </div>
                             </div>
                         </div>
@@ -461,7 +461,7 @@
                                                 $currentPlantName = request('plant') ? \App\Models\Plant::resolveName(request('plant')) : (Auth::user()->plant->name ?? 'Total');
                                             @endphp
                                             <h6 class="modern-card-title">{{ strtoupper($currentPlantName) }} APPROVAL - {{ strtoupper($months[$selectedMonth]) }} {{ $selectedYear }}</h6>
-                                            <div class="text-xs font-weight-bold text-slate-400 mt-1">Status Verifikasi & Validasi</div>
+                                            <div class="text-xs font-weight-bold text-slate-400 mt-1">Verification & Validation Status</div>
                                         </div>
                                     </div>
                                 </div>
@@ -509,8 +509,8 @@
                                     @php
                                         $currentPlantDisplay = strtolower(Auth::user()->plant?->code ?? request('plant') ?? 'jakarta');
                                     @endphp
-                                    <h6 class="modern-card-title">MONITORING RATE NG - {{ strtoupper($currentPlantDisplay) }}</h6>
-                                    <div class="small text-muted">Trend Rate NG 1 Bulan Terakhir</div>
+                                    <h6 class="modern-card-title">NG RATE MONITORING - {{ strtoupper($currentPlantDisplay) }}</h6>
+                                    <div class="small text-muted">Last 1 Month NG Rate Trend</div>
                                 </div>
                             </div>
                         </div>
@@ -585,7 +585,7 @@
                 })();
             </script>
             
-            <script src="{{ asset('js/dashboard/dashboard-charts.js') }}"></script>
+            <script src="{{ asset('js/dashboard/dashboard-charts.js') }}?v={{ filemtime(public_path('js/dashboard/dashboard-charts.js')) }}"></script>
         @endpush
     @endif
 
@@ -604,8 +604,8 @@
                             <div class="icon-circle bg-success text-white mr-3"
                                 style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-industry"></i></div>
                             <div>
-                                <h6 class="modern-card-title">PRODUKSI SUB ASSY - JAKARTA</h6><small
-                                    class="text-muted">Monitoring Jakarta</small>
+                                <h6 class="modern-card-title">SUB ASSY PRODUCTION - JAKARTA</h6><small
+                                    class="text-muted">Jakarta Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-success px-3 py-2 rounded-pill shadow-sm">Running:
@@ -650,13 +650,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-2">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MEJA-{{ $i }}</h4>
+                                                    TABLE-{{ $i }}</h4>
                                             </div>
                                             @if($manualStatus && $manualStatus->status !== 'normal')
                                                 @php
@@ -692,7 +692,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -711,7 +711,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -736,9 +736,8 @@
                                                 </div>
                                             @else
                                                 <div class="rounded-lg text-center flex flex-col items-center justify-center h-full">
-                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500 mb-0">Meja Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-1 mb-0">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500 mb-0">Table Idle</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-1 mb-0">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -761,8 +760,8 @@
                             <div class="icon-circle bg-primary text-white mr-3"
                                 style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-industry"></i></div>
                             <div>
-                                <h6 class="modern-card-title">PRODUKSI SUB ASSY - KARAWANG</h6><small
-                                    class="text-muted">Monitoring Karawang</small>
+                                <h6 class="modern-card-title">SUB ASSY PRODUCTION - KARAWANG</h6><small
+                                    class="text-muted">Karawang Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-success px-3 py-2 rounded-pill shadow-sm">Running:
@@ -807,13 +806,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-2">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MEJA-{{ $i }}</h4>
+                                                    TABLE-{{ $i }}</h4>
                                             </div>
                                             @if($manualStatus && $manualStatus->status !== 'normal')
                                                 @php
@@ -849,7 +848,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -868,7 +867,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.55rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -898,9 +897,8 @@
                                             @else
                                                 <div
                                                     class="p-2 rounded-lg text-center flex flex-col items-center justify-center h-full">
-                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Meja Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Table Idle</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -921,8 +919,8 @@
                             <div class="icon-circle bg-info text-white mr-3"
                                 style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-cogs"></i></div>
                             <div>
-                                <h6 class="modern-card-title">PRODUKSI INJECTION - JAKARTA</h6><small
-                                    class="text-muted">Monitoring Jakarta</small>
+                                <h6 class="modern-card-title">INJECTION PRODUCTION - JAKARTA</h6><small
+                                    class="text-muted">Jakarta Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-success px-3 py-2 rounded-pill shadow-sm">Running:
@@ -968,13 +966,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-1.5">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-xs font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MESIN-{{ $i }}</h4>
+                                                    MACHINE-{{ $i }}</h4>
                                                 @if($machineInfo)
                                                     <span
                                                         class="text-[0.55rem] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">({{ $machineInfo['tonnage'] }}T)</span>
@@ -1014,7 +1012,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -1033,7 +1031,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -1063,8 +1061,7 @@
                                             @else
                                                 <div class="p-2 rounded-lg text-center">
                                                     <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Machine Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -1086,9 +1083,8 @@
                             <div class="icon-circle bg-warning text-white mr-3"
                                 style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-cogs"></i></div>
                             <div>
-                                <h6 class="modern-card-title">PRODUKSI INJECTION - KARAWANG</h6><small
-                                    class="text-muted">Monitoring
-                                    Karawang</small>
+                                <h6 class="modern-card-title">INJECTION PRODUCTION - KARAWANG</h6><small
+                                    class="text-muted">Karawang Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-success px-3 py-2 rounded-pill shadow-sm">Running:
@@ -1134,13 +1130,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-1.5">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-xs font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MESIN-{{ $i }}</h4>
+                                                    MACHINE-{{ $i }}</h4>
                                                 @if($machineInfo)
                                                     <span
                                                         class="text-[0.55rem] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">({{ $machineInfo['tonnage'] }}T)</span>
@@ -1180,7 +1176,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -1199,7 +1195,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -1229,8 +1225,7 @@
                                             @else
                                                 <div class="p-2 rounded-lg text-center">
                                                     <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Machine Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -1261,8 +1256,8 @@
                                 <i class="fas fa-industry"></i>
                             </div>
                             <div>
-                                <h6 class="modern-card-title">Produksi Sub Assy</h6>
-                                <small class="text-muted">Monitoring Produksi Sub Assy Hari Ini</small>
+                                <h6 class="modern-card-title">Sub Assy Production</h6>
+                                <small class="text-muted">Today's Sub Assy Production Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-success px-3 py-2 rounded-pill shadow-sm">
@@ -1312,13 +1307,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-2">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MEJA-{{ $i }}</h4>
+                                                    TABLE-{{ $i }}</h4>
                                             </div>
                                             @if($manualStatus && $manualStatus->status !== 'normal')
                                                 @php
@@ -1354,7 +1349,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -1373,7 +1368,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -1403,9 +1398,8 @@
                                             @else
                                                 <div
                                                     class="p-2 rounded-lg text-center flex flex-col items-center justify-center h-full">
-                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Meja Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Table Idle</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -1429,8 +1423,8 @@
                                 <i class="fas fa-cogs"></i>
                             </div>
                             <div>
-                                <h6 class="modern-card-title">Produksi Injection</h6>
-                                <small class="text-muted">Monitoring Produksi Injection Hari Ini</small>
+                                <h6 class="modern-card-title">Injection Production</h6>
+                                <small class="text-muted">Today's Injection Production Monitoring</small>
                             </div>
                         </div>
                         <span class="badge badge-info px-3 py-2 rounded-pill shadow-sm text-white">
@@ -1483,13 +1477,13 @@
                                             data-manual-description="{{ $manualStatus->description }}"
                                             data-manual-by="{{ $manualStatus->created_by }}"
                                         data-manual-updated="{{ $manualStatus->updated_at->format('Y-m-d H:i') }}" @endif
-                                        title="Click untuk detail">
+                                        title="Click for details">
 
                                         <div class="flex justify-between items-start mb-1.5">
                                             <div class="flex flex-col">
                                                 <h4
                                                     class="text-xs font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">
-                                                    MESIN-{{ $i }}</h4>
+                                                    MACHINE-{{ $i }}</h4>
                                                 @if($machineInfo)
                                                     <span
                                                         class="text-[0.55rem] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">({{ $machineInfo['tonnage'] }}T)</span>
@@ -1529,7 +1523,7 @@
                                                     class="rounded-lg p-1.5 border border-{{ $badgeColor }}-100 dark:border-{{ $badgeColor }}-800/50">
                                                     <p
                                                         class="text-[0.65rem] text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-700 dark:text-{{ $badgeColor === 'gray' ? 'slate' : $badgeColor }}-300 font-semibold uppercase">
-                                                        {{ $manualStatus->status === 'maintenance' ? 'GANTI MOLD/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
+                                                        {{ $manualStatus->status === 'maintenance' ? 'MOLD CHANGE/SETTING' : ($manualStatus->status === 'stopped' ? 'STAND BY' : 'TROUBLE') }}
                                                     </p>
                                                     <p
                                                         class="text-[0.6rem] text-slate-500 dark:text-slate-400 italic mt-0.5 leading-tight">
@@ -1548,7 +1542,7 @@
                                                         class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[0.65rem] leading-tight">
-                                                    <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                    <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                     <span
                                                         class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}
                                                         WIB</span>
@@ -1578,8 +1572,7 @@
                                             @else
                                                 <div class="p-2 rounded-lg text-center">
                                                     <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Machine Idle</p>
-                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait
-                                                        Check QC</p>
+                                                    <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                 </div>
                                             @endif
                                         </div>
@@ -1606,8 +1599,8 @@
                                         <div class="icon-circle bg-warning text-white mr-3"
                                             style="width: 32px; height: 32px; font-size: 0.85rem;"><i class="fas fa-layer-group"></i></div>
                                         <div>
-                                            <h6 class="modern-card-title">PRODUKSI PLATING, PAINTING & DOUBLE TAPE</h6><small
-                                                class="text-muted">Monitoring {{ ucfirst($monitoringPlantName ?? $currentPlant ?? 'Karawang') }}</small>
+                                            <h6 class="modern-card-title">PLATING, PAINTING & DOUBLE TAPE PRODUCTION</h6><small
+                                                class="text-muted">{{ ucfirst($monitoringPlantName ?? $currentPlant ?? 'Karawang') }} Monitoring</small>
                                         </div>
                                     </div>
                                     @php
@@ -1683,11 +1676,11 @@
                                                         data-date="{{ $latestData->date ?? ($latestData->production_datetime ? \Carbon\Carbon::parse($latestData->production_datetime)->format('Y-m-d') : null) ? \Carbon\Carbon::parse($latestData->date ?? $latestData->production_datetime)->format('d/m/Y') : '-' }}"
                                                         data-shift="{{ $latestData->shift ?? $latestData->production_shift ?? '-' }}"
                                                     data-time="{{ $latestData->created_at ? $latestData->created_at->format('H:i') : '-' }}" @endif
-                                                    title="Click untuk detail">
+                                                    title="Click for details">
                                                     
                                                     <div class="flex justify-between items-start mb-2">
                                                         <div class="flex flex-col">
-                                                            <h4 class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">MEJA-{{ $i }}</h4>
+                                                            <h4 class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">TABLE-{{ $i }}</h4>
                                                         </div>
                                                         @if($isActive)
                                                             <div class="flex items-center gap-1 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 px-1.5 py-0.5 rounded-full text-[0.55rem] font-bold border border-green-200 dark:border-green-800">
@@ -1719,7 +1712,7 @@
                                                                 <span class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $latestData->item->part_number ?? '-' }}</span>
                                                             </div>
                                                             <div class="flex items-center justify-between text-[0.55rem] leading-tight">
-                                                                <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                                <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                                 <span class="font-bold text-slate-700 dark:text-slate-200">{{ $latestData->created_at ? $latestData->created_at->format('H:i') : '-' }} WIB</span>
                                                             </div>
                                                             <div class="flex items-center justify-between text-[0.55rem] leading-tight">
@@ -1740,8 +1733,8 @@
                                                             </div>
                                                         @else
                                                             <div class="p-2 rounded-lg text-center flex flex-col items-center justify-center h-full">
-                                                                <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Meja Idle</p>
-                                                                <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait Check QC</p>
+                                                                <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Table Idle</p>
+                                                                <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                             </div>
                                                         @endif
                                                     </div>
@@ -1773,7 +1766,7 @@
                                                     data-date="{{ $data->date ? \Carbon\Carbon::parse($data->date)->format('d/m/Y') : '-' }}"
                                                     data-shift="{{ $data->shift ?? '-' }}"
                                                 data-time="{{ $data->created_at ? $data->created_at->format('H:i') : '-' }}" @endif
-                                                title="Click untuk detail">
+                                                title="Click for details">
                                                 <div class="flex justify-between items-start mb-2">
                                                     <div class="flex flex-col">
                                                         <h4 class="text-sm font-bold text-slate-800 dark:text-white mt-0.5 whitespace-nowrap">DOUBLE TAPE</h4>
@@ -1807,7 +1800,7 @@
                                                             <span class="font-mono font-bold text-slate-700 dark:text-slate-200 truncate ml-2 text-right">{{ $data->item->part_number ?? '-' }}</span>
                                                         </div>
                                                         <div class="flex items-center justify-between text-[0.55rem] leading-tight">
-                                                            <span class="text-slate-500 dark:text-slate-400">Jam</span>
+                                                            <span class="text-slate-500 dark:text-slate-400">Time</span>
                                                             <span class="font-bold text-slate-700 dark:text-slate-200">{{ $data->created_at ? $data->created_at->format('H:i') : '-' }} WIB</span>
                                                         </div>
                                                         <div class="flex items-center justify-between text-[0.55rem] leading-tight">
@@ -1828,8 +1821,8 @@
                                                         </div>
                                                     @else
                                                         <div class="p-2 rounded-lg text-center flex flex-col items-center justify-center h-full">
-                                                            <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Meja Idle</p>
-                                                            <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Wait Check QC</p>
+                                                            <p class="text-[0.65rem] text-slate-400 dark:text-slate-500">Table Idle</p>
+                                                            <p class="text-[0.6rem] font-bold text-slate-500 dark:text-slate-400 mt-0.5">Waiting for QC Check</p>
                                                         </div>
                                                     @endif
                                                 </div>
@@ -1864,7 +1857,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">
-                        <i class="fas fa-times mr-1"></i> Tutup
+                        <i class="fas fa-times mr-1"></i> Close
                     </button>
                 </div>
             </div>
@@ -1872,7 +1865,7 @@
     </div>
 
     @push('scripts')
-        <script src="{{ asset('js/dashboard/dashboard-ui.js') }}"></script>
+        <script src="{{ asset('js/dashboard/dashboard-ui.js') }}?v={{ filemtime(public_path('js/dashboard/dashboard-ui.js')) }}"></script>
     @endpush
 @endsection
 

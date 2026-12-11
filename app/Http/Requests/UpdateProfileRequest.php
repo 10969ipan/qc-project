@@ -16,19 +16,20 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'current_password' => ['nullable', 'required_with:new_password', 'string'],
-            'new_password' => ['nullable', 'string', 'min:6', 'confirmed'],
+            'current_password' => ['nullable', 'required_with:new_password,new_password_confirmation', 'string'],
+            'new_password' => ['nullable', 'required_with:current_password,new_password_confirmation', 'string', 'min:6', 'confirmed'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'name.required' => 'Nama lengkap wajib diisi.',
-            'name.max' => 'Nama lengkap maksimal 255 karakter.',
-            'current_password.required_with' => 'Password saat ini wajib diisi untuk mengganti password.',
-            'new_password.min' => 'Password baru minimal 6 karakter.',
-            'new_password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'name.required' => 'Full name is required.',
+            'name.max' => 'Full name must not exceed 255 characters.',
+            'current_password.required_with' => 'Current password is required to change your password.',
+            'new_password.required_with' => 'New password is required.',
+            'new_password.min' => 'New password must be at least 6 characters.',
+            'new_password.confirmed' => 'New password confirmation does not match.',
         ];
     }
 
@@ -38,7 +39,7 @@ class UpdateProfileRequest extends FormRequest
             if ($this->filled('new_password')) {
                 $user = $this->user();
                 if (!$user || !Hash::check((string) $this->input('current_password'), (string) $user->password)) {
-                    $validator->errors()->add('current_password', 'Password saat ini tidak sesuai.');
+                    $validator->errors()->add('current_password', 'Current password is incorrect.');
                 }
             }
         });

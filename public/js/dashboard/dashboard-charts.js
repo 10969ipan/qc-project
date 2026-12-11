@@ -21,13 +21,13 @@
         idle(function () {
             if (DASH.isDualView && DASH.statsJakarta && DASH.statsKarawang) {
                 if (document.getElementById("chartJakarta")) {
-                    renderChart("chartJakarta", "STATUS APPROVAL - JAKARTA", DASH.statsJakarta);
+                    renderChart("chartJakarta", "APPROVAL STATUS - JAKARTA", DASH.statsJakarta);
                 }
                 if (document.getElementById("chartKarawang")) {
-                    renderChart("chartKarawang", "STATUS APPROVAL - KARAWANG", DASH.statsKarawang);
+                    renderChart("chartKarawang", "APPROVAL STATUS - KARAWANG", DASH.statsKarawang);
                 }
             } else if (DASH.combinedStats && document.getElementById("chartContainer")) {
-                renderChart("chartContainer", "Status Approval", DASH.combinedStats);
+                renderChart("chartContainer", "Approval Status", DASH.combinedStats);
             }
 
             renderClaimChart();
@@ -116,7 +116,7 @@
             renderGauge("gauge-karawang", "Karawang", calculateRate(dailyKrw));
         }
         if (dailyTotal && document.getElementById("gauge-total")) {
-            const namaPabrik = DASH.plantName || "Gabungan";
+            const namaPabrik = DASH.plantName || "Combined";
             renderGauge("gauge-total", namaPabrik, calculateRate(dailyTotal));
         }
     }
@@ -162,7 +162,7 @@
             dials: {
                 dial: [{
                     value: value.toString(),
-                    tooltext: "<b>" + value + "%</b> progress approval",
+                    tooltext: "<b>" + value + "%</b> approval progress",
                     rearExtension: "5",
                     radius: "100"
                 }]
@@ -313,7 +313,7 @@
                 animationEnabled: true,
                 theme: "light2",
                 axisX: { interval: 1, labelFontFamily: "Nunito", labelFontSize: 11, reversed: true, labelAngle: -30 },
-                axisY: { title: "Frekuensi", titleFontFamily: "Nunito", labelFontFamily: "Nunito", includeZero: true, minimum: 0 },
+                axisY: { title: "Frequency", titleFontFamily: "Nunito", labelFontFamily: "Nunito", includeZero: true, minimum: 0 },
                 toolTip: {
                     shared: true,
                     fontFamily: "Nunito",
@@ -355,7 +355,7 @@
     function renderSingleNgChart(containerId, plantName, plantData, labels) {
         if (!document.getElementById(containerId) || !plantData) return;
 
-        const namaBulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+        const namaBulan = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         const series = [];
 
         const formatLabel = (l) => {

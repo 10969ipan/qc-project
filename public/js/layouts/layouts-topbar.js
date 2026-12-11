@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (append) {
                     const loadMoreWrap = document.getElementById('notif-load-more-wrap');
                     if (loadMoreWrap) {
-                        loadMoreWrap.innerHTML = '<a href="#" id="btn-notif-load-more" class="font-weight-bold text-danger text-decoration-none d-inline-block py-1" style="font-size: 0.8rem; cursor: pointer;">Gagal memuat. Coba lagi</a>';
+                        loadMoreWrap.innerHTML = '<a href="#" id="btn-notif-load-more" class="font-weight-bold text-danger text-decoration-none d-inline-block py-1" style="font-size: 0.8rem; cursor: pointer;">Failed to load. Retry</a>';
                         const retryBtn = document.getElementById('btn-notif-load-more');
                         if (retryBtn) {
                             retryBtn.addEventListener('click', function (e) {
@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         }
                     }
                 } else if (notificationList) {
-                    notificationList.innerHTML = '<div class="text-center p-4 small text-muted">Gagal memuat notifikasi.</div>';
+                    notificationList.innerHTML = '<div class="text-center p-4 small text-muted">Failed to load notifications.</div>';
                 }
             })
             .finally(() => {
@@ -103,21 +103,21 @@ document.addEventListener('DOMContentLoaded', function () {
         if (notif.type === 'calibration_due_soon') {
             detailHtml = `
                 <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
-                    Jadwal verifikasi <strong class="text-warning">${notif.target_date || '-'}</strong> &middot; Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
+                    Verification due <strong class="text-warning">${notif.target_date || '-'}</strong> &middot; Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
                 </div>
                 <div class="notif-meta-row">
                     ${notif.serial_number ? `<span class="notif-meta-chip"><span class="text-muted mr-1">S/N:</span><strong class="font-monospace">${notif.serial_number}</strong></span>` : ''}
-                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Bagian:</span><strong>${notif.bagian}</strong></span>` : ''}
+                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Section:</span><strong>${notif.bagian}</strong></span>` : ''}
                 </div>
             `;
         } else if (notif.type === 'leveling_ng') {
             const statusColor = notif.ng_status === 'waiting_verify' ? 'text-info' : 'text-danger';
             detailHtml = `
                 <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
-                    <strong class="${statusColor}">${notif.status_label || 'Temuan NG'}</strong> &middot; Audit ${notif.audit_date || '-'}
+                    <strong class="${statusColor}">${notif.status_label || 'NG Finding'}</strong> &middot; Audit ${notif.audit_date || '-'}
                 </div>
                 <div class="notif-meta-row">
-                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Bagian:</span><strong>${notif.bagian}</strong></span>` : ''}
+                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Section:</span><strong>${notif.bagian}</strong></span>` : ''}
                     ${notif.part_name ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Part:</span><strong>${notif.part_name}</strong></span>` : ''}
                 </div>
             `;
@@ -125,18 +125,18 @@ document.addEventListener('DOMContentLoaded', function () {
             detailHtml = `
                 <div class="text-secondary line-clamp-notification" style="font-size: 0.78rem; line-height: 1.35;">${notif.message}</div>
                 <div class="notif-meta-row">
-                    ${notif.checksheet_type ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Modul:</span><strong>${notif.checksheet_type}</strong></span>` : ''}
-                    ${notif.rejected_by ? `<span class="notif-meta-chip text-danger"><span class="text-muted mr-1">Ditolak:</span><strong>${notif.rejected_by}</strong></span>` : ''}
+                    ${notif.checksheet_type ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Module:</span><strong>${notif.checksheet_type}</strong></span>` : ''}
+                    ${notif.rejected_by ? `<span class="notif-meta-chip text-danger"><span class="text-muted mr-1">Rejected by:</span><strong>${notif.rejected_by}</strong></span>` : ''}
                 </div>
             `;
         } else if (notif.plant_name || notif.part_number || notif.category_name) {
             detailHtml = `
                 <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
-                    Menunggu approval di Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
+                    Pending approval at Plant <strong class="text-dark">${notif.plant_name || '-'}</strong>
                 </div>
                 <div class="notif-meta-row">
                     ${notif.part_number ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Part:</span><strong class="font-monospace">${notif.part_number}</strong></span>` : ''}
-                    ${notif.category_name ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Kategori:</span><strong>${notif.category_name}</strong></span>` : ''}
+                    ${notif.category_name ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Category:</span><strong>${notif.category_name}</strong></span>` : ''}
                 </div>
             `;
         }
@@ -271,7 +271,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const loadMoreHtml = `
                 <div id="notif-load-more-wrap" class="p-2 text-center border-top" style="background: #f8fafc;">
                     <a href="#" id="btn-notif-load-more" class="font-weight-bold text-dark text-decoration-none d-inline-block py-1" style="font-size: 0.8rem; cursor: pointer;">
-                        Lihat selanjutnya (+${nextBatch}${remainingCount > nextBatch ? ` dari ${remainingCount} lainnya` : ''})
+                        View more (+${nextBatch}${remainingCount > nextBatch ? ` of ${remainingCount} remaining` : ''})
                     </a>
                 </div>
             `;
@@ -566,6 +566,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         profileForm.addEventListener('submit', function (e) {
             e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
             const submitBtn = document.getElementById('btnSaveUserProfile');
             const originalHtml = submitBtn ? submitBtn.innerHTML : '';
 
@@ -580,28 +582,28 @@ document.addEventListener('DOMContentLoaded', function () {
             let firstInvalidId = null;
 
             if (!nameVal) {
-                setProfileFieldError('name', 'Nama lengkap wajib diisi.');
+                setProfileFieldError('name', 'Full name is required.');
                 hasClientError = true;
                 firstInvalidId = firstInvalidId || 'profile_name_input';
             }
 
             if (currentPass || newPass || confirmPass) {
                 if (!currentPass) {
-                    setProfileFieldError('current_password', 'Password saat ini wajib diisi untuk mengganti password.');
+                    setProfileFieldError('current_password', 'Current password is required to change your password.');
                     hasClientError = true;
                     firstInvalidId = firstInvalidId || 'profile_current_password';
                 }
                 if (!newPass) {
-                    setProfileFieldError('new_password', 'Password baru wajib diisi.');
+                    setProfileFieldError('new_password', 'New password is required.');
                     hasClientError = true;
                     firstInvalidId = firstInvalidId || 'profile_new_password';
                 } else if (newPass.length < 6) {
-                    setProfileFieldError('new_password', 'Password baru minimal 6 karakter.');
+                    setProfileFieldError('new_password', 'New password must be at least 6 characters.');
                     hasClientError = true;
                     firstInvalidId = firstInvalidId || 'profile_new_password';
                 }
                 if (newPass && newPass !== confirmPass) {
-                    setProfileFieldError('new_password_confirmation', 'Konfirmasi password baru tidak cocok.');
+                    setProfileFieldError('new_password_confirmation', 'New password confirmation does not match.');
                     hasClientError = true;
                     firstInvalidId = firstInvalidId || 'profile_new_password_confirmation';
                 }
@@ -616,7 +618,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Menyimpan...';
+                submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Saving...';
             }
 
             const formData = new FormData(profileForm);
@@ -644,8 +646,10 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (data.user && data.user.name) {
                         const topbarName = document.getElementById('topbar-user-name');
                         const dropdownName = document.getElementById('dropdown-user-name');
+                        const welcomeName = document.getElementById('dashboard-welcome-name');
                         if (topbarName) topbarName.textContent = data.user.name;
                         if (dropdownName) dropdownName.textContent = data.user.name;
+                        if (welcomeName) welcomeName.textContent = data.user.name;
                     }
                     if (typeof $ !== 'undefined' && profileModal) {
                         $(profileModal).modal('hide');
@@ -653,8 +657,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
                             icon: 'success',
-                            title: 'Berhasil',
-                            text: data.message || 'Profil berhasil diperbarui.',
+                            title: 'Success',
+                            text: data.message || 'Profile updated successfully.',
                             showConfirmButton: false,
                             timer: 2000
                         });
@@ -668,7 +672,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             if (!msg) return;
 
                             let targetField = field;
-                            if (field === 'new_password' && msg.toLowerCase().includes('konfirmasi')) {
+                            if (field === 'new_password' && (msg.toLowerCase().includes('confirmation') || msg.toLowerCase().includes('match'))) {
                                 targetField = 'new_password_confirmation';
                             }
 
@@ -688,7 +692,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     } else if (err && err.data && err.data.message) {
                         fallbackMessages.push(err.data.message);
                     } else {
-                        fallbackMessages.push('Terjadi kesalahan saat menyimpan profil.');
+                        fallbackMessages.push('An error occurred while saving your profile.');
                     }
 
                     if (fallbackMessages.length && profileErrors) {

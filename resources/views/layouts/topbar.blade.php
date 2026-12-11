@@ -273,11 +273,11 @@
             </a>
             <div class="dropdown-menu dropdown-menu-right shadow notif-nav-dropdown" aria-labelledby="alertsDropdown">
                 <div class="notif-nav-header px-3 py-2 d-flex align-items-center justify-content-between">
-                    <span class="font-weight-bold text-dark" style="font-size: 0.9rem;">Notifikasi</span>
-                    <span class="text-muted" style="font-size: 0.72rem;">Approval &amp; Info</span>
+                    <span class="font-weight-bold text-dark" style="font-size: 0.9rem;">Notifications</span>
+                    <span class="text-muted" style="font-size: 0.72rem;">Approvals &amp; Info</span>
                 </div>
                 <div id="notification-list">
-                    <div class="text-center p-4 small text-muted">Memuat notifikasi...</div>
+                    <div class="text-center p-4 small text-muted">Loading notifications...</div>
                 </div>
                 <div class="d-flex justify-content-between border-top notif-nav-footer">
                     <a class="dropdown-item text-center small text-muted border-right py-2" href="#" id="mark-all-read">
@@ -325,7 +325,7 @@
                 </div>
                 <div class="dropdown-divider my-1"></div>
                 <a class="dropdown-item" href="#" data-toggle="modal" data-target="#modalUserProfile">
-                    <i class="fas fa-user-cog fa-sm fa-fw mr-2"></i> Profil Saya
+                    <i class="fas fa-user-cog fa-sm fa-fw mr-2"></i> My Profile
                 </a>
                 <a class="dropdown-item btn-logout" href="#">
                     <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2"></i> Logout
@@ -377,7 +377,7 @@
             });
         })();
     </script>
-    <script src="{{ asset('js/layouts/layouts-topbar.js') }}?v=2.0"></script>
+    <script src="{{ asset('js/layouts/layouts-topbar.js') }}?v={{ filemtime(public_path('js/layouts/layouts-topbar.js')) }}"></script>
 @endpush
 
     <style>

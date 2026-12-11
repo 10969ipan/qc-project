@@ -34,14 +34,14 @@ class ProfileController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => $passwordChanged
-                    ? 'Profil dan password berhasil diperbarui.'
-                    : 'Profil berhasil diperbarui.',
+                    ? 'Profile and password updated successfully.'
+                    : 'Profile updated successfully.',
                 'user' => [
                     'name' => $user->name,
                 ],
             ]);
         }
 
-        return redirect()->back()->with('success', 'Profil berhasil diperbarui.');
+        return redirect()->back()->with('success', 'Profile updated successfully.');
     }
 }
