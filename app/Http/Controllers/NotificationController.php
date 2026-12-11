@@ -25,19 +25,63 @@ class NotificationController extends Controller
         $offset = max(0, (int) $request->input('offset', 0));
         $limit = min(50, max(1, (int) $request->input('limit', 20)));
 
-        $masterTotal = 0;
-        $masterNotifications = collect();
+        $notifications = collect();
+        $unreadCount = 0;
+        $cursorOffset = $offset;
+        $remainingLimit = $limit;
 
-        // 1. Approval Master Data Item untuk Approver
+        $totalPlantId = \App\Models\Plant::where('code', 'total')->value('id');
+        $userPlantCode = $user && $user->plant ? strtolower($user->plant->code) : '';
+        $isTotalPlantUser = !$user || empty($user->plant_id) || $user->plant_id === $totalPlantId;
+
+        // 1. Notifikasi Personal / Checksheet Ditolak (tabel notifications, mis. rejection_alert untuk Inspector)
+        if ($user) {
+            $personalQuery = Notification::where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)->orWhereNull('user_id');
+            })->unread();
+
+            $personalTotal = (clone $personalQuery)->count();
+            $unreadCount += $personalTotal;
+
+            if ($remainingLimit > 0 && $cursorOffset < $personalTotal) {
+                $personalItems = $personalQuery->latest('created_at')
+                    ->skip($cursorOffset)
+                    ->take($remainingLimit)
+                    ->get()
+                    ->map(function ($n) {
+                        $data = is_array($n->data) ? $n->data : [];
+                        $cleanMessage = trim(preg_replace('/\s+/', ' ', strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' ', (string) $n->message))));
+
+                        return (object) [
+                            'id' => $n->id,
+                            'type' => $n->type ?: 'rejection_alert',
+                            'title' => $n->title,
+                            'message' => $cleanMessage,
+                            'checksheet_type' => $data['checksheet_type'] ?? null,
+                            'rejected_by' => $data['rejected_by'] ?? null,
+                            'requester_name' => $data['rejected_by'] ?? 'QC System',
+                            'requester_role' => strtoupper((string) ($data['checksheet_type'] ?? ($n->type === 'rejection_alert' ? 'CHECKSHEET DITOLAK' : 'INFO'))),
+                            'is_read' => (bool) $n->is_read,
+                            'created_at' => $n->created_at,
+                            'data' => $data,
+                        ];
+                    });
+
+                $notifications = $notifications->concat($personalItems);
+                $remainingLimit -= $personalItems->count();
+            }
+            $cursorOffset = max(0, $cursorOffset - $personalTotal);
+        }
+
+        // 2. Approval Master Data Item untuk Approver
         if ($user && $user->canApproveMasterItem()) {
             $pendingQuery = \App\Models\Item::withoutGlobalScope('plant')
                 ->with(['plant', 'category', 'requester'])
                 ->where('approval_status', 'pending');
 
-            $totalPlantId = \App\Models\Plant::where('code', 'total')->value('id');
             $isCrossPlantApprover = in_array($role, ['admin', 'asst_manager', 'asst_manager_qc']);
 
-            if (!$isCrossPlantApprover && !empty($user->plant_id) && $user->plant_id !== $totalPlantId) {
+            if (!$isCrossPlantApprover && !$isTotalPlantUser) {
                 $pendingQuery->where('plant_id', $user->plant_id);
             }
 
@@ -50,8 +94,13 @@ class NotificationController extends Controller
             }
 
             $masterTotal = (clone $pendingQuery)->count();
-            if ($offset < $masterTotal) {
-                $pendingItems = $pendingQuery->latest('updated_at')->skip($offset)->take($limit)->get();
+            $unreadCount += $masterTotal;
+
+            if ($remainingLimit > 0 && $cursorOffset < $masterTotal) {
+                $pendingItems = $pendingQuery->latest('updated_at')
+                    ->skip($cursorOffset)
+                    ->take($remainingLimit)
+                    ->get();
 
                 $masterNotifications = $pendingItems->map(function ($item) {
                     $plantName = optional($item->plant)->name ?? 'Plant';
@@ -96,13 +145,111 @@ class NotificationController extends Controller
                         ]
                     ];
                 });
+
+                $notifications = $notifications->concat($masterNotifications);
+                $remainingLimit -= $masterNotifications->count();
             }
+            $cursorOffset = max(0, $cursorOffset - $masterTotal);
         }
 
-        $calTotal = 0;
-        $calNotifications = collect();
+        // 3. Temuan NG Leveling Audit (open / waiting_verify) — khusus Karu s/d SPV QC yang melakukan verifikasi perbaikan
+        $levelingVerifierRoles = [
+            'leader', 'karu_qc', 'karu_prod',
+            'kashift', 'kashift_qc', 'kashift_plating',
+            'supervisor', 'supervisor_qc', 'supervisor_plating',
+        ];
+        if ($user && in_array($role, $levelingVerifierRoles, true)) {
+            $allLevelingNg = Cache::remember('notifications_leveling_ng_v1', 300, function () {
+                return \Illuminate\Support\Facades\DB::table('leveling_audit_results as r')
+                    ->join('leveling_audits as a', 'a.id', '=', 'r.audit_id')
+                    ->leftJoin('users as insp', 'insp.id', '=', 'a.inspector_id')
+                    ->leftJoin('plants as p', 'p.code', '=', 'a.plant_code')
+                    ->select([
+                        'r.id',
+                        'r.audit_id',
+                        'r.prinsip',
+                        'r.level',
+                        'r.point_check',
+                        'r.ng_status',
+                        'r.updated_at',
+                        'a.plant_code',
+                        'a.audit_date',
+                        'a.inspector_id',
+                        'a.bagian',
+                        'a.part_name',
+                        'a.part_number',
+                        'insp.name as inspector_name',
+                        'p.name as plant_name',
+                    ])
+                    ->where('r.result', 'NG')
+                    ->whereIn('r.ng_status', ['open', 'waiting_verify'])
+                    ->orderByRaw("FIELD(r.ng_status, 'waiting_verify', 'open')")
+                    ->orderByDesc('r.updated_at')
+                    ->limit(200)
+                    ->get()
+                    ->map(function ($row) {
+                        $plantCode = strtolower((string) ($row->plant_code ?: 'karawang'));
+                        $plantName = $row->plant_name ?: ucfirst($plantCode);
+                        $isWaiting = $row->ng_status === 'waiting_verify';
+                        $statusLabel = $isWaiting ? 'Menunggu Verifikasi' : 'Open (Belum Diperbaiki)';
+                        $auditDateStr = $row->audit_date
+                            ? \Carbon\Carbon::parse((string) $row->audit_date)->format('d/m/Y')
+                            : '-';
 
-        // 2. Kalibrasi: Alat Mendekati Jadwal Verifikasi (status_kalibrasi === 'due_soon')
+                        return [
+                            'id' => 'lvl_ng_' . $row->id,
+                            'plant_code' => $plantCode,
+                            'type' => 'leveling_ng',
+                            'ng_status' => $row->ng_status,
+                            'status_label' => $statusLabel,
+                            'title' => 'Temuan NG Leveling: ' . ($row->point_check ?: $row->prinsip),
+                            'message' => "{$statusLabel} • Audit {$auditDateStr} di Plant {$plantName}",
+                            'plant_name' => $plantName,
+                            'bagian' => $row->bagian,
+                            'part_name' => $row->part_name,
+                            'audit_date' => $auditDateStr,
+                            'requester_name' => $row->inspector_name ?: 'Inspector',
+                            'requester_role' => $isWaiting ? 'WAITING VERIFY' : 'OPEN NG',
+                            'is_read' => false,
+                            'created_at' => $row->updated_at
+                                ? \Carbon\Carbon::parse((string) $row->updated_at)->toIso8601String()
+                                : now()->toIso8601String(),
+                            'data' => [
+                                'url' => route('checksheet.leveling_inspector.index', [
+                                    'plant' => $plantCode,
+                                    'inspector_id' => $row->inspector_id,
+                                    'audit_id' => $row->audit_id,
+                                ]),
+                                'audit_id' => $row->audit_id,
+                                'is_pending_approval' => true,
+                            ],
+                        ];
+                    });
+            });
+
+            $filteredLevelingNg = $allLevelingNg->filter(function ($item) use ($isTotalPlantUser, $userPlantCode) {
+                if ($isTotalPlantUser || $userPlantCode === '') {
+                    return true;
+                }
+                return ($item['plant_code'] ?? '') === $userPlantCode;
+            })->values();
+
+            $levelingTotal = $filteredLevelingNg->count();
+            $unreadCount += $levelingTotal;
+
+            if ($remainingLimit > 0 && $cursorOffset < $levelingTotal) {
+                $levelingItems = $filteredLevelingNg->slice($cursorOffset, $remainingLimit)->map(function ($item) {
+                    unset($item['plant_code']);
+                    return (object) $item;
+                })->values();
+
+                $notifications = $notifications->concat($levelingItems);
+                $remainingLimit -= $levelingItems->count();
+            }
+            $cursorOffset = max(0, $cursorOffset - $levelingTotal);
+        }
+
+        // 4. Kalibrasi: Alat Mendekati Jadwal Verifikasi (status_kalibrasi === 'due_soon')
         // Hanya untuk role/user yang memiliki akses ke menu Kalibrasi
         if ($user && AppMenu::hasAnyRoutePermission(['calibration.tools.index', 'calibration.schedule.index', 'calibration.verifications.index'], 'view', $user)) {
             $allDueSoon = Cache::remember('notifications_calibration_due_soon_v2', 300, function () {
@@ -214,30 +361,29 @@ class NotificationController extends Controller
                 })->filter()->values();
             });
 
-            $totalPlantId = \App\Models\Plant::where('code', 'total')->value('id');
             $isCrossPlant = in_array($role, ['admin', 'asst_manager', 'asst_manager_qc']);
 
-            $filteredDueSoon = $allDueSoon->filter(function ($item) use ($isCrossPlant, $user, $totalPlantId) {
-                if ($isCrossPlant || empty($user->plant_id) || $user->plant_id === $totalPlantId) {
+            $filteredDueSoon = $allDueSoon->filter(function ($item) use ($isCrossPlant, $user, $isTotalPlantUser) {
+                if ($isCrossPlant || $isTotalPlantUser) {
                     return true;
                 }
                 return (string) ($item['plant_id'] ?? '') === (string) $user->plant_id;
             })->values();
 
             $calTotal = $filteredDueSoon->count();
-            $calOffset = max(0, $offset - $masterTotal);
-            $calTake = max(0, $limit - $masterNotifications->count());
+            $unreadCount += $calTotal;
 
-            if ($calTake > 0 && $calOffset < $calTotal) {
-                $calNotifications = $filteredDueSoon->slice($calOffset, $calTake)->map(function ($item) {
+            if ($remainingLimit > 0 && $cursorOffset < $calTotal) {
+                $calNotifications = $filteredDueSoon->slice($cursorOffset, $remainingLimit)->map(function ($item) {
                     unset($item['plant_id']);
                     return (object) $item;
                 })->values();
+
+                $notifications = $notifications->concat($calNotifications);
             }
         }
 
-        $notifications = $masterNotifications->concat($calNotifications)->values();
-        $unreadCount = $masterTotal + $calTotal;
+        $notifications = $notifications->values();
         $nextOffset = $offset + $notifications->count();
         $hasMore = $nextOffset < $unreadCount;
 
@@ -259,7 +405,7 @@ class NotificationController extends Controller
     {
         $user = auth()->user();
 
-        if (is_string($id) && str_starts_with($id, 'cal_')) {
+        if (is_string($id) && (str_starts_with($id, 'cal_') || str_starts_with($id, 'lvl_ng_'))) {
             return response()->json(['success' => true]);
         }
 
@@ -292,6 +438,8 @@ class NotificationController extends Controller
             $notification->delete();
         }
 
+        Cache::forget("unread_rejections_{$user->id}");
+
         return response()->json(['success' => true]);
     }
 
@@ -307,6 +455,8 @@ class NotificationController extends Controller
         })
             ->unread()
             ->update(['is_read' => true]);
+
+        Cache::forget("unread_rejections_{$user->id}");
 
         // Catatan: Item master data yang statusnya pending approval tidak dimark-read
         // Notifikasi approval bersifat persisten dan hanya hilang jika item telah di-approve/reject.
@@ -326,6 +476,8 @@ class NotificationController extends Controller
             $query->where('user_id', $user->id)
                 ->orWhereNull('user_id');
         })->delete();
+
+        Cache::forget("unread_rejections_{$user->id}");
 
         // Catatan: Notifikasi master data pending approval tidak terhapus oleh clearAll,
         // karena item fisik di tabel items masih berstatus pending dan membutuhkan approval nyata.

@@ -951,6 +951,7 @@ class LevelingInspectorService
     public function clearOpenNgCache(string $plantCode): void
     {
         Cache::forget($this->openNgCacheKey($plantCode));
+        Cache::forget('notifications_leveling_ng_v1');
     }
 
     /**

@@ -110,6 +110,25 @@ document.addEventListener('DOMContentLoaded', function () {
                     ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Bagian:</span><strong>${notif.bagian}</strong></span>` : ''}
                 </div>
             `;
+        } else if (notif.type === 'leveling_ng') {
+            const statusColor = notif.ng_status === 'waiting_verify' ? 'text-info' : 'text-danger';
+            detailHtml = `
+                <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
+                    <strong class="${statusColor}">${notif.status_label || 'Temuan NG'}</strong> &middot; Audit ${notif.audit_date || '-'}
+                </div>
+                <div class="notif-meta-row">
+                    ${notif.bagian ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Bagian:</span><strong>${notif.bagian}</strong></span>` : ''}
+                    ${notif.part_name ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Part:</span><strong>${notif.part_name}</strong></span>` : ''}
+                </div>
+            `;
+        } else if (notif.type === 'rejection_alert') {
+            detailHtml = `
+                <div class="text-secondary line-clamp-notification" style="font-size: 0.78rem; line-height: 1.35;">${notif.message}</div>
+                <div class="notif-meta-row">
+                    ${notif.checksheet_type ? `<span class="notif-meta-chip"><span class="text-muted mr-1">Modul:</span><strong>${notif.checksheet_type}</strong></span>` : ''}
+                    ${notif.rejected_by ? `<span class="notif-meta-chip text-danger"><span class="text-muted mr-1">Ditolak:</span><strong>${notif.rejected_by}</strong></span>` : ''}
+                </div>
+            `;
         } else if (notif.plant_name || notif.part_number || notif.category_name) {
             detailHtml = `
                 <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">
@@ -122,9 +141,16 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         }
 
-        const leftVisual = notif.type === 'calibration_due_soon'
-            ? `<div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning text-white mb-1" style="width: 38px; height: 38px;"><i class="fas fa-calendar-alt"></i></div>`
-            : `<img class="notif-profile-avatar" src="${avatarUrl}" alt="${requesterName}">`;
+        let leftVisual = `<img class="notif-profile-avatar" src="${avatarUrl}" alt="${requesterName}">`;
+        if (notif.type === 'calibration_due_soon') {
+            leftVisual = `<div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning text-white mb-1" style="width: 38px; height: 38px;"><i class="fas fa-calendar-alt"></i></div>`;
+        } else if (notif.type === 'leveling_ng') {
+            const bgClass = notif.ng_status === 'waiting_verify' ? 'bg-info' : 'bg-danger';
+            const iconClass = notif.ng_status === 'waiting_verify' ? 'fa-clipboard-check' : 'fa-exclamation-circle';
+            leftVisual = `<div class="d-inline-flex align-items-center justify-content-center rounded-circle ${bgClass} text-white mb-1" style="width: 38px; height: 38px;"><i class="fas ${iconClass}"></i></div>`;
+        } else if (notif.type === 'rejection_alert') {
+            leftVisual = `<div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger text-white mb-1" style="width: 38px; height: 38px;"><i class="fas fa-times-circle"></i></div>`;
+        }
 
         return `
             <a class="dropdown-item d-flex notification-item ${unreadClass}" href="${detailUrl}" data-id="${notif.id}" data-type="${notif.type || ''}">
@@ -153,8 +179,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 const type = this.getAttribute('data-type');
                 const href = this.getAttribute('href');
 
-                // Master item approval & calibration due soon stay persistent until actioned
-                const isPersistent = type === 'master_item_approval' || type === 'calibration_due_soon';
+                // Master item approval, calibration due soon & leveling NG stay persistent until actioned
+                const isPersistent = type === 'master_item_approval' || type === 'calibration_due_soon' || type === 'leveling_ng';
 
                 if (!isPersistent) {
                     // Immediately remove the clicked element from the dropdown list
@@ -442,4 +468,240 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    // User Profile Modal & AJAX Update
+    const profileModal = document.getElementById('modalUserProfile');
+    const profileForm = document.getElementById('formUserProfile');
+    const profileErrors = document.getElementById('profile-form-errors');
+
+    const profileFieldMap = {
+        name: { inputId: 'profile_name_input', errorId: 'error_profile_name' },
+        current_password: { inputId: 'profile_current_password', errorId: 'error_profile_current_password' },
+        new_password: { inputId: 'profile_new_password', errorId: 'error_profile_new_password' },
+        new_password_confirmation: { inputId: 'profile_new_password_confirmation', errorId: 'error_profile_new_password_confirmation' }
+    };
+
+    function clearProfileErrors() {
+        if (profileErrors) {
+            profileErrors.classList.add('d-none');
+            profileErrors.innerHTML = '';
+        }
+        Object.values(profileFieldMap).forEach(({ inputId, errorId }) => {
+            const input = document.getElementById(inputId);
+            const errEl = document.getElementById(errorId);
+            if (input) input.classList.remove('is-invalid');
+            if (errEl) {
+                errEl.classList.add('d-none');
+                errEl.textContent = '';
+            }
+        });
+    }
+
+    if (profileModal && typeof $ !== 'undefined') {
+        $(profileModal).on('show.bs.modal', function () {
+            clearProfileErrors();
+            const topbarName = document.getElementById('topbar-user-name');
+            const nameInput = document.getElementById('profile_name_input');
+            if (topbarName && nameInput) {
+                nameInput.value = topbarName.textContent.trim();
+            }
+            ['profile_current_password', 'profile_new_password', 'profile_new_password_confirmation'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.value = '';
+                    el.type = 'password';
+                }
+            });
+            profileModal.querySelectorAll('.btn-toggle-profile-password i').forEach(icon => {
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            });
+        });
+
+        profileModal.querySelectorAll('.btn-toggle-profile-password').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const targetSel = this.getAttribute('data-target');
+                const input = targetSel ? document.querySelector(targetSel) : null;
+                const icon = this.querySelector('i');
+                if (!input) return;
+
+                const isPassword = input.type === 'password';
+                input.type = isPassword ? 'text' : 'password';
+                if (icon) {
+                    icon.classList.toggle('fa-eye', !isPassword);
+                    icon.classList.toggle('fa-eye-slash', isPassword);
+                }
+            });
+        });
+    }
+
+    if (profileForm) {
+        Object.values(profileFieldMap).forEach(({ inputId, errorId }) => {
+            const input = document.getElementById(inputId);
+            const errEl = document.getElementById(errorId);
+            if (input) {
+                input.addEventListener('input', function () {
+                    input.classList.remove('is-invalid');
+                    if (errEl) {
+                        errEl.classList.add('d-none');
+                        errEl.textContent = '';
+                    }
+                });
+            }
+        });
+
+        function setProfileFieldError(field, message) {
+            const mapping = profileFieldMap[field];
+            if (!mapping) return false;
+            const input = document.getElementById(mapping.inputId);
+            const errEl = document.getElementById(mapping.errorId);
+            if (input) input.classList.add('is-invalid');
+            if (errEl) {
+                errEl.textContent = message;
+                errEl.classList.remove('d-none');
+                return true;
+            }
+            return false;
+        }
+
+        profileForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('btnSaveUserProfile');
+            const originalHtml = submitBtn ? submitBtn.innerHTML : '';
+
+            clearProfileErrors();
+
+            const nameVal = (document.getElementById('profile_name_input')?.value || '').trim();
+            const currentPass = document.getElementById('profile_current_password')?.value || '';
+            const newPass = document.getElementById('profile_new_password')?.value || '';
+            const confirmPass = document.getElementById('profile_new_password_confirmation')?.value || '';
+
+            let hasClientError = false;
+            let firstInvalidId = null;
+
+            if (!nameVal) {
+                setProfileFieldError('name', 'Nama lengkap wajib diisi.');
+                hasClientError = true;
+                firstInvalidId = firstInvalidId || 'profile_name_input';
+            }
+
+            if (currentPass || newPass || confirmPass) {
+                if (!currentPass) {
+                    setProfileFieldError('current_password', 'Password saat ini wajib diisi untuk mengganti password.');
+                    hasClientError = true;
+                    firstInvalidId = firstInvalidId || 'profile_current_password';
+                }
+                if (!newPass) {
+                    setProfileFieldError('new_password', 'Password baru wajib diisi.');
+                    hasClientError = true;
+                    firstInvalidId = firstInvalidId || 'profile_new_password';
+                } else if (newPass.length < 6) {
+                    setProfileFieldError('new_password', 'Password baru minimal 6 karakter.');
+                    hasClientError = true;
+                    firstInvalidId = firstInvalidId || 'profile_new_password';
+                }
+                if (newPass && newPass !== confirmPass) {
+                    setProfileFieldError('new_password_confirmation', 'Konfirmasi password baru tidak cocok.');
+                    hasClientError = true;
+                    firstInvalidId = firstInvalidId || 'profile_new_password_confirmation';
+                }
+            }
+
+            if (hasClientError) {
+                if (firstInvalidId) {
+                    document.getElementById(firstInvalidId)?.focus();
+                }
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1"></i> Menyimpan...';
+            }
+
+            const formData = new FormData(profileForm);
+            fetch(profileForm.getAttribute('action'), {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+                .then(async response => {
+                    if (response.status === 419) {
+                        window.location.reload();
+                        return null;
+                    }
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) {
+                        throw { status: response.status, data: data };
+                    }
+                    return data;
+                })
+                .then(data => {
+                    if (!data) return;
+                    if (data.user && data.user.name) {
+                        const topbarName = document.getElementById('topbar-user-name');
+                        const dropdownName = document.getElementById('dropdown-user-name');
+                        if (topbarName) topbarName.textContent = data.user.name;
+                        if (dropdownName) dropdownName.textContent = data.user.name;
+                    }
+                    if (typeof $ !== 'undefined' && profileModal) {
+                        $(profileModal).modal('hide');
+                    }
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: data.message || 'Profil berhasil diperbarui.',
+                            showConfirmButton: false,
+                            timer: 2000
+                        });
+                    }
+                })
+                .catch(err => {
+                    const fallbackMessages = [];
+                    if (err && err.data && err.data.errors) {
+                        Object.entries(err.data.errors).forEach(([field, arr]) => {
+                            const msg = Array.isArray(arr) ? arr[0] : arr;
+                            if (!msg) return;
+
+                            let targetField = field;
+                            if (field === 'new_password' && msg.toLowerCase().includes('konfirmasi')) {
+                                targetField = 'new_password_confirmation';
+                            }
+
+                            const mapping = profileFieldMap[targetField];
+                            if (mapping) {
+                                const input = document.getElementById(mapping.inputId);
+                                const errEl = document.getElementById(mapping.errorId);
+                                if (input) input.classList.add('is-invalid');
+                                if (errEl) {
+                                    errEl.textContent = msg;
+                                    errEl.classList.remove('d-none');
+                                    return;
+                                }
+                            }
+                            fallbackMessages.push(msg);
+                        });
+                    } else if (err && err.data && err.data.message) {
+                        fallbackMessages.push(err.data.message);
+                    } else {
+                        fallbackMessages.push('Terjadi kesalahan saat menyimpan profil.');
+                    }
+
+                    if (fallbackMessages.length && profileErrors) {
+                        profileErrors.innerHTML = '<ul class="mb-0 pl-3">' + fallbackMessages.map(m => `<li>${m}</li>`).join('') + '</ul>';
+                        profileErrors.classList.remove('d-none');
+                    }
+                })
+                .finally(() => {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalHtml;
+                    }
+                });
+        });
+    }
 });

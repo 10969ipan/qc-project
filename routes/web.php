@@ -49,6 +49,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
     Route::delete('/notifications/clear-all', [\App\Http\Controllers\NotificationController::class, 'clearAll'])->name('notifications.clear-all');
 
+    // Profile (Update Nama Lengkap & Password Mandiri)
+    Route::put('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+
     // Session Heartbeat
     Route::get('/session/ping', function () {
         return response()->json(['status' => 'ok']);

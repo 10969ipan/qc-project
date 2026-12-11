@@ -297,7 +297,7 @@
             <a class="dropdown-toggle d-flex align-items-center text-decoration-none" href="#" id="userDropdown"
                 role="button" data-toggle="dropdown">
                 <div class="text-right mr-2 d-none d-lg-block">
-                    <div class="text-white font-weight-bold" style="font-size: 0.85rem; line-height: 1.1;">
+                    <div id="topbar-user-name" class="text-white font-weight-bold" style="font-size: 0.85rem; line-height: 1.1;">
                         {{ Auth::user()->name ?? 'User' }}
                     </div>
                     <div class="text-white-50 small" style="font-size: 0.65rem;">
@@ -310,7 +310,7 @@
             </a>
             <div class="dropdown-menu dropdown-menu-right shadow user-nav-dropdown" aria-labelledby="userDropdown">
                 <div class="user-nav-header px-3 py-2">
-                    <div class="font-weight-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">
+                    <div id="dropdown-user-name" class="font-weight-bold text-dark" style="font-size: 0.85rem; line-height: 1.2;">
                         {{ Auth::user()->name ?? 'User' }}
                     </div>
                     <div class="text-muted" style="font-size: 0.7rem;">
@@ -318,9 +318,15 @@
                         @if(Auth::check() && Auth::user()->plant)
                             &middot; {{ Auth::user()->plant->name }}
                         @endif
+                        @if(Auth::check() && Auth::user()->initials)
+                            &middot; <span class="font-weight-bold text-primary">{{ Auth::user()->initials }}</span>
+                        @endif
                     </div>
                 </div>
                 <div class="dropdown-divider my-1"></div>
+                <a class="dropdown-item" href="#" data-toggle="modal" data-target="#modalUserProfile">
+                    <i class="fas fa-user-cog fa-sm fa-fw mr-2"></i> Profil Saya
+                </a>
                 <a class="dropdown-item btn-logout" href="#">
                     <i class="fas fa-sign-out-alt fa-sm fa-fw mr-2"></i> Logout
                 </a>
