@@ -86,14 +86,14 @@ class CrossCutPaintingChecksheetController extends Controller
         $checksheets = $this->paintingService->getFilteredChecksheets($filters);
 
         $plantId = \App\Models\Plant::resolveId($filters['plant'] ?? auth()->user()->plant_id);
-        $plantCode = strtolower($filters['plant'] ?? (auth()->user()->plant_id == 1 ? 'karawang' : 'jakarta'));
+        $plantCode = strtolower(\App\Models\Plant::resolveCode($plantId) ?? 'karawang');
 
         $items = \Illuminate\Support\Facades\Cache::remember("crosscut_painting_filter_items_{$plantId}", 1800, function () use ($plantId) {
             $existingItemIds = CrossCutPaintingChecksheet::withoutGlobalScope('plant')
                 ->where('plant_id', $plantId)
                 ->distinct()
                 ->pluck('item_id');
-            return Item::whereIn('id', $existingItemIds)->orderBy('name')->get();
+            return Item::withoutGlobalScope('plant')->whereIn('id', $existingItemIds)->orderBy('name')->get();
         });
 
         $customers = \Illuminate\Support\Facades\Cache::remember("crosscut_painting_filter_customers_{$plantId}", 1800, function () use ($plantId) {
@@ -101,7 +101,7 @@ class CrossCutPaintingChecksheetController extends Controller
                 ->where('plant_id', $plantId)
                 ->distinct()
                 ->pluck('item_id');
-            return Item::whereIn('id', $existingItemIds)
+            return Item::withoutGlobalScope('plant')->whereIn('id', $existingItemIds)
                 ->whereNotNull('customer')
                 ->where('customer', '!=', '')
                 ->distinct()
@@ -134,7 +134,7 @@ class CrossCutPaintingChecksheetController extends Controller
         $canEdit = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'edit');
         $canDelete = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'delete');
 
-        return view('cross_cut_painting.index', compact('checksheets', 'items', 'customers', 'initials', 'approvalOrder', 'docHeader', 'canExport', 'canEdit', 'canDelete'));
+        return view('cross_cut_painting.index', compact('checksheets', 'items', 'customers', 'initials', 'approvalOrder', 'docHeader', 'plantCode', 'canExport', 'canEdit', 'canDelete'));
     }
 
     /**
@@ -148,14 +148,25 @@ class CrossCutPaintingChecksheetController extends Controller
         $query = Item::byCategory('Cross Cut Painting')->orderBy('name');
 
         $user = auth()->user();
-        $canSwitchPlants = ['admin', 'supervisor', 'supervisor_plating', 'manager', 'manager_qc', 'manager_plating', 'kashift', 'asst_manager'];
+        $canSwitchPlants = ['admin', 'supervisor', 'supervisor_plating', 'manager', 'manager_qc', 'manager_plating', 'kashift', 'asst_manager', 'karu_qc'];
 
+        $plant = null;
         if (in_array($user->role, $canSwitchPlants)) {
-            if ($request->has('plant')) {
-                $query->where('plant_id', \App\Models\Plant::resolveId($request->query('plant')));
+            $plantParam = $request->query('plant');
+            if ($plantParam && $plantParam !== 'total' && $plantParam !== 'all') {
+                $plant = \App\Models\Plant::resolveId($plantParam);
+            } elseif (!$plantParam) {
+                $totalPlantId = \App\Models\Plant::resolveId('total');
+                if ($user->plant_id && $user->plant_id !== $totalPlantId) {
+                    $plant = $user->plant_id;
+                }
             }
         } else {
-            $query->where('plant_id', $user->plant_id);
+            $plant = $user->plant_id;
+        }
+
+        if ($plant) {
+            $query->where('plant_id', $plant);
         }
 
         $items = $query->get();
@@ -164,7 +175,7 @@ class CrossCutPaintingChecksheetController extends Controller
         $defaultDate = ShiftHelper::getProductionDate($now);
         $defaultShift = ShiftHelper::getShift($now);
 
-        $plant = \App\Models\Plant::resolveId($request->query('plant') ?? $user->plant_id);
+        $plant = $plant ?? \App\Models\Plant::resolveId($request->query('plant') ?? $user->plant_id);
         $nextProcesses = \App\Models\NextProcess::where('plant_id', $plant)
             ->where('module', 'cross_cut_painting')
             ->where('is_active', true)
@@ -184,7 +195,7 @@ class CrossCutPaintingChecksheetController extends Controller
         }
         try {
             $checksheet = $this->paintingService->createChecksheet($request->validated());
-            ActivityLogger::log('created', $checksheet, "Menambahkan checksheet Cross Cut Painting baru: {$checksheet->item->name}");
+            ActivityLogger::log('created', $checksheet, "Menambahkan checksheet Cross Cut Painting baru: " . ($checksheet->item?->name ?? 'Unknown'));
             $message = 'Cross Cut Painting Checksheet created successfully.';
 
             if ($request->ajax() || $request->wantsJson()) {
@@ -212,7 +223,7 @@ class CrossCutPaintingChecksheetController extends Controller
         $checksheet = CrossCutPaintingChecksheet::findOrFail($id);
         return response()->json([
             'image_url' => route('cross_cut_painting.image', $checksheet->id),
-            'item_name' => $checksheet->item->name,
+            'item_name' => $checksheet->item?->name ?? '-',
             'qc_datetime' => $checksheet->qc_datetime,
         ]);
     }
@@ -329,7 +340,7 @@ class CrossCutPaintingChecksheetController extends Controller
         try {
             $this->paintingService->updateChecksheet($id, $request->validated());
             $checksheet = \App\Models\CrossCutPaintingChecksheet::find($id);
-            ActivityLogger::log('updated', $checksheet, "Memperbarui checksheet Cross Cut Painting: {$checksheet->item->name}");
+            ActivityLogger::log('updated', $checksheet, "Memperbarui checksheet Cross Cut Painting: " . ($checksheet->item?->name ?? 'Unknown'));
             
             $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
             $redirectParams = $request->only($preservationKeys);
@@ -346,7 +357,7 @@ class CrossCutPaintingChecksheetController extends Controller
         }
         try {
             $checksheet = CrossCutPaintingChecksheet::find($id);
-            $itemName = $checksheet ? $checksheet->item->name : 'Unknown';
+            $itemName = $checksheet?->item?->name ?? 'Unknown';
             $this->paintingService->deleteChecksheet($id);
             \App\Helpers\ActivityLogger::log('deleted', null, "Menghapus checksheet Cross Cut Painting: {$itemName}");
             
@@ -422,7 +433,7 @@ class CrossCutPaintingChecksheetController extends Controller
             $checksheet = \App\Models\CrossCutPaintingChecksheet::find($id);
             $mapping = $this->getApprovalMapping($type);
             $label = $mapping['label'] ?? $type;
-            ActivityLogger::log('approved', $checksheet, "Melakukan approval ({$label}) pada checksheet Cross Cut Painting: {$checksheet->item->name}");
+            ActivityLogger::log('approved', $checksheet, "Melakukan approval ({$label}) pada checksheet Cross Cut Painting: " . ($checksheet->item?->name ?? 'Unknown'));
 
             return redirect()->route('cross_cut_painting.index', $redirectParams)->with('success', 'Cross Cut Painting Checksheet approved successfully.');
         } catch (\Exception $e) {
@@ -443,7 +454,7 @@ class CrossCutPaintingChecksheetController extends Controller
         try {
             $this->paintingService->rejectChecksheet($id, $type, $request->rejection_remarks);
             $checksheet = CrossCutPaintingChecksheet::find($id);
-            \App\Helpers\ActivityLogger::log('rejected', $checksheet, "Melakukan rejection pada checksheet Cross Cut Painting: {$checksheet->item->name}");
+            \App\Helpers\ActivityLogger::log('rejected', $checksheet, "Melakukan rejection pada checksheet Cross Cut Painting: " . ($checksheet->item?->name ?? 'Unknown'));
             return redirect()->route('cross_cut_painting.index', $redirectParams)
                 ->with('warning', 'Checksheet telah ditolak.');
         } catch (\Exception $e) {
@@ -563,7 +574,7 @@ class CrossCutPaintingChecksheetController extends Controller
                 }
             }
 
-            \App\Helpers\ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Cross Cut Painting: {$checksheet->item->name}");
+            \App\Helpers\ActivityLogger::log('updated', $checksheet, "Memperbarui status approval (Admin) pada checksheet Cross Cut Painting: " . ($checksheet->item?->name ?? 'Unknown'));
             
             $preservationKeys = ['page', 'plant', 'date_type', 'start_date', 'end_date', 'item_id', 'approval_status', 'search', 'shift', 'operator_initials', 'customer'];
             $redirectParams = $request->only($preservationKeys);

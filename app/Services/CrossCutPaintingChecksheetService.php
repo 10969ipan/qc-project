@@ -37,7 +37,9 @@ class CrossCutPaintingChecksheetService extends BaseService
      */
     public function buildFilteredQuery(array $filters)
     {
-        $query = CrossCutPaintingChecksheet::with('item')->orderBy('qc_datetime', 'desc')->orderBy('created_at', 'desc');
+        $query = CrossCutPaintingChecksheet::with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
+            ->orderBy('qc_datetime', 'desc')
+            ->orderBy('created_at', 'desc');
 
         // Apply plant filter if present
         if (isset($filters['plant'])) {
@@ -69,9 +71,12 @@ class CrossCutPaintingChecksheetService extends BaseService
             $searchTerm = $filters['search'];
             $query->where(function ($q) use ($searchTerm) {
                 $q->whereHas('item', function ($itemQuery) use ($searchTerm) {
-                    $itemQuery->where('name', 'like', "%{$searchTerm}%")
-                        ->orWhere('customer', 'like', "%{$searchTerm}%")
-                        ->orWhere('part_number', 'like', "%{$searchTerm}%");
+                    $itemQuery->withoutGlobalScope('plant')
+                        ->where(function ($iq) use ($searchTerm) {
+                            $iq->where('name', 'like', "%{$searchTerm}%")
+                                ->orWhere('customer', 'like', "%{$searchTerm}%")
+                                ->orWhere('part_number', 'like', "%{$searchTerm}%");
+                        });
                 })->orWhere('operator_initials', 'like', "%{$searchTerm}%");
             });
         }
@@ -84,7 +89,7 @@ class CrossCutPaintingChecksheetService extends BaseService
         // customer filter
         if (!empty($filters['customer'])) {
             $query->whereHas('item', function ($q) use ($filters) {
-                $q->where('customer', $filters['customer']);
+                $q->withoutGlobalScope('plant')->where('customer', $filters['customer']);
             });
         }
 
@@ -125,8 +130,17 @@ class CrossCutPaintingChecksheetService extends BaseService
                 $imagePath = \App\Helpers\ImageCompressor::compressAndStore($data['image'], 'cross_cut_images');
             }
 
+            $item = Item::withoutGlobalScope('plant')->findOrFail($data['item_id']);
+            $plantId = $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id);
+            $totalPlantId = \App\Models\Plant::resolveId('total');
+            if (empty($plantId) || $plantId === $totalPlantId) {
+                $plantId = $item->plant_id;
+            } elseif ($item->plant_id && $item->plant_id !== $plantId) {
+                throw new \Exception('Item part yang dipilih tidak sesuai dengan plant tujuan.');
+            }
+
             $checksheet = CrossCutPaintingChecksheet::create([
-                'plant_id' => $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id),
+                'plant_id' => $plantId,
                 'item_id' => $data['item_id'],
                 'line' => $data['line'] ?? null,
                 'production_shift' => $data['production_shift'],
