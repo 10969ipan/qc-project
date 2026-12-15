@@ -34,7 +34,7 @@ class UpdatePaintingChecksheetRequest extends FormRequest
                 'exists:items,id',
                 function ($attribute, $value, $fail) {
                     $plantId = \App\Models\Plant::resolveId(request('plant')) ?? auth()->user()->plant_id;
-                    $item = \App\Models\Item::find($value);
+                    $item = \App\Models\Item::withoutGlobalScope('plant')->find($value);
 
                     if ($item && $item->plant_id != $plantId) {
                         $fail('Item yang dipilih tidak terdaftar untuk plant ini.');

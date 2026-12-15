@@ -307,7 +307,7 @@ class PaintingChecksheetController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'index_url' => route('painting.index')
+                    'index_url' => route('painting.index', ['plant' => $plantCode])
                 ]);
             }
 

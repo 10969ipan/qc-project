@@ -1,5 +1,10 @@
+@php
+    $editPlant = (request('plant') && strtolower((string) request('plant')) !== 'total')
+        ? request('plant')
+        : ($checksheet->plant_id ?? auth()->user()->plant_id);
+@endphp
 <form id="editChecksheetForm" class="ajax-form" novalidate
-    action="{{ route('painting.update', ['id' => $checksheet->id, 'plant' => request('plant')]) }}" method="POST">
+    action="{{ route('painting.update', ['id' => $checksheet->id, 'plant' => $editPlant]) }}" method="POST">
     <div id="modal-errors" class="mb-3" style="display: none;"></div>
     @csrf
     @method('PUT')
@@ -8,11 +13,11 @@
     @endphp
     {{-- Preserve all filter and pagination parameters --}}
     @foreach(request()->all() as $key => $value)
-        @if(!in_array($key, ['_token', '_method', 'id', 'plant']))
+        @if(!in_array($key, ['_token', '_method', 'id', 'plant']) && is_scalar($value))
             <input type="hidden" name="{{ $key }}" value="{{ $value }}">
         @endif
     @endforeach
-    <input type="hidden" name="plant" value="{{ request('plant') }}">
+    <input type="hidden" name="plant" value="{{ $editPlant }}">
 
     <!-- 1. Header: Penelusuran (Traceability) -->
     <div class="alert alert-secondary py-2 mb-3 border-left-info shadow-sm">
@@ -78,13 +83,13 @@
                     <!-- Painting Specific Fields (Lot ID & Painting) -->
                     <div class="row bg-light p-2 rounded mb-3 border">
                         <div class="col-md-6 border-right">
-                            <label class="x-small font-weight-bold text-primary text-uppercase mb-1">Lot ID <span class="text-danger">*</span></label>
+                            <label class="x-small font-weight-bold text-primary text-uppercase mb-1">Lot ID</label>
                             <div class="form-group mb-2">
                                 <input type="date" name="injection_date" class="form-control form-control-sm" data-field-name="Tanggal Lot ID"
-                                    value="{{ $checksheet->injection_date ? $checksheet->injection_date->format('Y-m-d') : '' }}" required>
+                                    value="{{ $checksheet->injection_date ? $checksheet->injection_date->format('Y-m-d') : '' }}">
                             </div>
                             <div class="form-group mb-2">
-                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Shift Lot ID" required>
+                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Shift Lot ID">
                                     <option value="">Shift</option>
                                     <option value="1" {{ $checksheet->injection_shift == '1' ? 'selected' : '' }}>1</option>
                                     <option value="2" {{ $checksheet->injection_shift == '2' ? 'selected' : '' }}>2</option>
@@ -94,18 +99,18 @@
                             <div class="form-group mb-0">
                                 <input type="text" name="injection_initials" class="form-control form-control-sm text-center" data-field-name="Inisial Lot ID"
                                     value="{{ $checksheet->injection_initials ?? '' }}" placeholder="Inisial Lot ID"
-                                    style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()" required>
+                                    style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="x-small font-weight-bold text-info text-uppercase mb-1">Painting <span class="text-danger">*</span></label>
+                            <label class="x-small font-weight-bold text-info text-uppercase mb-1">Painting</label>
                             <div class="form-group mb-2">
                                 <input type="date" name="painting_date" class="form-control form-control-sm" data-field-name="Tanggal Painting"
-                                    value="{{ $checksheet->painting_date ? $checksheet->painting_date->format('Y-m-d') : '' }}" required>
+                                    value="{{ $checksheet->painting_date ? $checksheet->painting_date->format('Y-m-d') : '' }}">
                             </div>
                             <div class="row no-gutters">
                                 <div class="col-4 pr-1">
-                                    <select name="painting_shift" class="form-control form-control-sm" data-field-name="Shift Painting" required>
+                                    <select name="painting_shift" class="form-control form-control-sm" data-field-name="Shift Painting">
                                         <option value="">Shf</option>
                                         <option value="1" {{ $checksheet->painting_shift == '1' ? 'selected' : '' }}>1</option>
                                         <option value="2" {{ $checksheet->painting_shift == '2' ? 'selected' : '' }}>2</option>
@@ -238,7 +243,7 @@
                                             <select class="form-control form-control-sm defect-select font-weight-bold" name="defect_types[]">
                                                 <option value="">-- Pilih Defect --</option>
                                                 @php
-                                                    $itemDefects = $checksheet->item->defects ?? [];
+                                                    $itemDefects = is_array($checksheet->item?->defects) ? $checksheet->item->defects : [];
                                                 @endphp
                                                 @foreach($itemDefects as $idft)
                                                     <option value="{{ $idft }}" {{ ($defect['type'] ?? '') == $idft ? 'selected' : '' }}>{{ $idft }}</option>
