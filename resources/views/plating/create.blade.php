@@ -289,22 +289,14 @@
                                     <input type="number" class="form-control text-center" style="width: 100%; min-width: 135px;"
                                         name="total_qty" id="totalQty" placeholder="0" min="0" required>
 
-                                    {{-- Balance Part dari Lot Sebelumnya (Opt-in agar tidak terpotong otomatis tanpa sadar) --}}
+                                    {{-- Balance Part dari Lot Sebelumnya (Otomatis digabung penuh sesuai ketentuan FIFO) --}}
                                     <div id="balanceIncomingBox" class="mt-2 mb-2 p-2 rounded border bg-light text-left d-none" style="border-color: #cbd5e1 !important; min-width: 195px;">
                                         <div id="balanceIncomingHint" class="text-dark" style="font-size: 0.70rem; line-height: 1.35;"></div>
-                                        <div class="custom-control custom-checkbox mt-1">
-                                            <input type="checkbox" class="custom-control-input" id="useBalanceCheckbox" value="1">
-                                            <label class="custom-control-label font-weight-bold text-dark" for="useBalanceCheckbox" style="font-size: 0.70rem; cursor: pointer;">
-                                                Gabung Balance Part
-                                            </label>
-                                        </div>
-                                        <div id="balanceQtyInputWrapper" class="mt-1 d-none">
-                                            <input type="hidden" id="qtyFromBalanceInput" value="0" data-scan-optional="1">
-                                            <small id="balanceIncomingError" class="text-danger font-weight-bold d-none d-block mt-1" style="font-size: 0.65rem;"></small>
-                                            <small class="text-dark d-block mt-1" style="font-size: 0.62rem; line-height: 1.25; white-space: normal;">
-                                                Qty gabungan wajib penuh (FIFO). Isi <strong>Total Qty</strong> di atas khusus <strong>Lot Baru</strong> saja (belum termasuk Balance).
-                                            </small>
-                                        </div>
+                                        <input type="hidden" id="qtyFromBalanceInput" value="0" data-scan-optional="1">
+                                        <small id="balanceIncomingError" class="text-danger font-weight-bold d-none d-block mt-1" style="font-size: 0.65rem;"></small>
+                                        <small class="text-dark d-block mt-1" style="font-size: 0.62rem; line-height: 1.25; white-space: normal;">
+                                            <strong>Otomatis digabung penuh (FIFO).</strong> Isi <strong>Total Qty</strong> di atas khusus <strong>Lot Baru</strong> saja (belum termasuk Balance).
+                                        </small>
                                         <div id="balanceHiddenInputs"></div>
                                     </div>
 

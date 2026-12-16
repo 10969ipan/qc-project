@@ -36,8 +36,6 @@
         const leftoverWrapper = document.getElementById('leftoverInputWrapper');
         const balanceInBox = document.getElementById('balanceIncomingBox');
         const balanceInHint = document.getElementById('balanceIncomingHint');
-        const useBalanceCb = document.getElementById('useBalanceCheckbox');
-        const balanceQtyWrapper = document.getElementById('balanceQtyInputWrapper');
         const balanceInInput = document.getElementById('qtyFromBalanceInput');
         const balanceInError = document.getElementById('balanceIncomingError');
         const balanceHiddenInputs = document.getElementById('balanceHiddenInputs');
@@ -49,7 +47,6 @@
         let currentBalances = [];
         let lastFetchKey = '';
         let lastFetchAt = 0;
-        let lastScanMode = isScanMode();
         balanceInInput.readOnly = true;
 
         function isScanMode() {
@@ -58,7 +55,7 @@
         }
 
         function isUseBalanceEnabled() {
-            return !isScanMode() && (!useBalanceCb || useBalanceCb.checked);
+            return !isScanMode() && getTotalAvailable() > 0;
         }
 
         function getCurrentLotIdentity() {
@@ -216,7 +213,7 @@
             return true;
         }
 
-        function renderInlineBoxes(resetSelection) {
+        function renderInlineBoxes() {
             const eligible = getEligibleBalances();
             const totalAvail = eligible.reduce((s, b) => s + b.qty_sisa, 0);
 
@@ -234,21 +231,11 @@
                     balanceInInput.readOnly = true;
                     balanceInInput.setAttribute('min', String(totalAvail));
                     balanceInInput.setAttribute('max', String(totalAvail));
-                    if (resetSelection && useBalanceCb) {
-                        useBalanceCb.checked = false;
-                    }
-
-                    const checked = isUseBalanceEnabled();
-                    if (balanceQtyWrapper) {
-                        balanceQtyWrapper.classList.toggle('d-none', !checked);
-                    }
-                    balanceInInput.value = checked ? String(totalAvail) : '0';
+                    balanceInInput.value = String(totalAvail);
 
                     balanceInBox.classList.remove('d-none');
                 } else {
                     balanceInBox.classList.add('d-none');
-                    if (useBalanceCb) useBalanceCb.checked = false;
-                    if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
                     balanceInInput.value = '0';
                     if (balanceInHint) balanceInHint.textContent = '';
                 }
@@ -270,7 +257,7 @@
             if (!itemId) {
                 currentBalances = [];
                 lastFetchKey = '';
-                renderInlineBoxes(true);
+                renderInlineBoxes();
                 return;
             }
 
@@ -293,7 +280,7 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 currentBalances = Array.isArray(data.balances) ? data.balances : [];
-                renderInlineBoxes(true);
+                renderInlineBoxes();
             } catch (e) {
                 if (e && e.name === 'AbortError') return;
             }
@@ -305,27 +292,6 @@
         if (window.jQuery) {
             window.jQuery(itemSelect).on('change.platingBalance', function () {
                 loadOpenBalances(itemSelect.value, false);
-            });
-        }
-
-        if (useBalanceCb) {
-            useBalanceCb.addEventListener('change', function () {
-                const totalAvail = getTotalAvailable();
-                if (useBalanceCb.checked && !isScanMode() && totalAvail > 0) {
-                    if (balanceQtyWrapper) balanceQtyWrapper.classList.remove('d-none');
-                    balanceInInput.value = String(totalAvail);
-                    balanceInInput.setAttribute('min', String(totalAvail));
-                    balanceInInput.setAttribute('max', String(totalAvail));
-                    validateBalanceIn();
-                    triggerJudgmentRecalc();
-                    setTimeout(validateLeftover, 10);
-                } else {
-                    if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
-                    balanceInInput.value = '0';
-                    validateBalanceIn();
-                    triggerJudgmentRecalc();
-                    setTimeout(validateLeftover, 10);
-                }
             });
         }
 
@@ -344,33 +310,20 @@
         ['platingDateInput', 'platingShiftInput', 'noLotInput'].forEach(function (id) {
             const el = document.getElementById(id);
             if (el) {
-                el.addEventListener('change', function () {
-                    renderInlineBoxes(false);
-                });
+                el.addEventListener('change', renderInlineBoxes);
                 if (id === 'noLotInput') {
-                    el.addEventListener('input', function () {
-                        renderInlineBoxes(false);
-                    });
+                    el.addEventListener('input', renderInlineBoxes);
                 }
             }
         });
 
-        document.addEventListener('plating:scanModeChanged', function (e) {
-            const nextScanMode = (e && e.detail && typeof e.detail.isScanned === 'boolean')
-                ? e.detail.isScanned
-                : isScanMode();
-            const modeChanged = nextScanMode !== lastScanMode;
-            lastScanMode = nextScanMode;
-            renderInlineBoxes(modeChanged);
-        });
+        document.addEventListener('plating:scanModeChanged', renderInlineBoxes);
 
         form.addEventListener('reset', function () {
             currentBalances = [];
             lastFetchKey = '';
             lastFetchAt = 0;
             setLeftoverVisible(false);
-            if (useBalanceCb) useBalanceCb.checked = false;
-            if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
             balanceInInput.value = '0';
             if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';
             if (balanceInBox) balanceInBox.classList.add('d-none');
@@ -379,8 +332,6 @@
 
         form.addEventListener('submit', function (e) {
             if (isScanMode()) {
-                if (useBalanceCb) useBalanceCb.checked = false;
-                if (balanceQtyWrapper) balanceQtyWrapper.classList.add('d-none');
                 balanceInInput.value = '0';
                 leftoverInput.value = '';
                 if (balanceHiddenInputs) balanceHiddenInputs.innerHTML = '';

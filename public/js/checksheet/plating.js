@@ -2195,7 +2195,6 @@ class PlatingCreate {
 
     initJudgmentLogic() {
         $("#totalQty, #totalNG, #qtyFromBalanceInput").on("input", () => this.updateJudgment());
-        $("#useBalanceCheckbox").on("change", () => this.updateJudgment());
 
         $("#judgmentSelect").change((e) => {
             const val = $(e.target).val();
@@ -2290,9 +2289,7 @@ class PlatingCreate {
         $("#aql_info").toggle(totalQty > 0);
 
         const isScanned = $("#isScannedInput").val() === "1";
-        const $useBalanceCb = $("#useBalanceCheckbox");
-        const useBalance = $useBalanceCb.length ? $useBalanceCb.is(":checked") : true;
-        const balanceIn = (isScanned || !useBalance) ? 0 : (parseInt($("#qtyFromBalanceInput").val()) || 0);
+        const balanceIn = isScanned ? 0 : (parseInt($("#qtyFromBalanceInput").val()) || 0);
         const ok = Math.max(0, totalQty + balanceIn - ng);
         $('input[name="total_ok"]').val(ok);
 
