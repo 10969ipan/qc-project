@@ -254,7 +254,7 @@
         }
 
         async function loadOpenBalances(itemId, forceRefresh) {
-            if (!itemId) {
+            if (isScanMode() || !itemId) {
                 currentBalances = [];
                 lastFetchKey = '';
                 renderInlineBoxes();

@@ -352,7 +352,8 @@ class PlatingChecksheetController extends Controller
                             (string) $checksheet->item_id,
                             $checksheet->plating_date->format('Y-m-d'),
                             (string) $checksheet->plating_shift,
-                            (string) $checksheet->no_lot
+                            (string) $checksheet->no_lot,
+                            false
                         )
                         : null;
 
@@ -824,7 +825,12 @@ class PlatingChecksheetController extends Controller
         $res = $this->checksheetService->resolveQrLotContext(
             (string) $request->query('qrcode', ''),
             $request->query('item_id'),
-            $request->query('plant', 'karawang')
+            $request->query('plant', 'karawang'),
+            [
+                'plating_date' => $request->query('locked_plating_date'),
+                'plating_shift' => $request->query('locked_plating_shift'),
+                'no_lot' => $request->query('locked_no_lot'),
+            ]
         );
 
         return response()->json($res['payload'], $res['status']);

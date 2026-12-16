@@ -175,6 +175,10 @@ class PlatingChecksheetService extends BaseService
                 ? max(0, (int) $data['total_qty'] - (int) $data['total_ng'])
                 : (int) $data['total_ok'];
 
+            $selectedItem = !isset($data['standard_cycle_time'])
+                ? Item::find($data['item_id'], ['id', 'name', 'standard_cycle_time'])
+                : null;
+
             $checksheet = PlatingChecksheet::create([
                 'plant_id' => $plantId,
                 'item_id' => $data['item_id'],
@@ -208,8 +212,12 @@ class PlatingChecksheetService extends BaseService
                 'no_lot' => $data['no_lot'] ?? null,
                 'continued_from_id' => $data['continued_from_id'] ?? null,
                 'defects' => $defects,
-                'standard_cycle_time' => $data['standard_cycle_time'] ?? Item::find($data['item_id'])->standard_cycle_time,
+                'standard_cycle_time' => $data['standard_cycle_time'] ?? $selectedItem?->standard_cycle_time,
             ]);
+
+            if ($selectedItem) {
+                $checksheet->setRelation('item', $selectedItem);
+            }
 
             if (!$isTrueScan) {
                 $qtyFromBalance = $this->balanceService->consumeBalances(
@@ -706,7 +714,12 @@ class PlatingChecksheetService extends BaseService
     /**
      * Cek validitas struktur, konsistensi item, keunikan QR, serta ambil daftar lot terbuka & lot 24 jam terakhir.
      */
-    public function resolveQrLotContext(string $qrCode, ?string $itemId, ?string $plantInput = 'karawang'): array
+    public function resolveQrLotContext(
+        string $qrCode,
+        ?string $itemId,
+        ?string $plantInput = 'karawang',
+        ?array $lockedLot = null
+    ): array
     {
         $parsed = self::parseStrictPlatingQr($qrCode);
         if (!$parsed['valid']) {
@@ -744,7 +757,21 @@ class PlatingChecksheetService extends BaseService
                 ];
             }
 
-            $candidates = $this->getLotQueueCandidatesForItem($plantId, (string) $itemId);
+            $lockedDate = trim((string) ($lockedLot['plating_date'] ?? ''));
+            $lockedShift = trim((string) ($lockedLot['plating_shift'] ?? ''));
+            $lockedNoLot = trim((string) ($lockedLot['no_lot'] ?? ''));
+            $fastCandidates = null;
+            if ($lockedDate !== '' && $lockedShift !== '' && $lockedNoLot !== '') {
+                $lockedSummary = $this->getLotQrProgress($plantId, (string) $itemId, $lockedDate, $lockedShift, $lockedNoLot, false);
+                if ($lockedSummary !== null && !empty($lockedSummary['has_manual_target']) && ($lockedSummary['status'] ?? '') === 'open') {
+                    $fastCandidates = [
+                        'open_lots' => [$lockedSummary],
+                        'available_lots' => [$lockedSummary],
+                    ];
+                }
+            }
+
+            $candidates = $fastCandidates ?? $this->getLotQueueCandidatesForItem($plantId, (string) $itemId);
         }
 
         $uniqCheck['payload']['open_lots'] = $candidates['open_lots'];
@@ -816,7 +843,7 @@ class PlatingChecksheetService extends BaseService
     /**
      * Hitung progres verifikasi QR untuk 1 lot item setelah data QR baru tersimpan.
      */
-    public function getLotQrProgress(string $plantId, string $itemId, string $platingDate, string $platingShift, string $noLot): ?array
+    public function getLotQrProgress(string $plantId, string $itemId, string $platingDate, string $platingShift, string $noLot, bool $withOperatorNames = true): ?array
     {
         $normDate = Carbon::parse($platingDate)->format('Y-m-d');
         $normLot = ChecksheetHelper::normalizeLotNumber($noLot) ?? trim($noLot);
@@ -825,7 +852,7 @@ class PlatingChecksheetService extends BaseService
 
         $summaries = $this->buildLotQueueSummaries($plantId, $itemId, [
             $key => ['plating_date' => $normDate, 'plating_shift' => $shiftStr, 'no_lot' => $normLot],
-        ], false);
+        ], false, $withOperatorNames);
 
         return $summaries[0] ?? null;
     }
@@ -935,7 +962,7 @@ class PlatingChecksheetService extends BaseService
      * @param array<string, array{plating_date: string, plating_shift: string, no_lot: string}> $tuples
      * @return array<int, array<string, mixed>>
      */
-    private function buildLotQueueSummaries(string $plantId, string $itemId, array $tuples, bool $onlyOpen): array
+    private function buildLotQueueSummaries(string $plantId, string $itemId, array $tuples, bool $onlyOpen, bool $withOperatorNames = true): array
     {
         $dates = array_values(array_unique(array_column($tuples, 'plating_date')));
         $shifts = array_values(array_unique(array_column($tuples, 'plating_shift')));
@@ -989,7 +1016,7 @@ class PlatingChecksheetService extends BaseService
 
         $operatorNameMap = [];
         $traceService = null;
-        if (!$onlyOpen && !empty($manualByKey)) {
+        if ($withOperatorNames && !$onlyOpen && !empty($manualByKey)) {
             $initialsPool = [];
             foreach ($manualByKey as $stagesList) {
                 $last = end($stagesList);

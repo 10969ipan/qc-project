@@ -3,12 +3,16 @@
 namespace App\Http\Requests;
 
 use App\Traits\ValidatesChecksheetDefects;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
 class StorePlatingChecksheetRequest extends FormRequest
 {
     use ValidatesChecksheetDefects;
+
+    protected ?string $qrErrorType = null;
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -81,16 +85,18 @@ class StorePlatingChecksheetRequest extends FormRequest
             'part_code' => $isTrueScan ? 'required|string' : 'nullable|string',
             'supplier_id' => $isTrueScan ? 'required|string' : 'nullable|string',
             'quantity' => $isTrueScan ? 'required|string' : 'nullable|string',
-            'unique_code_id' => [
-                $isTrueScan ? 'required' : 'nullable',
-                'string',
-                \Illuminate\Validation\Rule::unique('plating_checksheets', 'unique_code_id')->where(function ($query) {
-                    if ($this->filled('sap_code')) {
-                        $query->where('sap_code', $this->sap_code);
-                    }
-                    return $query->whereNotNull('unique_code_id');
-                }),
-            ],
+            'unique_code_id' => $isTrueScan
+                ? ['required', 'string']
+                : [
+                    'nullable',
+                    'string',
+                    \Illuminate\Validation\Rule::unique('plating_checksheets', 'unique_code_id')->where(function ($query) {
+                        if ($this->filled('sap_code')) {
+                            $query->where('sap_code', $this->sap_code);
+                        }
+                        return $query->whereNotNull('unique_code_id');
+                    }),
+                ],
             'sap_code' => $isTrueScan ? 'required|string' : 'nullable|string',
             'plant' => 'required',
             'date' => 'required|date',
@@ -120,6 +126,8 @@ class StorePlatingChecksheetRequest extends FormRequest
             ],
             'is_scanned' => 'nullable|boolean',
             'is_qr_verification' => 'nullable|boolean',
+            'qr_fast_path' => 'nullable|boolean',
+            'qr_lot_confirmed' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
             'same_operator_reason' => 'nullable|string|max:255',
@@ -145,9 +153,22 @@ class StorePlatingChecksheetRequest extends FormRequest
             $noLot = trim((string) $this->input('no_lot', ''));
 
             if ($this->boolean('is_qr_verification')) {
-                $parsedQr = \App\Services\PlatingChecksheetService::parseStrictPlatingQr((string) $this->input('qrcode', ''));
+                $rawQr = (string) $this->input('qrcode', '');
+                $parsedQr = \App\Services\PlatingChecksheetService::parseStrictPlatingQr($rawQr);
                 if (!$parsedQr['valid']) {
+                    $this->qrErrorType = 'format_error';
                     $validator->errors()->add('qrcode', $parsedQr['message']);
+                    return;
+                }
+
+                // Pastikan keunikan QR di seluruh 6 modul (penting saat fast-path melewati GET resolve-qr-lot)
+                $uniqCheck = \App\Http\Controllers\ItemController::inspectQrUniqueness($rawQr);
+                if ($uniqCheck['status'] !== 200 || empty($uniqCheck['payload']['unique'])) {
+                    $this->qrErrorType = ($uniqCheck['status'] === 200) ? 'duplicate_qr' : 'format_error';
+                    $validator->errors()->add(
+                        'unique_code_id',
+                        (string) ($uniqCheck['payload']['message'] ?? 'QR Code sudah pernah digunakan.')
+                    );
                     return;
                 }
 
@@ -161,6 +182,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                         $plantId ? (string) $plantId : null
                     );
                     if ($identityError !== null) {
+                        $this->qrErrorType = 'item_conflict';
                         $validator->errors()->add('item_id', $identityError);
                         return;
                     }
@@ -173,20 +195,33 @@ class StorePlatingChecksheetRequest extends FormRequest
                 $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
                 $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
 
-                $manualExists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+                $manualRows = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                     ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
                     ->where('is_qr_verification', 0)
                     ->where('item_id', $itemId)
                     ->where('plating_date', $normDate)
                     ->where('plating_shift', $platingShift)
                     ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
-                    ->exists();
+                    ->get(['id', 'qr_queue_closed_at']);
 
-                if (!$manualExists) {
+                if ($manualRows->isEmpty()) {
+                    $this->qrErrorType = 'lot_missing';
                     $validator->errors()->add(
                         'no_lot',
                         'Data Checksheet Manual untuk part, tanggal produksi, shift, dan no lot ini belum tersedia. Silakan input Checksheet Manual terlebih dahulu sebelum melakukan Verifikasi QR.'
                     );
+                    return;
+                }
+
+                if ($this->boolean('qr_fast_path') && !$this->boolean('qr_lot_confirmed')) {
+                    $allClosed = $manualRows->every(fn ($row) => $row->qr_queue_closed_at !== null);
+                    if ($allClosed) {
+                        $this->qrErrorType = 'lot_closed';
+                        $validator->errors()->add(
+                            'no_lot',
+                            'Antrean Verifikasi QR untuk lot ini sudah ditutup. Silakan pilih ulang lot tujuan.'
+                        );
+                    }
                 }
 
                 return;
@@ -298,6 +333,20 @@ class StorePlatingChecksheetRequest extends FormRequest
             // Selalu tautkan ke baris induk (Tahap 1) agar rantai tahap rapi
             $this->merge(['continued_from_id' => (int) $existingStages->first()->id]);
         });
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        if ($this->qrErrorType !== null && ($this->expectsJson() || $this->ajax())) {
+            throw new HttpResponseException(response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first() ?: 'Validasi QR gagal.',
+                'error_type' => $this->qrErrorType,
+                'errors' => $validator->errors()->toArray(),
+            ], 422));
+        }
+
+        parent::failedValidation($validator);
     }
 
     /**

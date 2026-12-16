@@ -513,7 +513,7 @@ class PlatingIndex {
                 {
                     highlightScanRegion: true,
                     highlightCodeOutline: true,
-                    maxScansPerSecond: 25,
+                    maxScansPerSecond: 10,
                     preferredCamera: "environment",
                 },
             );
@@ -682,9 +682,12 @@ class PlatingCreate {
         this.qrScanner = null;
         this.isProcessingScan = false;
         this.lastSavedQR = null;
+        this.savedQrSet = new Set();
         this.lastScannedText = null;
         this.duplicateAlertShownFor = null;
         this.selectedLotByItem = {};
+        this.currentScanContext = null;
+        this.successAudioEl = null;
         this.init();
     }
 
@@ -730,12 +733,49 @@ class PlatingCreate {
                 delete this.selectedLotByItem[itemId];
             }
             $("#qrActiveLotHint").addClass("d-none").empty();
+            this.syncScanBannerVisibility();
         });
     }
 
     lotTupleKey(lot) {
         if (!lot) return "";
         return `${lot.plating_date || ""}|${lot.plating_shift || ""}|${lot.no_lot || ""}`;
+    }
+
+    hasActiveScanLot() {
+        const map = this.selectedLotByItem || {};
+        return Object.keys(map).some((key) => {
+            const lot = map[key];
+            return Boolean(lot && lot.no_lot);
+        });
+    }
+
+    syncScanBannerVisibility() {
+        if (typeof $ !== "function") return;
+        const isScanned = $("#isScannedInput").val() === "1";
+        const hasQr = ($("#qrcodeInput").val() || "").trim() !== "";
+        const shouldShow = isScanned && (this.hasActiveScanLot() || hasQr);
+
+        if (shouldShow) {
+            if ($("#scanModeInfo").length === 0) {
+                $(
+                    '<div id="scanModeInfo" class="alert alert-info py-2 px-3 mt-2 mb-0 small d-flex justify-content-between align-items-center">' +
+                        '<span><i class="fas fa-qrcode mr-1"></i> <strong>Mode Scan:</strong> Kolom Injection &amp; Plating tidak diisi otomatis. Data Quality (Tgl/Shift) tetap tersedia untuk diisi.</span>' +
+                        '<a href="#" id="btnExitScanMode" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline;">Kembali ke Mode Manual</a>' +
+                    "</div>",
+                ).insertAfter("#checksheetTable");
+                $(document)
+                    .off("click.exitScanMode", "#btnExitScanMode")
+                    .on("click.exitScanMode", "#btnExitScanMode", (e) => {
+                        e.preventDefault();
+                        this.resetState(false);
+                    });
+            } else {
+                $("#scanModeInfo").removeClass("d-none").addClass("d-flex").show();
+            }
+        } else {
+            $("#scanModeInfo").removeClass("d-flex").addClass("d-none").hide();
+        }
     }
 
     renderActiveLotHint(itemId) {
@@ -809,22 +849,13 @@ class PlatingCreate {
             });
 
             // Tandai form dalam mode scan
+            const wasScanned = $('#isScannedInput').val() === '1';
             $('#isScannedInput').val('1');
-            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
-
-            // Tampilkan badge info di bawah tabel
-            if ($('#scanModeInfo').length === 0) {
-                $('<div id="scanModeInfo" class="alert alert-info py-2 px-3 mt-2 mb-0 small d-flex justify-content-between align-items-center">' +
-                    '<span><i class="fas fa-qrcode mr-1"></i> <strong>Mode Scan:</strong> Kolom Injection &amp; Plating tidak diisi otomatis. Data Quality (Tgl/Shift) tetap tersedia untuk diisi.</span>' +
-                    '<a href="#" id="btnExitScanMode" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline;">Kembali ke Mode Manual</a>' +
-                '</div>').insertAfter('#checksheetTable');
-                $(document).off("click.exitScanMode", "#btnExitScanMode").on("click.exitScanMode", "#btnExitScanMode", (e) => {
-                    e.preventDefault();
-                    this.resetState(false);
-                });
-            } else {
-                $('#scanModeInfo').removeClass('d-none').show();
+            if (!wasScanned) {
+                document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
             }
+
+            this.syncScanBannerVisibility();
         } else {
             // MANUAL MODE: tampilkan semua kolom
             $tdProcess1.show();
@@ -832,12 +863,15 @@ class PlatingCreate {
             $thProcess1.show();
             $thProcess2.show();
 
-            // Sembunyikan badge info scan mode
-            $('#scanModeInfo').hide();
-
             // Tandai form dalam mode manual
+            const wasScanned = $('#isScannedInput').val() === '1';
             $('#isScannedInput').val('0');
-            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
+            if (wasScanned) {
+                document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
+            }
+
+            // Sembunyikan badge info scan mode (hapus d-flex agar tidak mengalahkan .hide()/d-none)
+            this.syncScanBannerVisibility();
         }
     }
 
@@ -907,7 +941,7 @@ class PlatingCreate {
                 {
                     highlightScanRegion: true,
                     highlightCodeOutline: true,
-                    maxScansPerSecond: 25,
+                    maxScansPerSecond: 10,
                     preferredCamera: "environment",
                 },
             );
@@ -1039,12 +1073,29 @@ class PlatingCreate {
         }
     }
 
+    isBlockingSwalOpen() {
+        if (typeof Swal === "undefined" || !Swal.isVisible()) {
+            return false;
+        }
+        const popup = typeof Swal.getPopup === "function" ? Swal.getPopup() : null;
+        return !(popup && (popup.classList.contains("swal2-toast") || popup.classList.contains("swal2-scan-success")));
+    }
+
+    closeScanSuccessSwal() {
+        if (typeof Swal !== "undefined" && Swal.isVisible()) {
+            const popup = typeof Swal.getPopup === "function" ? Swal.getPopup() : null;
+            if (popup && popup.classList.contains("swal2-scan-success") && typeof Swal.close === "function") {
+                Swal.close();
+            }
+        }
+    }
+
     handleQRScanned(decodedText) {
         const cleanText = String(decodedText || "").trim();
         if (!cleanText) return;
 
-        // Abaikan frame kamera saat scan masih diproses atau popup konfirmasi/error masih terbuka
-        if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
+        // Abaikan frame kamera saat scan masih diproses atau popup modal (non-toast) masih terbuka
+        if (this.isProcessingScan || this.isBlockingSwalOpen()) {
             return;
         }
 
@@ -1059,21 +1110,75 @@ class PlatingCreate {
             return;
         }
 
+        this.closeScanSuccessSwal();
         this.isProcessingScan = true;
+        this.showScanProgress("Memproses...");
 
         this.parseAndFillQR(cleanText, (success) => {
             if (success) {
-                this.playSuccessFeedback();
+                this.showScanProgress("Memproses...");
                 this.lockInputs(false);
                 // Aktifkan mode scan: sembunyikan kolom Injection & Plating
                 this.setScanMode(true);
-                setTimeout(() => {
-                    $("#checksheetForm").submit();
-                }, 800);
+                $("#checksheetForm").submit();
             } else {
+                this.clearScanProgress();
                 this.isProcessingScan = false;
             }
         }, true);
+    }
+
+    getSavedQrSet() {
+        if (!this.savedQrSet) {
+            this.savedQrSet = new Set();
+        }
+        if (this.lastSavedQR) {
+            this.savedQrSet.add(this.lastSavedQR);
+        }
+        return this.savedQrSet;
+    }
+
+    showQrSwal(options) {
+        const userDidOpen = options && typeof options.didOpen === "function" ? options.didOpen : null;
+        return Swal.fire({
+            ...options,
+            didOpen: (popup) => {
+                if (typeof $ === "function") {
+                    $(document).off("focusin.bs.modal");
+                }
+                if (userDidOpen) userDidOpen(popup);
+            },
+        });
+    }
+
+    showScanProgress(msg = "Memproses...") {
+        if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+            const modalEl = document.getElementById("qrScannerModal");
+            const relWrap = modalEl ? modalEl.querySelector(".modal-body .position-relative") : null;
+            if (relWrap && modalEl.classList.contains("show")) {
+                let statusEl = document.getElementById("qr-live-status");
+                if (!statusEl) {
+                    statusEl = document.createElement("div");
+                    statusEl.id = "qr-live-status";
+                    statusEl.style.cssText = "position:absolute; inset:0; z-index:25; background:rgba(15,23,42,0.55); display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:8px; pointer-events:none;";
+                    statusEl.innerHTML = '<div class="spinner-border text-light" role="status" style="width:2.5rem; height:2.5rem;"><span class="sr-only">Loading...</span></div><div id="qr-live-status-text" class="text-white font-weight-bold mt-2" style="font-size:0.9rem;"></div>';
+                    relWrap.appendChild(statusEl);
+                }
+                const textEl = statusEl.querySelector("#qr-live-status-text");
+                if (textEl) {
+                    textEl.textContent = msg;
+                }
+                statusEl.style.display = "flex";
+            }
+        }
+    }
+
+    clearScanProgress() {
+        if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+        const statusEl = document.getElementById("qr-live-status");
+        if (statusEl) {
+            statusEl.style.display = "none";
+        }
     }
 
     unlockAudio() {
@@ -1085,14 +1190,22 @@ class PlatingCreate {
         if (this.audioContext && this.audioContext.state === "suspended") {
             this.audioContext.resume();
         }
+        if (!this.successAudioEl && typeof Audio !== "undefined") {
+            const soundUrl = window.appAudioSuccessUrl || '/audio/QR%20CODE%20BERHASIL%20DI%20SCAN.mp3';
+            this.successAudioEl = new Audio(soundUrl);
+            this.successAudioEl.preload = "auto";
+        }
     }
 
     playSuccessFeedback() {
         try {
             if (navigator.vibrate) navigator.vibrate(100);
             const soundUrl = window.appAudioSuccessUrl || '/audio/QR%20CODE%20BERHASIL%20DI%20SCAN.mp3';
-            const audio = new Audio(soundUrl);
-            const promise = audio.play();
+            if (!this.successAudioEl) {
+                this.successAudioEl = new Audio(soundUrl);
+            }
+            this.successAudioEl.currentTime = 0;
+            const promise = this.successAudioEl.play();
             if (promise !== undefined) {
                 promise.catch(() => this.playBeepFallback());
             }
@@ -1131,7 +1244,93 @@ class PlatingCreate {
         }
     }
 
+    extractQrSegmentRows(qrText) {
+        const segs = qrText ? this.extractQrSegments(qrText) : null;
+        if (!segs || segs.error) {
+            return [];
+        }
+        return [
+            ["Part No", escapeHtmlText(segs.partCode)],
+            ["Kode SAP", escapeHtmlText(segs.sapCode)],
+            ["Qty", `${escapeHtmlText(segs.quantity)} pcs`],
+            ["Unique ID", `<code>${escapeHtmlText(segs.uniqueCode)}</code>`],
+            ["Supplier", escapeHtmlText(segs.supplierId)],
+        ];
+    }
+
+    buildQrInfoTableHtml(rows, subtitle = "") {
+        const thStyle = "width: 34%; background-color: #f8fafc; color: #475569; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; vertical-align: middle;";
+        const tdStyle = "color: #334155; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; word-break: break-word;";
+        const rowsHtml = rows.map((r, i) => {
+            const bStyle = i === rows.length - 1 ? " border-bottom: none;" : "";
+            return `<tr><th style="${thStyle}${bStyle}">${escapeHtmlText(r[0])}</th><td style="${tdStyle}${bStyle}">${r[1]}</td></tr>`;
+        }).join("");
+        const subHtml = subtitle
+            ? `<div class="small text-muted mb-2">${escapeHtmlText(subtitle)}</div>`
+            : "";
+
+        return `
+            <div style="width: 100%; overflow-x: hidden;">
+                ${subHtml}
+                <div style="width: 100%; overflow-x: hidden; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <table class="table table-sm mb-0 text-left" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>`;
+    }
+
+    formatSavedQrHtml(savedQR) {
+        const rows = this.extractQrSegmentRows(savedQR);
+        if (rows.length === 0) {
+            return savedQR
+                ? `Silahkan scan QR berikutnya...<br><small class="text-muted">(${escapeHtmlText(savedQR)})</small>`
+                : "Silahkan scan QR berikutnya...";
+        }
+        return this.buildQrInfoTableHtml(rows, "Silahkan scan QR berikutnya...");
+    }
+
+    formatDuplicateQrHtml(rawMessage, fallbackQr = "") {
+        const msg = String(rawMessage || "").trim();
+        const rows = [];
+        const match = msg.match(/^QR ini sudah pernah diinput pada (.+?) di modul (.+?)\.\s*\((.+)\)$/i);
+
+        if (match) {
+            rows.push(["Waktu Input", `<strong>${escapeHtmlText(match[1].trim())}</strong>`]);
+
+            const labelMap = {
+                Part: "Part No",
+                Supplier: "Supplier",
+                Qty: "Qty",
+                ID: "Unique ID",
+                SAP: "Kode SAP",
+            };
+            const parts = match[3].split("|").map((s) => s.trim()).filter(Boolean);
+            parts.forEach((seg) => {
+                const colonIdx = seg.indexOf(":");
+                if (colonIdx !== -1) {
+                    const k = seg.slice(0, colonIdx).trim();
+                    const v = seg.slice(colonIdx + 1).trim();
+                    const dispVal = k === "Qty" ? `${escapeHtmlText(v)} pcs` : escapeHtmlText(v);
+                    rows.push([labelMap[k] || k, k === "ID" ? `<code>${dispVal}</code>` : dispVal]);
+                }
+            });
+        } else {
+            if (msg) {
+                rows.push(["Keterangan", escapeHtmlText(msg)]);
+            }
+            rows.push(...this.extractQrSegmentRows(fallbackQr));
+        }
+
+        if (rows.length === 0) {
+            return escapeHtmlText(msg || "QR Code ini sudah pernah diinput.");
+        }
+
+        return this.buildQrInfoTableHtml(rows);
+    }
+
     rejectQrScan(cleanDecoded, isCameraScan, swalOptions, callback, audioKey = null) {
+        this.clearScanProgress();
         if (isCameraScan && cleanDecoded) {
             this.duplicateAlertShownFor = cleanDecoded;
         }
@@ -1150,7 +1349,7 @@ class PlatingCreate {
             window.playAppAudio(audioKey);
         }
 
-        Swal.fire(swalOptions).then(finishReject);
+        this.showQrSwal(swalOptions).then(finishReject);
     }
 
     parseAndFillQR(decodedText, callback, isCameraScan = false) {
@@ -1173,7 +1372,7 @@ class PlatingCreate {
                 return;
             }
 
-            if (this.lastSavedQR === cleanDecoded) {
+            if (this.getSavedQrSet().has(cleanDecoded)) {
                 const shouldShowDuplicate = !isCameraScan || this.duplicateAlertShownFor !== cleanDecoded;
                 this.rejectQrScan(
                     cleanDecoded,
@@ -1182,8 +1381,9 @@ class PlatingCreate {
                         ? {
                             icon: "error",
                             title: "QR-Code Duplicate",
-                            html: `QR Code ini sudah pernah diinput (baru saja disimpan dalam sesi ini).<br><small class="text-muted">(${escapeHtmlText(cleanDecoded)})</small>`,
+                            html: this.formatDuplicateQrHtml("QR Code ini sudah pernah diinput (baru saja disimpan dalam sesi ini).", cleanDecoded),
                             confirmButtonText: "Mengerti, Scan QR Lain",
+                            width: 480,
                         }
                         : null,
                     callback,
@@ -1241,20 +1441,59 @@ class PlatingCreate {
                             return;
                         }
                         this.selectedLotByItem[itemId] = chosenLot;
+                        this.currentScanContext = {
+                            itemId,
+                            itemLabel,
+                            boxQty: parsedQr.quantityNum,
+                            cleanDecoded,
+                            parsedQr,
+                            $matchedOption,
+                            isCameraScan,
+                            usedFastPath: false,
+                            lotConfirmed: Boolean(chosenLot.is_explicit_choice),
+                        };
                         const filled = this.applyMatchedQrToForm(cleanDecoded, parsedQr, $matchedOption, chosenLot);
                         if (callback) callback(filled);
                     },
                 );
             };
 
+            const cachedLot = this.selectedLotByItem[itemId] || null;
+            if (resolveUrl && cachedLot && (cachedLot.status === "open" || cachedLot.is_explicit_choice) && cachedLot.plating_date && cachedLot.plating_shift && cachedLot.no_lot) {
+                this.currentScanContext = {
+                    itemId,
+                    itemLabel,
+                    boxQty: parsedQr.quantityNum,
+                    cleanDecoded,
+                    parsedQr,
+                    $matchedOption,
+                    isCameraScan,
+                    usedFastPath: true,
+                    lotConfirmed: Boolean(cachedLot.is_explicit_choice),
+                };
+                const filled = this.applyMatchedQrToForm(cleanDecoded, parsedQr, $matchedOption, {
+                    ...cachedLot,
+                    has_manual_target: true,
+                });
+                if (callback) callback(filled);
+                return;
+            }
+
             if (resolveUrl) {
+                const resolveParams = {
+                    qrcode: cleanDecoded,
+                    item_id: itemId,
+                    plant: $('input[name="plant"]').val() || "karawang",
+                };
+                if (cachedLot && cachedLot.plating_date && cachedLot.plating_shift && cachedLot.no_lot) {
+                    resolveParams.locked_plating_date = cachedLot.plating_date;
+                    resolveParams.locked_plating_shift = cachedLot.plating_shift;
+                    resolveParams.locked_no_lot = cachedLot.no_lot;
+                }
+
                 $.get(
                     resolveUrl,
-                    {
-                        qrcode: cleanDecoded,
-                        item_id: itemId,
-                        plant: $('input[name="plant"]').val() || "karawang",
-                    },
+                    resolveParams,
                     (res) => {
                         if (res.success && !res.unique) {
                             const shouldShowDuplicate = !isCameraScan || this.duplicateAlertShownFor !== cleanDecoded;
@@ -1265,8 +1504,9 @@ class PlatingCreate {
                                     ? {
                                         icon: "error",
                                         title: "QR-Code Duplicate",
-                                        html: res.message,
+                                        html: this.formatDuplicateQrHtml(res.message, cleanDecoded),
                                         confirmButtonText: "Mengerti, Scan QR Lain",
+                                        width: 480,
                                     }
                                     : null,
                                 callback,
@@ -1483,11 +1723,13 @@ class PlatingCreate {
             $("#qrPlatingDateInput").val(chosenLot.plating_date || "");
             $("#qrPlatingShiftInput").val(chosenLot.plating_shift || "");
             $("#qrNoLotInput").val(chosenLot.no_lot || "");
+            const wasScanned = $("#isScannedInput").val() === "1";
             $("#isScannedInput").val("1");
-            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
+            if (!wasScanned) {
+                document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
+            }
 
             $select.trigger("change");
-            $select[0].dispatchEvent(new Event("change", { bubbles: true }));
 
             if (parsedQr.quantity) {
                 $('input[name="total_qty"]').val(parsedQr.quantity).trigger("input");
@@ -1527,6 +1769,7 @@ class PlatingCreate {
     }
 
     promptLotSelectionTable(itemId, itemLabel, boxQty, availableLots, done) {
+        this.clearScanProgress();
         let handled = false;
         const finish = (val) => {
             if (handled) return;
@@ -1620,7 +1863,7 @@ class PlatingCreate {
                 </div>
             </div>`;
 
-        Swal.fire({
+        this.showQrSwal({
             icon: !hasAnyLots ? "warning" : (hasOpenLots ? "question" : "info"),
             title: hasAnyLots ? "Pilih No Lot Verifikasi QR" : "Lot Checksheet Manual Tidak Tersedia",
             html: tableHtml,
@@ -1707,7 +1950,7 @@ class PlatingCreate {
                 <div class="small text-muted mt-2">Pastikan label fisik pada box sesuai dengan identitas <strong>Lot ${escapeHtmlText(picked.no_lot)}</strong> sebelum mengunci pilihan lot untuk scan beruntun.</div>
             </div>`;
 
-        Swal.fire({
+        this.showQrSwal({
             icon: picked.status === "open" ? "question" : "warning",
             title: "Konfirmasi Pilihan No Lot",
             html,
@@ -1722,7 +1965,7 @@ class PlatingCreate {
             },
         }).then((result) => {
             if (result.isConfirmed) {
-                done({ ...picked, has_manual_target: true });
+                done({ ...picked, has_manual_target: true, is_explicit_choice: true });
             } else if (result.dismiss === Swal.DismissReason.cancel) {
                 this.promptLotSelectionTable(itemId, itemLabel, boxQty, currentLots, done);
             } else {
@@ -1733,6 +1976,10 @@ class PlatingCreate {
 
     initItemSelection() {
         $("#itemSelect").change(() => {
+            if ($("#isScannedInput").val() === "1") {
+                if (this.defectPicker) this.defectPicker.clear();
+                return;
+            }
             const selected = $("#itemSelect option:selected");
             if (!$("#itemSelect").val()) {
                 if (this.defectPicker) this.defectPicker.clear();
@@ -1745,40 +1992,48 @@ class PlatingCreate {
     }
 
     initSapSelection() {
+        let sapLookupTimer = null;
         $("#sapCodeInput").on("input", (e) => {
+            clearTimeout(sapLookupTimer);
             const sapCode = $(e.target).val().trim();
-            if (sapCode.includes("|")) {
+            if (sapCode.includes("|") || sapCode.length > 24) {
                 // Ignore raw QR scans, they will be processed by initHardwareScanner
                 return;
             }
             if (sapCode.length >= 1) {
-                let normalize = (str) =>
-                    (str || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-                let targetSap = normalize(sapCode);
+                sapLookupTimer = setTimeout(() => {
+                    const currentVal = ($("#sapCodeInput").val() || "").trim();
+                    if (!currentVal || currentVal.includes("|") || currentVal.length > 24) {
+                        return;
+                    }
+                    const normalize = (str) =>
+                        (str || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+                    const targetSap = normalize(currentVal);
 
-                const matchedOption = $("#itemSelect option").filter(
-                    function () {
-                        const sCode = normalize(
-                            $(this).attr("data-sap-code") ||
-                            $(this).data("sap-code"),
-                        );
-                        return sCode === targetSap;
-                    },
-                );
-
-                if (matchedOption.length > 0) {
-                    $("#itemSelect").val(matchedOption.val()).trigger("change");
-                    $("#itemSelect")[0].dispatchEvent(
-                        new Event("change", { bubbles: true }),
+                    const matchedOption = $("#itemSelect option").filter(
+                        function () {
+                            const sCode = normalize(
+                                $(this).attr("data-sap-code") ||
+                                $(this).data("sap-code"),
+                            );
+                            return sCode === targetSap;
+                        },
                     );
-                    $("#sapCodeInput")
-                        .removeClass("is-invalid")
-                        .addClass("is-valid");
-                } else {
-                    $("#sapCodeInput")
-                        .removeClass("is-valid")
-                        .addClass("is-invalid");
-                }
+
+                    if (matchedOption.length > 0) {
+                        $("#itemSelect").val(matchedOption.val()).trigger("change");
+                        $("#itemSelect")[0].dispatchEvent(
+                            new Event("change", { bubbles: true }),
+                        );
+                        $("#sapCodeInput")
+                            .removeClass("is-invalid")
+                            .addClass("is-valid");
+                    } else {
+                        $("#sapCodeInput")
+                            .removeClass("is-valid")
+                            .addClass("is-invalid");
+                    }
+                }, 120);
             } else {
                 $("#sapCodeInput").removeClass("is-valid is-invalid");
             }
@@ -2336,6 +2591,7 @@ class PlatingCreate {
 
     releaseScanLock(suppressCameraQr = false) {
         this.isProcessingScan = false;
+        this.clearScanProgress();
         if (suppressCameraQr && $("#qrScannerModal").is(":visible") && this.lastScannedText) {
             this.duplicateAlertShownFor = this.lastScannedText;
         }
@@ -2504,10 +2760,17 @@ class PlatingCreate {
                 .prop("disabled", true)
                 .html('<i class="fas fa-spinner fa-spin"></i> Saving...');
 
+            const formData = new FormData(e.target);
+            const activeScanCtx = isScanned ? _this.currentScanContext : null;
+            if (isScanned) {
+                formData.set("qr_fast_path", activeScanCtx && activeScanCtx.usedFastPath ? "1" : "0");
+                formData.set("qr_lot_confirmed", activeScanCtx && activeScanCtx.lotConfirmed ? "1" : "0");
+            }
+
             $.ajax({
                 url: $(e.target).attr("action"),
                 method: "POST",
-                data: new FormData(e.target),
+                data: formData,
                 processData: false,
                 contentType: false,
                 success: (res) => {
@@ -2517,45 +2780,56 @@ class PlatingCreate {
                         const savedQR = ($("#qrcodeInput").val() || "").trim();
                         const savedItemId = String($("#itemSelect").val() || "");
                         const lp = res.lot_progress || null;
+                        const wasExplicitLot = Boolean(activeScanCtx?.lotConfirmed);
 
                         if (savedQR && savedItemId && lp) {
-                            if (lp.has_manual_target && lp.verified_qty >= lp.target_qty) {
+                            if (lp.has_manual_target && lp.verified_qty >= lp.target_qty && !wasExplicitLot) {
                                 delete this.selectedLotByItem[savedItemId];
                             } else {
-                                this.selectedLotByItem[savedItemId] = { ...lp };
+                                this.selectedLotByItem[savedItemId] = {
+                                    ...lp,
+                                    is_explicit_choice: wasExplicitLot,
+                                };
                             }
                         }
 
-                        const lotToastSuffix = lp
-                            ? ` • Lot ${lp.no_lot} (${lp.verified_qty}${lp.has_manual_target ? "/" + lp.target_qty : ""} pcs)`
-                            : "";
-
                         if (isModalOpen || savedQR) {
-                            Swal.fire({
-                                icon: "success",
-                                title: "Data Berhasil Disimpan",
-                                text: "Silahkan scan QR berikutnya..." + lotToastSuffix,
-                                toast: true,
-                                position: "top-end",
-                                showConfirmButton: false,
-                                timer: 2000
-                            });
-                            _this.resetState(true);
-                            if (savedItemId) {
-                                _this.renderActiveLotHint(savedItemId);
-                            }
-
                             _this.lastSavedQR = savedQR;
+                            if (savedQR) {
+                                _this.getSavedQrSet().add(savedQR);
+                            }
                             if (isModalOpen && savedQR) {
                                 _this.duplicateAlertShownFor = savedQR;
                             }
+                            const keepScanMode = isModalOpen || _this.hasActiveScanLot();
+                            _this.resetState(keepScanMode);
+                            if (savedItemId && keepScanMode) {
+                                _this.renderActiveLotHint(savedItemId);
+                            }
+                            _this.clearScanProgress();
+                            _this.playSuccessFeedback();
+                            _this.releaseScanLock();
 
-                            setTimeout(() => {
-                                _this.releaseScanLock();
-                                if (!isModalOpen) {
-                                    $("#sapCodeInput").focus();
-                                }
-                            }, 250);
+                            _this.showQrSwal({
+                                icon: "success",
+                                title: "Data Berhasil Disimpan",
+                                html: _this.formatSavedQrHtml(savedQR),
+                                confirmButtonText: "OK, Scan QR Lain",
+                                width: 480,
+                                customClass: {
+                                    popup: "swal2-scan-success",
+                                },
+                                timer: 1800,
+                                didClose: () => {
+                                    if (!$("#qrScannerModal").is(":visible") && !_this.isProcessingScan) {
+                                        $("#sapCodeInput").focus();
+                                    }
+                                },
+                            });
+
+                            if (!isModalOpen) {
+                                $("#sapCodeInput").focus();
+                            }
                         } else {
                             _this.releaseScanLock();
                             Swal.fire({
@@ -2571,19 +2845,93 @@ class PlatingCreate {
                             });
                         }
                     } else {
+                        _this.clearScanProgress();
                         _this.releaseScanLock(true);
                     }
                 },
                 error: (xhr) => {
+                    saveBtn.prop("disabled", false).html(originalHtml);
+                    _this.clearScanProgress();
+
+                    const errType = xhr.responseJSON?.error_type || "";
+                    const currentQr = ($("#qrcodeInput").val() || "").trim();
+                    const currentItemId = String($("#itemSelect").val() || "");
+
+                    if ((errType === "lot_closed" || errType === "lot_missing") && currentQr && currentItemId) {
+                        delete _this.selectedLotByItem[currentItemId];
+                        $("#qrActiveLotHint").addClass("d-none").empty();
+                        const resolveUrl = _this.config.resolveQrLotUrl || _this.config.qrUniqueUrl;
+                        if (resolveUrl && activeScanCtx) {
+                            $.get(resolveUrl, {
+                                qrcode: currentQr,
+                                item_id: currentItemId,
+                                plant: $('input[name="plant"]').val() || "karawang",
+                            }, (res) => {
+                                const openLots = Array.isArray(res.open_lots) ? res.open_lots : [];
+                                const availableLots = Array.isArray(res.available_lots) ? res.available_lots : openLots;
+                                _this.resolveLotSelectionForQr(
+                                    currentItemId,
+                                    activeScanCtx.itemLabel || "",
+                                    activeScanCtx.boxQty || 0,
+                                    openLots,
+                                    availableLots,
+                                    (chosenLot) => {
+                                        if (!chosenLot) {
+                                            _this.releaseScanLock(true);
+                                            return;
+                                        }
+                                        _this.selectedLotByItem[currentItemId] = chosenLot;
+                                        _this.currentScanContext = {
+                                            ...activeScanCtx,
+                                            usedFastPath: false,
+                                            lotConfirmed: Boolean(chosenLot.is_explicit_choice),
+                                        };
+                                        $("#qrPlatingDateInput").val(chosenLot.plating_date || "");
+                                        $("#qrPlatingShiftInput").val(chosenLot.plating_shift || "");
+                                        $("#qrNoLotInput").val(chosenLot.no_lot || "");
+                                        $("#checksheetForm").submit();
+                                    },
+                                );
+                            }).fail(() => {
+                                _this.releaseScanLock(true);
+                                _this.showQrSwal({
+                                    icon: "error",
+                                    title: "Koneksi Gagal",
+                                    text: "Gagal memuat ulang daftar lot dari server.",
+                                });
+                            });
+                            return;
+                        }
+                    }
+
+                    if (errType === "duplicate_qr") {
+                        if (currentQr) {
+                            _this.getSavedQrSet().add(currentQr);
+                        }
+                        const isModalOpen = $("#qrScannerModal").is(":visible");
+                        const shouldShowDup = !isModalOpen || _this.duplicateAlertShownFor !== currentQr;
+                        _this.releaseScanLock(true);
+                        if (shouldShowDup) {
+                            window.playAppAudio("duplicate_saved");
+                            _this.showQrSwal({
+                                icon: "error",
+                                title: "QR-Code Duplicate",
+                                html: _this.formatDuplicateQrHtml(xhr.responseJSON?.message || "QR Code ini sudah pernah diinput.", currentQr),
+                                confirmButtonText: "Mengerti, Scan QR Lain",
+                                width: 480,
+                            });
+                        }
+                        return;
+                    }
+
                     _this.releaseScanLock(true);
-                    Swal.fire({
+                    _this.showQrSwal({
                         icon: "error",
-                        title: "Error",
+                        title: errType === "item_conflict" ? "Konflik Label QR" : "Error",
                         text:
                             xhr.responseJSON?.message ||
                             "Gagal menyimpan data.",
                     });
-                    saveBtn.prop("disabled", false).html(originalHtml);
                 },
             });
         });
@@ -2608,37 +2956,56 @@ class PlatingCreate {
         }
         $("#checksheetForm")[0].reset();
         this.restorePersistentFields();
-        this.resetAllDefects();
-        $("#imageContainer").html(
-            '<div style="width:100px; height:100px; background-color:#f8f9fa; border:1px solid #dee2e6; display:flex; align-items:center; justify-content:center; margin:0 auto;"><i class="fas fa-image fa-2x text-gray-300"></i></div>',
-        );
-        $("#itemSelect").val("").trigger("change");
-        $("#aql_info").hide();
-        $("#nextProsesContainer").hide();
-        $("#judgmentBadge").addClass("d-none").text("-");
-        $("#judgmentSelect").val("");
+        if (!stayUnlocked) {
+            this.currentScanContext = null;
+            this.selectedLotByItem = {};
+            this.resetAllDefects();
+            $("#imageContainer").html(
+                '<div style="width:100px; height:100px; background-color:#f8f9fa; border:1px solid #dee2e6; display:flex; align-items:center; justify-content:center; margin:0 auto;"><i class="fas fa-image fa-2x text-gray-300"></i></div>',
+            );
+            $("#isScannedInput").val("0");
+            $("#itemSelect").val("").trigger("change");
+            $("#aql_info").hide();
+            $("#nextProsesContainer").hide();
+            $("#judgmentBadge").addClass("d-none").text("-");
+            $("#judgmentSelect").val("");
 
-        $("#standardPdfCanvas, #similarPdfCanvas").hide();
-        $("#standardPdfPlaceholder")
-            .show()
-            .find("p")
-            .text("Select Item to display Standard PDF");
-        $("#similarPdfPlaceholder")
-            .show()
-            .find("p")
-            .text("Select Item to display Similar Part");
-        $("#fullStandardBtn, #fullSimilarBtn").hide();
-        $(".standard-nav-controls, .similar-nav-controls").hide();
+            $("#standardPdfCanvas, #similarPdfCanvas").hide();
+            $("#standardPdfPlaceholder")
+                .show()
+                .find("p")
+                .text("Select Item to display Standard PDF");
+            $("#similarPdfPlaceholder")
+                .show()
+                .find("p")
+                .text("Select Item to display Similar Part");
+            $("#fullStandardBtn, #fullSimilarBtn").hide();
+            $(".standard-nav-controls, .similar-nav-controls").hide();
 
-        this.pdf = {
-            ...this.pdf,
-            standardDoc: null,
-            standardPage: 1,
-            standardFileIdx: 0,
-            standardFiles: [],
-            similarDoc: null,
-            similarPage: 1,
-        };
+            this.pdf = {
+                ...this.pdf,
+                standardDoc: null,
+                standardPage: 1,
+                standardFileIdx: 0,
+                standardFiles: [],
+                similarDoc: null,
+                similarPage: 1,
+            };
+        } else {
+            this.currentScanContext = null;
+            if (this.defectPicker && this.defectPicker.getTotalNg() > 0) {
+                this.resetAllDefects();
+            }
+            const itemEl = document.getElementById("itemSelect");
+            $("#itemSelect").val("");
+            if (itemEl && typeof itemEl._ipsReset === "function") {
+                itemEl._ipsReset();
+            }
+            $("#aql_info").hide();
+            $("#nextProsesContainer").hide();
+            $("#judgmentBadge").addClass("d-none").text("-");
+            $("#judgmentSelect").val("");
+        }
 
         // Reset QR fields
         $(
@@ -2646,27 +3013,8 @@ class PlatingCreate {
         ).val("");
         $("#sapCodeInput").removeClass("is-valid is-invalid").val("");
         $("#qrActiveLotHint").addClass("d-none").empty();
-        $("#isScannedInput").val("0");
-        document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
 
-        if (!stayUnlocked) {
-            this.setScanMode(false);
-        } else {
-            this.setScanMode(true);
-        }
-    }
-
-    showToast(msg, color) {
-        let $toast = $("#scanner-toast");
-        if (!$toast.length) {
-            $toast = $(
-                `<div id="scanner-toast" style="position:fixed; top:20px; right:20px; z-index:9999; padding:12px 24px; border-radius:8px; color:white; font-weight:bold; font-size:14px; box-shadow:0 4px 12px rgba(0,0,0,0.15); opacity:0; pointer-events:none;"></div>`,
-            ).appendTo("body");
-        }
-        $toast.text(msg).css("background-color", color || "#333");
-        $toast.stop().animate({ opacity: 1 }, 200);
-        clearTimeout($toast.data("hideTimer"));
-        $toast.data("hideTimer", setTimeout(() => $toast.animate({ opacity: 0 }, 400), 2000));
+        this.setScanMode(stayUnlocked);
     }
 
     initHardwareScanner() {
@@ -2676,7 +3024,7 @@ class PlatingCreate {
         let sapInputTimeout;
 
         const processScan = (raw) => {
-            if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
+            if (this.isProcessingScan || this.isBlockingSwalOpen()) {
                 buffer = "";
                 return;
             }
@@ -2684,23 +3032,21 @@ class PlatingCreate {
             console.log("Hardware Scan Triggered (Plating):", raw);
 
             // Aktifkan lock agar submit form & scan ganda diblokir sementara
+            this.closeScanSuccessSwal();
             this.isProcessingScan = true;
             clearTimeout(this.scanLockTimeout);
 
-            if (!raw.includes("|")) {
+            if (!raw.includes("|") || raw.split("|").length < 5) {
                 window.playAppAudio('format_error');
-                this.showToast("❌ Format QR salah (tidak ada |)", "#f87171");
-                this.isProcessingScan = false;
                 buffer = "";
-                return;
-            }
-
-            const parts = raw.split("|");
-            if (parts.length < 5) {
-                window.playAppAudio('format_error');
-                this.showToast(`❌ Format QR salah`, "#f87171");
-                this.isProcessingScan = false;
-                buffer = "";
+                this.showQrSwal({
+                    icon: "warning",
+                    title: "Format QR Salah",
+                    text: "Format QR tidak valid. Harus berformat: part|supplier|qty|unique_id|sap",
+                    confirmButtonText: "Mengerti",
+                }).then(() => {
+                    this.isProcessingScan = false;
+                });
                 return;
             }
 
@@ -2709,16 +3055,12 @@ class PlatingCreate {
 
             this.parseAndFillQR(raw, (success) => {
                 if (success) {
-                    this.playSuccessFeedback();
                     this.lockInputs(false);
                     this.setScanMode(true);
-                    setTimeout(() => {
-                        $("#checksheetForm").submit();
-                    }, 600);
+                    $("#checksheetForm").submit();
                 } else {
-                    setTimeout(() => {
-                        this.releaseScanLock();
-                    }, 250);
+                    this.clearScanProgress();
+                    this.releaseScanLock();
                 }
             }, false);
             buffer = "";
@@ -2770,7 +3112,7 @@ class PlatingCreate {
             if (document.activeElement && document.activeElement.id === "sapCodeInput") {
                 return;
             }
-            if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
+            if (this.isProcessingScan || this.isBlockingSwalOpen()) {
                 buffer = "";
                 return;
             }
@@ -2792,6 +3134,7 @@ class PlatingCreate {
                 }
             } else if (buffer.length > 10 && buffer.includes("|") && buffer.split("|").length >= 5) {
                 e.preventDefault();
+                e.stopPropagation();
                 clearTimeout(scanTimeout);
                 processScan(buffer);
                 buffer = "";

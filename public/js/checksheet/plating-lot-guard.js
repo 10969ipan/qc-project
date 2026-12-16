@@ -482,6 +482,10 @@
         const shiftEl = form ? form.querySelector(selectors.shift) : document.querySelector(selectors.shift);
 
         function onContextFieldChange() {
+            const isScanActive = form && form.querySelector('#isScannedInput')?.value === '1';
+            if (isScanActive) {
+                return;
+            }
             invalidatePendingState();
             runCheck();
         }
