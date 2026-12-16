@@ -280,12 +280,53 @@ class LotTraceabilityService
     }
 
     /**
-     * Batch lookup jumlah Laporan Durability yang terhubung untuk koleksi Checksheet Plating.
-     * Hanya menghitung record Durability yang benar-benar memiliki hasil uji (bukan placeholder kosong).
+     * Batch lookup jumlah Laporan Durability, Cross Cut, dan Verifikasi QR (Opsi A) untuk Checksheet Plating Manual.
      *
      * @return array<string, int> Map [key => count]
      */
     public function getBatchDurabilityLinksForPlating(iterable $checksheets): array
+    {
+        [$targetKeys, $dates, $shifts, $lots] = $this->collectPlatingTupleKeys($checksheets);
+        if (empty($targetKeys)) {
+            return [];
+        }
+
+        $counts = [];
+        $karawangPlantId = Plant::resolveId('karawang');
+
+        $this->accumulateDurabilityMatches($targetKeys, $dates, $shifts, $lots, $counts);
+        $this->accumulateCrossCutMatches($targetKeys, $dates, $shifts, $lots, $karawangPlantId, $counts);
+        $this->accumulatePlatingRowsMatches($targetKeys, $dates, $shifts, $lots, $karawangPlantId, 1, $counts);
+
+        return $counts;
+    }
+
+    /**
+     * Batch lookup jumlah Checksheet Manual, Durability, dan Cross Cut untuk baris Verifikasi QR Code.
+     *
+     * @return array<string, int> Map [key => count]
+     */
+    public function getBatchTraceLinksForQr(iterable $qrChecksheets): array
+    {
+        [$targetKeys, $dates, $shifts, $lots] = $this->collectPlatingTupleKeys($qrChecksheets);
+        if (empty($targetKeys)) {
+            return [];
+        }
+
+        $counts = [];
+        $karawangPlantId = Plant::resolveId('karawang');
+
+        $this->accumulatePlatingRowsMatches($targetKeys, $dates, $shifts, $lots, $karawangPlantId, 0, $counts);
+        $this->accumulateDurabilityMatches($targetKeys, $dates, $shifts, $lots, $counts);
+        $this->accumulateCrossCutMatches($targetKeys, $dates, $shifts, $lots, $karawangPlantId, $counts);
+
+        return $counts;
+    }
+
+    /**
+     * @return array{0: array<string, bool>, 1: array<string, bool>, 2: array<string, bool>, 3: array<string, bool>}
+     */
+    private function collectPlatingTupleKeys(iterable $checksheets): array
     {
         $targetKeys = [];
         $dates = [];
@@ -307,10 +348,16 @@ class LotTraceabilityService
             }
         }
 
-        if (empty($targetKeys)) {
-            return [];
-        }
+        return [$targetKeys, $dates, $shifts, $lots];
+    }
 
+    private function accumulateDurabilityMatches(
+        array $targetKeys,
+        array $dates,
+        array $shifts,
+        array $lots,
+        array &$counts
+    ): void {
         $query = DurabilityThicknessReport::query()
             ->whereIn('production_date', array_keys($dates))
             ->whereIn('shift', array_keys($shifts))
@@ -319,30 +366,39 @@ class LotTraceabilityService
         $this->applyPerformanceScopeConstraint($query, $this->getConfiguredPerformanceScope());
         $this->applyHasAnyMeasurementConstraint($query);
 
-        $rows = $query->select([
-            'production_date',
-            'shift',
-            'lot_no',
-        ])->get();
-
-        $counts = [];
+        $rows = $query->select(['production_date', 'shift', 'lot_no'])->get();
         foreach ($rows as $row) {
-            $baseKey = $this->makeLotBaseKey(
-                $row->production_date,
-                $row->shift,
-                $row->lot_no
-            );
-
+            $baseKey = $this->makeLotBaseKey($row->production_date, $row->shift, $row->lot_no);
             if ($baseKey !== null && isset($targetKeys[$baseKey])) {
                 $counts[$baseKey] = ($counts[$baseKey] ?? 0) + 1;
             }
         }
+    }
 
-        // Sertakan kecocokan ke Cross Cut Plating (koneksi 3 arah)
-        $karawangPlantId = Plant::resolveId('karawang');
-        $this->accumulateCrossCutMatches($targetKeys, $dates, $shifts, $lots, $karawangPlantId, $counts);
+    private function accumulatePlatingRowsMatches(
+        array $targetKeys,
+        array $dates,
+        array $shifts,
+        array $lots,
+        ?string $karawangPlantId,
+        int $isQrFlag,
+        array &$counts
+    ): void {
+        $rows = PlatingChecksheet::withoutGlobalScope('plant')
+            ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('is_qr_verification', $isQrFlag)
+            ->whereIn('plating_date', array_keys($dates))
+            ->whereIn('plating_shift', array_keys($shifts))
+            ->whereIn('no_lot', array_keys($lots))
+            ->select(['plating_date', 'plating_shift', 'no_lot'])
+            ->get();
 
-        return $counts;
+        foreach ($rows as $row) {
+            $baseKey = $this->makeLotBaseKey($row->plating_date, $row->plating_shift, $row->no_lot);
+            if ($baseKey !== null && isset($targetKeys[$baseKey])) {
+                $counts[$baseKey] = ($counts[$baseKey] ?? 0) + 1;
+            }
+        }
     }
 
     /**
@@ -367,6 +423,7 @@ class LotTraceabilityService
             return [
                 'meta' => compact('date', 'shift', 'lotNo', 'partName', 'partNumber', 'scope'),
                 'plating_checksheets' => [],
+                'qr_verifications' => ['summary' => null, 'items' => []],
                 'cross_cut_checksheets' => [],
                 'durability_reports' => [],
                 'upstream_balances' => [],
@@ -378,7 +435,7 @@ class LotTraceabilityService
 
         // SARGable query pada composite index idx_plating_lot_trace (plating_date, plating_shift, no_lot)
         // Diurutkan id ASC agar lot bertahap tampil urut Tahap 1 -> Tahap 2 -> dst.
-        $rawPlating = PlatingChecksheet::withoutGlobalScope('plant')
+        $rawAllPlating = PlatingChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plating_checksheets.plant_id', $karawangPlantId))
             ->where('plating_checksheets.plating_date', $normDate)
@@ -387,6 +444,10 @@ class LotTraceabilityService
             ->orderBy('plating_checksheets.id', 'asc')
             ->get()
             ->values();
+
+        [$rawPlating, $rawQrPlating] = $rawAllPlating->partition(fn (PlatingChecksheet $row) => !$row->is_qr_verification);
+        $rawPlating = $rawPlating->values();
+        $rawQrPlating = $rawQrPlating->values();
 
         // SARGable query pada composite index idx_cross_cut_lot_trace (no_lot, production_shift, production_datetime)
         $rawCrossCut = CrossCutChecksheet::withoutGlobalScope('plant')
@@ -408,6 +469,7 @@ class LotTraceabilityService
         $operatorNameMap = $this->resolveOperatorNameMap(
             array_merge(
                 $rawPlating->pluck('operator_initials')->all(),
+                $rawQrPlating->pluck('operator_initials')->all(),
                 $rawCrossCut->pluck('operator_initials')->all()
             ),
             $karawangPlantId
@@ -417,6 +479,16 @@ class LotTraceabilityService
         $platingChecksheets = $rawPlating
             ->map(fn (PlatingChecksheet $row, int $idx) => $this->formatPlatingRow($row, $canOpenPlating, $idx + 1, $totalPlatingStages, $operatorNameMap))
             ->values();
+
+        $qrVerifications = $this->formatQrVerificationSection(
+            $rawPlating,
+            $rawQrPlating,
+            $canOpenPlating,
+            $operatorNameMap,
+            $normDate,
+            $normShift,
+            $normLot
+        );
 
         $crossCutChecksheets = $rawCrossCut
             ->map(fn (CrossCutChecksheet $row) => $this->formatCrossCutRow($row, $canOpenCrossCut, $operatorNameMap))
@@ -511,6 +583,7 @@ class LotTraceabilityService
                 'scope' => $scope,
             ],
             'plating_checksheets' => $platingChecksheets,
+            'qr_verifications' => $qrVerifications,
             'cross_cut_checksheets' => $crossCutChecksheets,
             'durability_reports' => $durabilityReports,
             'upstream_balances' => $upstreamBalances,
@@ -757,6 +830,7 @@ class LotTraceabilityService
                   ->on('dtr.lot_no', '=', 'pc.no_lot');
             })
             ->when($karawangPlantId, fn ($q) => $q->where('pc.plant_id', $karawangPlantId))
+            ->where('pc.is_qr_verification', 0)
             ->whereNotNull('pc.no_lot')
             ->where('pc.no_lot', '!=', '');
         $this->applyPerformanceScopeConstraint($dtrQuery, $this->getConfiguredPerformanceScope(), 'dtr.');
@@ -776,11 +850,32 @@ class LotTraceabilityService
                 $q->where('cc.plant_id', $karawangPlantId)
                   ->where('pc.plant_id', $karawangPlantId);
             })
+            ->where('pc.is_qr_verification', 0)
             ->whereNotNull('cc.no_lot')
             ->where('cc.no_lot', '!=', '')
             ->distinct()
             ->pluck('pc.id');
         foreach ($ccIds as $id) {
+            $idSet[(int) $id] = true;
+        }
+
+        $qrLinkedIds = DB::table('plating_checksheets as pc')
+            ->join('plating_checksheets as qr', function ($j) {
+                $j->on('qr.plating_date', '=', 'pc.plating_date')
+                  ->on('qr.plating_shift', '=', 'pc.plating_shift')
+                  ->on('qr.no_lot', '=', 'pc.no_lot');
+            })
+            ->when($karawangPlantId, function ($q) use ($karawangPlantId) {
+                $q->where('pc.plant_id', $karawangPlantId)
+                  ->where('qr.plant_id', $karawangPlantId);
+            })
+            ->where('pc.is_qr_verification', 0)
+            ->where('qr.is_qr_verification', 1)
+            ->whereNotNull('pc.no_lot')
+            ->where('pc.no_lot', '!=', '')
+            ->distinct()
+            ->pluck('pc.id');
+        foreach ($qrLinkedIds as $id) {
             $idSet[(int) $id] = true;
         }
 
@@ -872,13 +967,28 @@ class LotTraceabilityService
      * @param array<int, string|null> $initialsList
      * @return array<string, string> Map [UPPER(INITIALS) => Full Name]
      */
-    private function resolveOperatorNameMap(array $initialsList, ?string $plantId): array
+    public function resolveOperatorNameMap(array $initialsList, ?string $plantId): array
     {
         $normalized = [];
         foreach ($initialsList as $raw) {
             $clean = strtoupper(trim((string) ($raw ?? '')));
-            if ($clean !== '') {
-                $normalized[$clean] = true;
+            if ($clean === '') {
+                continue;
+            }
+            $normalized[$clean] = true;
+
+            $collapsed = preg_replace('/[^A-Z0-9]/', '', $clean);
+            if ($collapsed !== '') {
+                $normalized[$collapsed] = true;
+            }
+
+            if (str_contains($clean, '/')) {
+                foreach (explode('/', $clean) as $part) {
+                    $p = trim($part);
+                    if ($p !== '') {
+                        $normalized[$p] = true;
+                    }
+                }
             }
         }
 
@@ -898,9 +1008,17 @@ class LotTraceabilityService
 
         $map = [];
         foreach ($users as $u) {
+            if (!filled($u->name)) {
+                continue;
+            }
+            $name = trim((string) $u->name);
             $k = strtoupper(trim((string) $u->initials));
-            if ($k !== '' && !isset($map[$k]) && filled($u->name)) {
-                $map[$k] = trim((string) $u->name);
+            if ($k !== '' && !isset($map[$k])) {
+                $map[$k] = $name;
+            }
+            $kCollapsed = preg_replace('/[^A-Z0-9]/', '', $k);
+            if ($kCollapsed !== '' && !isset($map[$kCollapsed])) {
+                $map[$kCollapsed] = $name;
             }
         }
 
@@ -912,14 +1030,44 @@ class LotTraceabilityService
      *
      * @return array{0: string, 1: string}
      */
-    private function resolveOperatorDisplay(?string $rawInitials, array $operatorNameMap): array
+    public function resolveOperatorDisplay(?string $rawInitials, array $operatorNameMap): array
     {
         $initials = strtoupper(trim((string) ($rawInitials ?? '')));
-        $operatorName = ($initials !== '' && isset($operatorNameMap[$initials]))
-            ? $operatorNameMap[$initials]
-            : $initials;
+        if ($initials === '') {
+            return ['', ''];
+        }
 
-        return [$initials, $operatorName];
+        if (isset($operatorNameMap[$initials])) {
+            return [$initials, $operatorNameMap[$initials]];
+        }
+
+        // Handle formatters like ChecksheetHelper::formatInitials('ADM') -> 'AD / M'
+        $collapsed = preg_replace('/[^A-Z0-9]/', '', $initials);
+        if ($collapsed !== '' && isset($operatorNameMap[$collapsed])) {
+            return [$initials, $operatorNameMap[$collapsed]];
+        }
+
+        if (str_contains($initials, '/')) {
+            $resolvedParts = [];
+            $anyResolved = false;
+            foreach (explode('/', $initials) as $part) {
+                $p = trim($part);
+                if ($p === '') {
+                    continue;
+                }
+                if (isset($operatorNameMap[$p])) {
+                    $resolvedParts[] = $operatorNameMap[$p];
+                    $anyResolved = true;
+                } else {
+                    $resolvedParts[] = $p;
+                }
+            }
+            if ($anyResolved) {
+                return [$initials, implode(' / ', $resolvedParts)];
+            }
+        }
+
+        return [$initials, $initials];
     }
 
     private function formatPlatingRow(
@@ -948,6 +1096,85 @@ class LotTraceabilityService
             'next_proses' => $row->next_proses ?? '-',
             'defects' => is_array($row->defects) ? $row->defects : [],
             'detail_url' => $canOpenMenu ? route('plating.index', ['id' => $row->id]) : null,
+        ];
+    }
+
+    /**
+     * Format daftar Verifikasi QR Code dan ringkasan rekonsiliasi terhadap Target Packing Manual.
+     */
+    private function formatQrVerificationSection(
+        iterable $manualRows,
+        iterable $qrRows,
+        bool $canOpenMenu,
+        array $operatorNameMap,
+        string $normDate,
+        string $normShift,
+        string $normLot
+    ): array {
+        $hasManualTarget = false;
+        $targetPackingRaw = 0;
+        foreach ($manualRows as $mRow) {
+            $hasManualTarget = true;
+            $targetPackingRaw += (int) ($mRow->total_ok ?? 0)
+                + (int) ($mRow->qty_from_balance ?? 0)
+                - (int) ($mRow->qty_leftover_out ?? 0);
+        }
+        $targetPackingQty = max(0, $targetPackingRaw);
+
+        $verifiedBoxes = 0;
+        $verifiedQty = 0;
+        $items = [];
+
+        foreach ($qrRows as $row) {
+            $verifiedBoxes++;
+            $qty = (int) ($row->total_qty ?? 0);
+            $verifiedQty += $qty;
+            [$initials, $operatorName] = $this->resolveOperatorDisplay($row->operator_initials, $operatorNameMap);
+
+            $items[] = [
+                'id' => $row->id,
+                'part_name' => $row->item?->name ?? '-',
+                'part_number' => $row->item?->part_number ?? '-',
+                'unique_code_id' => $row->unique_code_id ?: '-',
+                'qrcode' => $row->qrcode ?: '-',
+                'qty' => $qty,
+                'check_date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : '-',
+                'qc_shift' => (string) ($row->shift ?? '-'),
+                'operator_initials' => $initials,
+                'operator_name' => $operatorName,
+                'scan_time' => $row->created_at ? Carbon::parse($row->created_at)->format('H:i') : '-',
+                'detail_url' => $canOpenMenu ? route('plating.index', [
+                    'plant' => 'karawang',
+                    'view_mode' => 'verifikasi',
+                    'entry_method' => 'verification',
+                    'id' => $row->id,
+                ]) : null,
+            ];
+        }
+
+        $listUrl = ($canOpenMenu && $verifiedBoxes > 0)
+            ? route('plating.index', [
+                'plant' => 'karawang',
+                'view_mode' => 'verifikasi',
+                'entry_method' => 'verification',
+                'date_type' => 'plating',
+                'start_date' => $normDate,
+                'end_date' => $normDate,
+                'shift' => $normShift,
+                'no_lot' => $normLot,
+            ])
+            : null;
+
+        return [
+            'summary' => [
+                'verified_boxes' => $verifiedBoxes,
+                'verified_qty' => $verifiedQty,
+                'has_manual_target' => $hasManualTarget,
+                'target_packing_qty' => $targetPackingQty,
+                'variance_qty' => $hasManualTarget ? ($verifiedQty - $targetPackingQty) : null,
+                'list_url' => $listUrl,
+            ],
+            'items' => $items,
         ];
     }
 

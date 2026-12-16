@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Services\PlatingChecksheetService;
 use App\Http\Requests\StorePlatingChecksheetRequest;
 use App\Http\Requests\UpdatePlatingChecksheetRequest;
+use App\Http\Requests\UpdatePlatingQrLotRequest;
 use App\Models\Plant;
 use App\Helpers\ShiftHelper;
 use Illuminate\Http\Request;
@@ -199,6 +200,7 @@ class PlatingChecksheetController extends Controller
         $canEdit = \App\Helpers\AppMenu::checkPermission('plating.index', 'edit');
         $canDelete = \App\Helpers\AppMenu::checkPermission('plating.index', 'delete');
         $canManageBalance = \App\Services\PlatingBalanceService::canManageBalance(auth()->user());
+        $canManageQrLot = PlatingChecksheet::canManageQrLot(auth()->user());
 
         $balanceMasterItems = $canManageBalance
             ? \Illuminate\Support\Facades\Cache::remember("plating_balance_master_items_{$plantId}", 3600, function () use ($plantId) {
@@ -210,9 +212,9 @@ class PlatingChecksheetController extends Controller
             })
             : collect();
 
-        // Precompute batch traceability counts hanya pada tampilan regular (skip pada view_mode=verifikasi)
         if ($request->get('view_mode') !== 'verifikasi') {
             $durabilityLinks = $traceService->getBatchDurabilityLinksForPlating($checksheets);
+            $openLotKeys = $this->checksheetService->getOpenLotKeysForChecksheets($checksheets, $plantId);
 
             $leftoverChecksheetIds = $checksheets
                 ->filter(fn ($cs) => ($cs->qty_leftover_out ?? 0) > 0)
@@ -233,10 +235,25 @@ class PlatingChecksheetController extends Controller
                     : null;
                 $cs->durability_trace_count = ($key !== null && isset($durabilityLinks[$key])) ? $durabilityLinks[$key] : 0;
                 $cs->has_used_leftover = isset($usedSourceIds[$cs->id]);
+
+                $normLot = \App\Helpers\ChecksheetHelper::normalizeLotNumber((string) ($cs->no_lot ?? '')) ?? trim((string) ($cs->no_lot ?? ''));
+                $openKey = ($cs->item_id && $cs->plating_date && trim((string) $cs->plating_shift) !== '' && $normLot !== '')
+                    ? "{$cs->item_id}|{$cs->plating_date->format('Y-m-d')}|" . trim((string) $cs->plating_shift) . '|' . mb_strtoupper($normLot)
+                    : null;
+                $cs->is_qr_queue_open = ($openKey !== null && isset($openLotKeys[$openKey]));
+            }
+        } else {
+            $qrTraceLinks = $traceService->getBatchTraceLinksForQr($checksheets);
+            foreach ($checksheets as $cs) {
+                $item = $cs->item;
+                $key = $item
+                    ? $traceService->makeKey($cs->plating_date, $cs->plating_shift, $cs->no_lot, $item->name, $item->part_number)
+                    : null;
+                $cs->qr_trace_count = ($key !== null && isset($qrTraceLinks[$key])) ? $qrTraceLinks[$key] : 0;
             }
         }
 
-        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove', 'canManageBalance', 'balanceMasterItems'));
+        return view('plating.index', compact('checksheets', 'items', 'customers', 'initials', 'canExport', 'canEdit', 'canDelete', 'isSpvOrAbove', 'canManageBalance', 'canManageQrLot', 'balanceMasterItems'));
     }
 
     public function printView(Request $request)
@@ -329,10 +346,21 @@ class PlatingChecksheetController extends Controller
                 $message = 'Data Checksheet Plating berhasil disimpan.';
                 
                 if ($request->ajax() || $request->wantsJson()) {
+                    $lotProgress = ($checksheet->is_qr_verification && $checksheet->plating_date && $checksheet->plating_shift && filled($checksheet->no_lot))
+                        ? $this->checksheetService->getLotQrProgress(
+                            (string) $checksheet->plant_id,
+                            (string) $checksheet->item_id,
+                            $checksheet->plating_date->format('Y-m-d'),
+                            (string) $checksheet->plating_shift,
+                            (string) $checksheet->no_lot
+                        )
+                        : null;
+
                     return response()->json([
                         'success' => true,
                         'message' => $message,
-                        'index_url' => route('plating.index', ['plant' => 'karawang'])
+                        'index_url' => route('plating.index', ['plant' => 'karawang']),
+                        'lot_progress' => $lotProgress,
                     ]);
                 }
 
@@ -626,10 +654,11 @@ class PlatingChecksheetController extends Controller
             }
         }
 
-        // 1. Cek pada Part yang SAMA (kembalikan metadata tahap untuk fitur Lanjutkan Lot pada Create)
+        // 1. Cek pada Part yang SAMA (hanya baris manual, kembalikan metadata tahap untuk fitur Lanjutkan Lot)
         $samePartStages = PlatingChecksheet::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($karawangPlantId, fn ($q) => $q->where('plant_id', $karawangPlantId))
+            ->where('is_qr_verification', 0)
             ->where('plating_date', $normDate)
             ->where('plating_shift', $platingShift)
             ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
@@ -783,5 +812,112 @@ class PlatingChecksheetController extends Controller
         $plantName = $plantModel ? $plantModel->name : 'Karawang';
 
         return view('plating.daily_recap', compact('recap', 'inspectorRecap', 'ngRecap', 'startDate', 'endDate', 'plantName', 'plantCode'));
+    }
+
+    /**
+     * API: Cek keunikan QR sekaligus ambil daftar lot manual terbuka (24 jam terakhir) untuk item yang discan.
+     */
+    public function resolveQrLotContext(Request $request)
+    {
+        $this->restrictToKarawang();
+
+        $res = $this->checksheetService->resolveQrLotContext(
+            (string) $request->query('qrcode', ''),
+            $request->query('item_id'),
+            $request->query('plant', 'karawang')
+        );
+
+        return response()->json($res['payload'], $res['status']);
+    }
+
+    /**
+     * Tutup antrean Verifikasi QR untuk kombinasi lot & item secara non-destructive.
+     */
+    public function closeQrQueue(Request $request)
+    {
+        $this->restrictToKarawang();
+
+        $validated = $request->validate([
+            'item_id' => 'required|string',
+            'plating_date' => 'required|date',
+            'plating_shift' => 'required|in:1,2,3',
+            'no_lot' => 'required|string|max:50',
+        ]);
+
+        $plantId = (string) Plant::resolveId('karawang');
+        $updated = $this->checksheetService->closeQrQueue(
+            $plantId,
+            $validated['item_id'],
+            $validated['plating_date'],
+            $validated['plating_shift'],
+            $validated['no_lot']
+        );
+
+        $firstRow = PlatingChecksheet::withoutGlobalScope('plant')
+            ->with('item')
+            ->where('plant_id', $plantId)
+            ->where('is_qr_verification', 0)
+            ->where('item_id', $validated['item_id'])
+            ->where('plating_date', Carbon::parse($validated['plating_date'])->format('Y-m-d'))
+            ->where('plating_shift', $validated['plating_shift'])
+            ->first();
+
+        if ($firstRow) {
+            \App\Helpers\ActivityLogger::log(
+                'updated',
+                $firstRow,
+                "Menutup antrean QR Lot {$validated['no_lot']} (" . ($firstRow->item->name ?? '-') . ')'
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'closed_count' => $updated,
+            'message' => "Antrean QR Lot {$validated['no_lot']} berhasil ditutup.",
+        ]);
+    }
+
+    /**
+     * Koreksi No Lot pada data Verifikasi QR Code oleh Karu / SPV / Admin.
+     */
+    public function updateQrLot(UpdatePlatingQrLotRequest $request, $id)
+    {
+        $this->restrictToKarawang();
+
+        try {
+            $oldRow = PlatingChecksheet::withoutGlobalScope('plant')
+                ->where('is_qr_verification', 1)
+                ->findOrFail((int) $id);
+            $oldLotSummary = ($oldRow->plating_date ? $oldRow->plating_date->format('d/m/Y') : '-')
+                . ' / Shift ' . ($oldRow->plating_shift ?? '-')
+                . ' / Lot ' . ($oldRow->no_lot ?? '-');
+
+            $updated = $this->checksheetService->updateQrLot((int) $id, $request->validated());
+            $newLotSummary = $updated->plating_date->format('d/m/Y')
+                . ' / Shift ' . $updated->plating_shift
+                . ' / Lot ' . $updated->no_lot;
+
+            \App\Helpers\ActivityLogger::log(
+                'updated',
+                $updated,
+                "Mengubah Lot Verifikasi QR ({$oldLotSummary} -> {$newLotSummary}) pada {$updated->item?->name}"
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'No Lot Verifikasi QR berhasil diperbarui.',
+                'data' => [
+                    'id' => $updated->id,
+                    'plating_date' => $updated->plating_date->format('Y-m-d'),
+                    'plating_shift' => $updated->plating_shift,
+                    'no_lot' => $updated->no_lot,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui No Lot QR: ' . $e->getMessage(),
+            ], 422);
+        }
     }
 }

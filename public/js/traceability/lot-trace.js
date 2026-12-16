@@ -243,6 +243,84 @@
         $('#traceCrossCutList').html(html);
     }
 
+    function renderQrVerificationList(qrData) {
+        const $container = $('#traceQrVerificationList');
+        if (!$container.length) return;
+
+        const summary = (qrData && qrData.summary) ? qrData.summary : {};
+        const items = (qrData && Array.isArray(qrData.items)) ? qrData.items : [];
+        const boxes = Number(summary.verified_boxes || 0);
+        const verifiedQty = Number(summary.verified_qty || 0);
+        const targetQty = Number(summary.target_packing_qty || 0);
+        const hasTarget = Boolean(summary.has_manual_target);
+
+        let statusHtml = '<span class="text-muted">Checksheet Manual Belum Diinput</span>';
+        if (hasTarget) {
+            const variance = Number(summary.variance_qty || 0);
+            if (variance === 0) {
+                statusHtml = '<span class="text-success font-weight-bold">Sesuai</span>';
+            } else if (variance < 0) {
+                statusHtml = '<span class="text-warning font-weight-bold">Kurang ' + escapeHtml(Math.abs(variance)) + ' pcs</span>';
+            } else {
+                statusHtml = '<span class="text-danger font-weight-bold">Lebih +' + escapeHtml(variance) + ' pcs</span>';
+            }
+        }
+
+        const listLinkHtml = summary.list_url
+            ? '<a href="' + escapeHtml(summary.list_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">Lihat Data</a>'
+            : '';
+
+        const summaryHtml =
+            '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem; gap: 8px;">' +
+            '<span>Terverifikasi: <strong>' + escapeHtml(boxes) + ' Packing</strong> (<strong class="text-dark">' + escapeHtml(verifiedQty) + ' pcs</strong>)</span>' +
+            '<span>' + (hasTarget ? ('Target Packing: <strong>' + escapeHtml(targetQty) + ' pcs</strong> &bull; ') : '') + statusHtml + '</span>' +
+            '</div>';
+
+        if (!items.length) {
+            $container.html((hasTarget ? summaryHtml : '') + emptyState('Belum ada data Verifikasi QR Code untuk lot ini.'));
+            return;
+        }
+
+        const rowsHtml = items.map(function (row, idx) {
+            const opLabel = row.operator_name || row.operator_initials || '-';
+            const shiftLabel = (row.qc_shift && row.qc_shift !== '-') ? ('Shift ' + row.qc_shift) : '-';
+            const linkHtml = row.detail_url
+                ? '<a href="' + escapeHtml(row.detail_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline;">Lihat</a>'
+                : '-';
+            return '<tr>' +
+                '<td class="align-middle text-center">' + (idx + 1) + '</td>' +
+                '<td class="align-middle text-left">' + formatPartIdentityHtml(row.part_name, row.part_number) + '</td>' +
+                '<td class="align-middle text-left"><code>' + escapeHtml(row.unique_code_id) + '</code></td>' +
+                '<td class="align-middle text-center font-weight-bold">' + escapeHtml(row.qty) + ' pcs</td>' +
+                '<td class="align-middle text-center text-nowrap">' + escapeHtml(row.check_date) + '</td>' +
+                '<td class="align-middle text-center text-nowrap">' + escapeHtml(shiftLabel) + '</td>' +
+                '<td class="align-middle text-center text-nowrap">' + escapeHtml(opLabel) + '</td>' +
+                '<td class="align-middle text-center text-nowrap">' + escapeHtml(row.scan_time) + '</td>' +
+                '<td class="align-middle text-center">' + linkHtml + '</td>' +
+                '</tr>';
+        }).join('');
+
+        const tableHtml =
+            '<div class="table-responsive" style="max-height: 240px; overflow-y: auto;">' +
+            '<table class="table table-sm table-bordered mb-0" style="' + TABLE_STYLE + '">' +
+            '<thead><tr>' +
+            '<th class="text-center">No</th>' +
+            '<th>Part Name / Part No</th>' +
+            '<th>Unique ID QR</th>' +
+            '<th class="text-center">Qty</th>' +
+            '<th class="text-center">Tgl</th>' +
+            '<th class="text-center">Shift</th>' +
+            '<th class="text-center">Inspector</th>' +
+            '<th class="text-center">Jam</th>' +
+            '<th class="text-center">Aksi</th>' +
+            '</tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+            '</table></div>' +
+            (listLinkHtml ? '<div class="text-right mt-2">' + listLinkHtml + '</div>' : '');
+
+        $container.html(summaryHtml + tableHtml);
+    }
+
     function jumpTraceLink(dateIso, shift, lotNo, label) {
         if (!dateIso || !shift || !lotNo) return '';
         return '<button type="button" class="text-dark font-weight-bold text-nowrap btn-jump-trace-lot ml-3" ' +
@@ -364,6 +442,7 @@
                 renderPlatingList(payload.plating_checksheets || []);
                 renderDurabilityList(payload.durability_reports || []);
                 renderCrossCutList(payload.cross_cut_checksheets || []);
+                renderQrVerificationList(payload.qr_verifications || {});
                 renderUpstreamBalances(payload.upstream_balances || []);
                 renderDownstreamBalances(payload.downstream_usages || []);
                 $('#traceContentContainer').removeClass('d-none');

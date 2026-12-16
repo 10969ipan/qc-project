@@ -78,13 +78,13 @@
                     <!-- Plating Specific Fields -->
                     <div class="row bg-light p-2 rounded mb-3 border">
                         <div class="col-md-6 border-right">
-                            <label class="x-small font-weight-bold text-primary text-uppercase mb-1">Injection <span class="text-danger">*</span></label>
+                            <label class="x-small font-weight-bold text-primary text-uppercase mb-1">Injection @if(empty($checksheet->qrcode))<span class="text-danger">*</span>@endif</label>
                             <div class="form-group mb-2">
                                 <input type="date" name="injection_date" class="form-control form-control-sm" data-field-name="Injection Date"
-                                    value="{{ $checksheet->injection_date ? $checksheet->injection_date->format('Y-m-d') : '' }}" required>
+                                    value="{{ $checksheet->injection_date ? $checksheet->injection_date->format('Y-m-d') : '' }}" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                             </div>
                             <div class="form-group mb-2">
-                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Injection Shift" required>
+                                <select name="injection_shift" class="form-control form-control-sm" data-field-name="Injection Shift" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                                     <option value="">Shift</option>
                                     <option value="1" {{ $checksheet->injection_shift == '1' ? 'selected' : '' }}>1</option>
                                     <option value="2" {{ $checksheet->injection_shift == '2' ? 'selected' : '' }}>2</option>
@@ -94,18 +94,18 @@
                             <div class="form-group mb-0">
                                 <input type="text" name="injection_initials" class="form-control form-control-sm text-center" data-field-name="Injection Initials"
                                     value="{{ $checksheet->injection_initials ?? '' }}" placeholder="Injection Initials"
-                                    style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()" required>
+                                    style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="x-small font-weight-bold text-info text-uppercase mb-1">Plating <span class="text-danger">*</span></label>
+                            <label class="x-small font-weight-bold text-info text-uppercase mb-1">Plating @if(empty($checksheet->qrcode))<span class="text-danger">*</span>@endif</label>
                             <div class="form-group mb-2">
                                 <input type="date" name="plating_date" class="form-control form-control-sm" data-field-name="Plating Date"
-                                    value="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}" required>
+                                    value="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                             </div>
                             <div class="row no-gutters">
                                 <div class="col-4 pr-1">
-                                    <select name="plating_shift" class="form-control form-control-sm" data-field-name="Plating Shift" required>
+                                    <select name="plating_shift" class="form-control form-control-sm" data-field-name="Plating Shift" {{ empty($checksheet->qrcode) ? 'required' : '' }}>
                                         <option value="">Shf</option>
                                         <option value="1" {{ $checksheet->plating_shift == '1' ? 'selected' : '' }}>1</option>
                                         <option value="2" {{ $checksheet->plating_shift == '2' ? 'selected' : '' }}>2</option>

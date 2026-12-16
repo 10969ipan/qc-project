@@ -30,14 +30,22 @@ class StorePlatingChecksheetRequest extends FormRequest
         $cleanQr = !empty($this->qrcode) ? trim((string) $this->qrcode) : null;
         // Mode Scan QR hanya sah apabila flag is_scanned aktif DAN string qrcode benar-benar terisi
         $isTrueScan = $this->boolean('is_scanned') && $cleanQr !== null && $cleanQr !== '';
-        $normNoLot = $isTrueScan ? null : \App\Helpers\ChecksheetHelper::normalizeLotNumber($this->no_lot);
+
+        $rawPlatingDate = $isTrueScan ? ($this->input('qr_plating_date') ?? $this->input('plating_date')) : $this->input('plating_date');
+        $rawPlatingShift = $isTrueScan ? ($this->input('qr_plating_shift') ?? $this->input('plating_shift')) : $this->input('plating_shift');
+        $rawNoLot = $isTrueScan ? ($this->input('qr_no_lot') ?? $this->input('no_lot')) : $this->input('no_lot');
+
+        $normNoLot = \App\Helpers\ChecksheetHelper::normalizeLotNumber($rawNoLot);
         $hasNoLot = filled($normNoLot);
 
         $this->merge([
+            'plating_date' => !empty($rawPlatingDate) ? trim((string) $rawPlatingDate) : null,
+            'plating_shift' => !empty($rawPlatingShift) ? trim((string) $rawPlatingShift) : null,
             'no_lot' => $normNoLot,
             'unique_code_id' => !empty($this->unique_code_id) ? $this->unique_code_id : null,
             'qrcode' => $cleanQr,
             'is_scanned' => $isTrueScan ? 1 : 0,
+            'is_qr_verification' => $isTrueScan ? 1 : 0,
             'part_code' => !empty($this->part_code) ? $this->part_code : null,
             'supplier_id' => !empty($this->supplier_id) ? $this->supplier_id : null,
             'sap_code' => !empty($this->sap_code) ? $this->sap_code : null,
@@ -60,7 +68,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                 'required',
                 'exists:items,id',
                 function ($attribute, $value, $fail) {
-                    $plantId = \App\Models\Plant::resolveId(request('plant')) ?? auth()->user()->plant_id;
+                    $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? request('plant')) ?? auth()->user()?->plant_id;
                     $item = \App\Models\Item::find($value);
 
                     if ($item && $item->plant_id != $plantId) {
@@ -70,11 +78,11 @@ class StorePlatingChecksheetRequest extends FormRequest
             ],
             'qrcode' => $this->boolean('is_scanned') ? 'required|string' : 'nullable|string',
             'qrcode_verifikasi' => 'nullable|string',
-            'part_code' => 'nullable|string',
-            'supplier_id' => 'nullable|string',
-            'quantity' => 'nullable|string',
+            'part_code' => $isTrueScan ? 'required|string' : 'nullable|string',
+            'supplier_id' => $isTrueScan ? 'required|string' : 'nullable|string',
+            'quantity' => $isTrueScan ? 'required|string' : 'nullable|string',
             'unique_code_id' => [
-                'nullable',
+                $isTrueScan ? 'required' : 'nullable',
                 'string',
                 \Illuminate\Validation\Rule::unique('plating_checksheets', 'unique_code_id')->where(function ($query) {
                     if ($this->filled('sap_code')) {
@@ -83,18 +91,18 @@ class StorePlatingChecksheetRequest extends FormRequest
                     return $query->whereNotNull('unique_code_id');
                 }),
             ],
-            'sap_code' => 'nullable|string',
+            'sap_code' => $isTrueScan ? 'required|string' : 'nullable|string',
             'plant' => 'required',
             'date' => 'required|date',
             'shift' => 'required|string',
             'injection_date' => $isTrueScan ? 'nullable|date' : 'required|date',
             'injection_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
             'injection_initials' => $isTrueScan ? 'nullable|string' : 'required|string',
-            'plating_date' => $isTrueScan ? 'nullable|date' : 'required|date',
-            'plating_shift' => $isTrueScan ? 'nullable|string' : 'required|string',
-            'no_lot' => $isTrueScan ? 'nullable|regex:/^\d+$/' : 'required|regex:/^\d+$/',
+            'plating_date' => 'required|date',
+            'plating_shift' => 'required|string',
+            'no_lot' => 'required|regex:/^\d+$/',
             'line' => 'required|string',
-            'total_qty' => 'required|integer|min:0',
+            'total_qty' => $isTrueScan ? 'required|integer|min:1' : 'required|integer|min:0',
             'sampling_qty' => 'nullable|integer|min:0',
             'total_ok' => 'required|integer|min:0',
             'total_ng' => 'required|integer|min:0',
@@ -111,6 +119,7 @@ class StorePlatingChecksheetRequest extends FormRequest
                 'string'
             ],
             'is_scanned' => 'nullable|boolean',
+            'is_qr_verification' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'continued_from_id' => 'nullable|integer|exists:plating_checksheets,id',
             'same_operator_reason' => 'nullable|string|max:255',
@@ -135,6 +144,54 @@ class StorePlatingChecksheetRequest extends FormRequest
             $platingShift = trim((string) $this->input('plating_shift', ''));
             $noLot = trim((string) $this->input('no_lot', ''));
 
+            if ($this->boolean('is_qr_verification')) {
+                $parsedQr = \App\Services\PlatingChecksheetService::parseStrictPlatingQr((string) $this->input('qrcode', ''));
+                if (!$parsedQr['valid']) {
+                    $validator->errors()->add('qrcode', $parsedQr['message']);
+                    return;
+                }
+
+                if ($itemId) {
+                    $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
+                    $identityError = \App\Services\PlatingChecksheetService::validateQrItemIdentity(
+                        (string) $itemId,
+                        (string) $parsedQr['part_code'],
+                        (string) $parsedQr['sap_code'],
+                        (bool) $parsedQr['is_cbt'],
+                        $plantId ? (string) $plantId : null
+                    );
+                    if ($identityError !== null) {
+                        $validator->errors()->add('item_id', $identityError);
+                        return;
+                    }
+                }
+
+                if (!$itemId || !$platingDate || $platingShift === '' || $noLot === '') {
+                    return;
+                }
+
+                $plantId = \App\Models\Plant::resolveId($this->input('plant') ?? 'karawang');
+                $normDate = \Carbon\Carbon::parse($platingDate)->format('Y-m-d');
+
+                $manualExists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
+                    ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                    ->where('is_qr_verification', 0)
+                    ->where('item_id', $itemId)
+                    ->where('plating_date', $normDate)
+                    ->where('plating_shift', $platingShift)
+                    ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))
+                    ->exists();
+
+                if (!$manualExists) {
+                    $validator->errors()->add(
+                        'no_lot',
+                        'Data Checksheet Manual untuk part, tanggal produksi, shift, dan no lot ini belum tersedia. Silakan input Checksheet Manual terlebih dahulu sebelum melakukan Verifikasi QR.'
+                    );
+                }
+
+                return;
+            }
+
             if (!$itemId || !$platingDate || $platingShift === '' || $noLot === '') {
                 return;
             }
@@ -144,6 +201,7 @@ class StorePlatingChecksheetRequest extends FormRequest
 
             $existingStages = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('is_qr_verification', 0)
                 ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)

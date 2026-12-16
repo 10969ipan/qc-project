@@ -17,12 +17,14 @@ class UpdatePlatingChecksheetRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $isTrueScan = $this->boolean('is_scanned') && filled($this->qrcode);
+        $mergeData = ['is_qr_verification' => $isTrueScan ? 1 : 0];
+
         if ($this->has('no_lot')) {
-            $isTrueScan = $this->boolean('is_scanned') && filled($this->qrcode);
-            $this->merge([
-                'no_lot' => $isTrueScan ? null : \App\Helpers\ChecksheetHelper::normalizeLotNumber($this->no_lot),
-            ]);
+            $mergeData['no_lot'] = \App\Helpers\ChecksheetHelper::normalizeLotNumber($this->no_lot);
         }
+
+        $this->merge($mergeData);
     }
 
     /**
@@ -79,6 +81,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
                 'string'
             ],
             'is_scanned' => 'nullable|boolean',
+            'is_qr_verification' => 'nullable|boolean',
             'confirm_shared_lot' => 'nullable|boolean',
             'jam_before' => 'nullable|string',
             'jam_after' => 'nullable|string',
@@ -95,7 +98,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if ($validator->errors()->isNotEmpty()) {
+            if ($validator->errors()->isNotEmpty() || $this->boolean('is_qr_verification')) {
                 return;
             }
 
@@ -128,6 +131,7 @@ class UpdatePlatingChecksheetRequest extends FormRequest
 
             $samePartExists = \App\Models\PlatingChecksheet::withoutGlobalScope('plant')
                 ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->where('is_qr_verification', 0)
                 ->where('item_id', $itemId)
                 ->where('plating_date', $normDate)
                 ->where('plating_shift', $platingShift)

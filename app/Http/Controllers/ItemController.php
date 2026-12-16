@@ -618,55 +618,71 @@ class ItemController extends Controller
      */
     public function checkQrUniqueness(Request $request)
     {
-        $qrCode = $request->query('qrcode');
+        $result = self::inspectQrUniqueness((string) $request->query('qrcode', ''));
 
-        if (!$qrCode) {
-            return response()->json(['success' => false, 'message' => 'QR data is empty.'], 400);
+        return response()->json($result['payload'], $result['status']);
+    }
+
+    /**
+     * Validasi format & keunikan string QR lintas tabel checksheet.
+     *
+     * @return array{status: int, payload: array<string, mixed>}
+     */
+    public static function inspectQrUniqueness(string $qrCode): array
+    {
+        if ($qrCode === '') {
+            return [
+                'status' => 400,
+                'payload' => ['success' => false, 'message' => 'QR data is empty.'],
+            ];
         }
 
-        // Validasi format: harus 5 segmen dipisah '|'
         if (strpos($qrCode, '|') === false) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Format QR tidak valid. Harus berformat: part|supplier|qty|unique_id|sap'
-            ], 400);
+            return [
+                'status' => 400,
+                'payload' => [
+                    'success' => false,
+                    'message' => 'Format QR tidak valid. Harus berformat: part|supplier|qty|unique_id|sap',
+                ],
+            ];
         }
 
         $parts = explode('|', $qrCode);
         $count = count($parts);
 
         if ($count === 6 && strpos(trim($parts[5]), 'CBT-') === 0) {
-            $partCode     = trim($parts[0]);
-            $supplierId   = trim($parts[1]);
-            $quantity     = trim($parts[4]); // qty split bucket
-            $lotCabut     = trim($parts[3]);
+            $partCode = trim($parts[0]);
+            $supplierId = trim($parts[1]);
+            $quantity = trim($parts[4]);
+            $lotCabut = trim($parts[3]);
             $uniqueCodeId = $lotCabut . '|' . trim($parts[5]);
-            $sapCode      = $partCode;
+            $sapCode = $partCode;
         } elseif ($count >= 5) {
-            $partCode     = trim($parts[0]);
-            $supplierId   = trim($parts[1]);
-            $quantity     = trim($parts[2]);
+            $partCode = trim($parts[0]);
+            $supplierId = trim($parts[1]);
+            $quantity = trim($parts[2]);
             $uniqueCodeId = implode('|', array_slice($parts, 3, $count - 4));
-            $sapCode      = trim($parts[$count - 1]);
+            $sapCode = trim($parts[$count - 1]);
         } else {
-            return response()->json([
-                'success' => false,
-                'message' => 'Format QR tidak valid. Minimal 5 segmen dibutuhkan.'
-            ], 400);
+            return [
+                'status' => 400,
+                'payload' => [
+                    'success' => false,
+                    'message' => 'Format QR tidak valid. Minimal 5 segmen dibutuhkan.',
+                ],
+            ];
         }
 
         $tables = [
-            'incoming_parts'          => 'Incoming Part',
-            'in_process_checksheets'  => 'In-Process',
-            'sub_assy_checksheets'    => 'Sub Assy',
-            'plating_checksheets'     => 'Plating',
+            'incoming_parts' => 'Incoming Part',
+            'in_process_checksheets' => 'In-Process',
+            'sub_assy_checksheets' => 'Sub Assy',
+            'plating_checksheets' => 'Plating',
             'double_tape_checksheets' => 'Double Tape',
-            'painting_checksheets'    => 'Painting',
+            'painting_checksheets' => 'Painting',
         ];
 
         foreach ($tables as $table => $moduleName) {
-            // Pengecekan composite: seluruh segmen raw barcode harus unik
-            // KHUSUS untuk In-Process: hanya mengecek qty dan lot_id-unique_code-cav (yaitu quantity dan unique_code_id)
             if (!empty($uniqueCodeId)) {
                 $query = DB::table($table)->where('unique_code_id', $uniqueCodeId);
                 if (!empty($sapCode)) {
@@ -675,39 +691,38 @@ class ItemController extends Controller
                 $record = $query->latest()->first();
             } else {
                 $record = DB::table($table)
-                    ->where('part_code',     $partCode)
-                    ->where('supplier_id',   $supplierId)
-                    ->where('quantity',      $quantity)
-                    ->where('sap_code',      $sapCode)
+                    ->where('part_code', $partCode)
+                    ->where('supplier_id', $supplierId)
+                    ->where('quantity', $quantity)
+                    ->where('sap_code', $sapCode)
                     ->latest()
                     ->first();
             }
 
             if ($record) {
                 $date = Carbon::parse($record->created_at)->format('d-m-Y H:i');
+                $detail = ($table === 'in_process_checksheets')
+                    ? "(Qty: {$quantity} | ID: {$uniqueCodeId} | SAP: {$sapCode})"
+                    : "(Part: {$partCode} | Supplier: {$supplierId} | Qty: {$quantity} | ID: {$uniqueCodeId} | SAP: {$sapCode})";
 
-                if ($table === 'in_process_checksheets') {
-                    return response()->json([
+                return [
+                    'status' => 200,
+                    'payload' => [
                         'success' => true,
-                        'unique'  => false,
-                        'message' => "QR ini sudah pernah diinput pada {$date} di modul {$moduleName}. "
-                            . "(Qty: {$quantity} | ID: {$uniqueCodeId} | SAP: {$sapCode})"
-                    ]);
-                }
-
-                return response()->json([
-                    'success' => true,
-                    'unique'  => false,
-                    'message' => "QR ini sudah pernah diinput pada {$date} di modul {$moduleName}. "
-                        . "(Part: {$partCode} | Supplier: {$supplierId} | Qty: {$quantity} | ID: {$uniqueCodeId} | SAP: {$sapCode})"
-                ]);
+                        'unique' => false,
+                        'message' => "QR ini sudah pernah diinput pada {$date} di modul {$moduleName}. {$detail}",
+                    ],
+                ];
             }
         }
 
-        return response()->json([
-            'success' => true,
-            'unique'  => true,
-        ]);
+        return [
+            'status' => 200,
+            'payload' => [
+                'success' => true,
+                'unique' => true,
+            ],
+        ];
     }
 
     /**

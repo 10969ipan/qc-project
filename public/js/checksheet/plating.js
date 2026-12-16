@@ -2,6 +2,16 @@
  * Modul Checksheet Plating
  */
 
+function escapeHtmlText(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
 class PlatingIndex {
     constructor(config) {
         this.config = config;
@@ -13,9 +23,129 @@ class PlatingIndex {
         this.initAjaxModals();
         this.initAjaxForms();
         this.initQRDetail();
+        this.initQrLotActions();
         if (this.config && this.config.btnScanId) {
             this.initQRScanner();
         }
+    }
+
+    initQrLotActions() {
+        const csrfToken = this.config?.csrfToken || $('meta[name="csrf-token"]').attr('content') || '';
+
+        $(document).on("input", "#editQrLotNo", function () {
+            const cleaned = $(this).val().replace(/\D/g, "");
+            if ($(this).val() !== cleaned) {
+                $(this).val(cleaned);
+            }
+        });
+
+        $(document).on("click", ".btn-edit-qr-lot", function () {
+            const $btn = $(this);
+            $("#editQrLotForm").attr("action", $btn.data("url") || "");
+            $("#editQrLotPartLabel").text($btn.data("part") || "-");
+            $("#editQrLotUniqueLabel").text($btn.data("unique") || "-");
+            $("#editQrLotDate").val($btn.data("date") || "");
+            $("#editQrLotShift").val($btn.data("shift") || "");
+            $("#editQrLotNo").val($btn.data("lot") || "");
+            $("#editQrLotModal").modal("show");
+        });
+
+        $(document).on("submit", "#editQrLotForm", function (e) {
+            e.preventDefault();
+            const $form = $(this);
+            const url = $form.attr("action");
+            const platingDate = ($("#editQrLotDate").val() || "").trim();
+            const platingShift = ($("#editQrLotShift").val() || "").trim();
+            const noLot = ($("#editQrLotNo").val() || "").trim();
+
+            if (!url || !platingDate || !platingShift || !/^\d+$/.test(noLot)) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Data Lot Belum Lengkap",
+                    text: "Tanggal Produksi, Shift Produksi, dan No Lot (angka) wajib diisi.",
+                });
+                return;
+            }
+
+            const $btn = $("#btnSaveQrLot");
+            const origHtml = $btn.html();
+            $btn.prop("disabled", true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Saving...');
+
+            $.ajax({
+                url: url,
+                method: "POST",
+                data: {
+                    _token: csrfToken,
+                    _method: "PUT",
+                    plating_date: platingDate,
+                    plating_shift: platingShift,
+                    no_lot: noLot,
+                },
+                success: (res) => {
+                    $("#editQrLotModal").modal("hide");
+                    Swal.fire({
+                        icon: "success",
+                        title: "Berhasil",
+                        text: res.message || "No Lot berhasil diperbarui.",
+                        timer: 1300,
+                        showConfirmButton: false,
+                    }).then(() => window.location.reload());
+                },
+                error: (xhr) => {
+                    $btn.prop("disabled", false).html(origHtml);
+                    const msg = xhr.responseJSON?.message || "Gagal memperbarui No Lot.";
+                    Swal.fire({ icon: "error", title: "Gagal", text: msg });
+                },
+            });
+        });
+
+        $(document).on("click", ".btn-close-qr-queue", function () {
+            const $btn = $(this);
+            const url = $btn.data("url");
+            const itemId = $btn.data("item-id");
+            const platingDate = $btn.data("date");
+            const platingShift = $btn.data("shift");
+            const noLot = $btn.data("lot");
+            const partName = $btn.data("part") || "-";
+
+            if (!url || !itemId || !platingDate || !platingShift || !noLot) return;
+
+            Swal.fire({
+                icon: "question",
+                title: "Tutup Antrean Scan QR?",
+                html: `Lot <strong>${escapeHtmlText(noLot)}</strong> (${escapeHtmlText(partName)}) akan dikeluarkan dari antrean scan QR terbuka.<br><small class="text-muted">Data checksheet & qty tidak berubah.</small>`,
+                showCancelButton: true,
+                confirmButtonColor: "#4e73df",
+                cancelButtonColor: "#858796",
+                confirmButtonText: "Ya, Tutup Antrean",
+                cancelButtonText: "Batal",
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                $.post(url, {
+                    _token: csrfToken,
+                    item_id: itemId,
+                    plating_date: platingDate,
+                    plating_shift: platingShift,
+                    no_lot: noLot,
+                })
+                .done((res) => {
+                    Swal.fire({
+                        icon: "success",
+                        title: "Antrean Ditutup",
+                        text: res.message || "Antrean lot berhasil ditutup.",
+                        timer: 1300,
+                        showConfirmButton: false,
+                    }).then(() => window.location.reload());
+                })
+                .fail((xhr) => {
+                    Swal.fire({
+                        icon: "error",
+                        title: "Gagal",
+                        text: xhr.responseJSON?.message || "Gagal menutup antrean QR.",
+                    });
+                });
+            });
+        });
     }
 
     initLiveSearch() {
@@ -445,6 +575,8 @@ class PlatingIndex {
                 const result = await QrScanner.scanImage(imageFile, {
                     returnDetailedScanResult: true,
                 });
+                _this.lastScannedText = null;
+                _this.duplicateAlertShownFor = null;
                 _this.handleQRScanned(result.data);
             } catch (err) {
                 console.error("Error scanning file:", err);
@@ -552,6 +684,7 @@ class PlatingCreate {
         this.lastSavedQR = null;
         this.lastScannedText = null;
         this.duplicateAlertShownFor = null;
+        this.selectedLotByItem = {};
         this.init();
     }
 
@@ -571,6 +704,7 @@ class PlatingCreate {
         this.initHardwareScanner();
         this.initPersistentFields();
         this.initNoLotNumericInput();
+        this.initActiveLotHintEvents();
 
         // Inisialisasi mode berdasarkan input tersembunyi is_scanned (default: manual mode)
         this.setScanMode(false);
@@ -586,6 +720,40 @@ class PlatingCreate {
                 $(this).val(cleaned);
             }
         });
+    }
+
+    initActiveLotHintEvents() {
+        $(document).on("click", "#btnSwitchActiveQrLot", (e) => {
+            e.preventDefault();
+            const itemId = String($(e.currentTarget).attr("data-item-id") || "");
+            if (itemId) {
+                delete this.selectedLotByItem[itemId];
+            }
+            $("#qrActiveLotHint").addClass("d-none").empty();
+        });
+    }
+
+    lotTupleKey(lot) {
+        if (!lot) return "";
+        return `${lot.plating_date || ""}|${lot.plating_shift || ""}|${lot.no_lot || ""}`;
+    }
+
+    renderActiveLotHint(itemId) {
+        const $hint = $("#qrActiveLotHint");
+        if (!$hint.length) return;
+        const lot = this.selectedLotByItem[String(itemId || "")];
+        if (!lot) {
+            $hint.addClass("d-none").empty();
+            return;
+        }
+        const dateDisp = escapeHtmlText(lot.display_plating_date || lot.plating_date || "-");
+        const progressText = lot.has_manual_target
+            ? ` • <strong>${Number(lot.verified_qty || 0)}/${Number(lot.target_qty || 0)} pcs</strong>`
+            : "";
+        $hint.removeClass("d-none").html(
+            `Lot QR Aktif: <strong>Lot ${escapeHtmlText(lot.no_lot)}</strong> (${dateDisp} Shf ${escapeHtmlText(lot.plating_shift)})${progressText} ` +
+            `<a href="#" id="btnSwitchActiveQrLot" data-item-id="${escapeHtmlText(itemId)}" class="text-dark font-weight-bold ml-1" style="text-decoration: underline;">Ganti</a>`
+        );
     }
 
     initPersistentFields() {
@@ -646,12 +814,16 @@ class PlatingCreate {
 
             // Tampilkan badge info di bawah tabel
             if ($('#scanModeInfo').length === 0) {
-                $('<div id="scanModeInfo" class="alert alert-info py-2 px-3 mt-2 mb-0 small">' +
-                    '<i class="fas fa-qrcode mr-1"></i> <strong>Mode Scan:</strong> Kolom Injection &amp; Plating tidak diisi otomatis. ' +
-                    'Data Quality (Tgl/Shift) tetap tersedia untuk diisi.' +
+                $('<div id="scanModeInfo" class="alert alert-info py-2 px-3 mt-2 mb-0 small d-flex justify-content-between align-items-center">' +
+                    '<span><i class="fas fa-qrcode mr-1"></i> <strong>Mode Scan:</strong> Kolom Injection &amp; Plating tidak diisi otomatis. Data Quality (Tgl/Shift) tetap tersedia untuk diisi.</span>' +
+                    '<a href="#" id="btnExitScanMode" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline;">Kembali ke Mode Manual</a>' +
                 '</div>').insertAfter('#checksheetTable');
+                $(document).off("click.exitScanMode", "#btnExitScanMode").on("click.exitScanMode", "#btnExitScanMode", (e) => {
+                    e.preventDefault();
+                    this.resetState(false);
+                });
             } else {
-                $('#scanModeInfo').show();
+                $('#scanModeInfo').removeClass('d-none').show();
             }
         } else {
             // MANUAL MODE: tampilkan semua kolom
@@ -719,6 +891,8 @@ class PlatingCreate {
         });
 
         $("#qrScannerModal").on("shown.bs.modal", () => {
+            this.lastScannedText = null;
+            this.duplicateAlertShownFor = null;
             const videoElem = document.getElementById("qr-video");
 
             // Bersihkan instance lama jika ada
@@ -820,6 +994,9 @@ class PlatingCreate {
             // Saat modal kamera QR ditutup tanpa ada QR aktif yang sedang diproses, kembalikan ke Mode Manual
             if (!($("#qrcodeInput").val() || "").trim()) {
                 this.setScanMode(false);
+                if (!this.timer.running) {
+                    this.lockInputs(true);
+                }
                 this.updateJudgment();
             }
         });
@@ -838,6 +1015,8 @@ class PlatingCreate {
                 const result = await QrScanner.scanImage(imageFile, {
                     returnDetailedScanResult: true,
                 });
+                _this.lastScannedText = null;
+                _this.duplicateAlertShownFor = null;
                 _this.handleQRScanned(result.data);
             } catch (err) {
                 console.error("Error scanning file:", err);
@@ -861,23 +1040,28 @@ class PlatingCreate {
     }
 
     handleQRScanned(decodedText) {
-        if (!decodedText) return;
+        const cleanText = String(decodedText || "").trim();
+        if (!cleanText) return;
 
-        // Reset flag alert duplikat jika kamera berpindah ke QR yang berbeda
-        if (this.lastScannedText !== decodedText) {
-            this.lastScannedText = decodedText;
-            this.duplicateAlertShownFor = null;
-        }
-
-        // Jika alert duplikat sudah pernah ditampilkan untuk QR ini, jangan tampilkan lagi (cegah spam alert)
-        if (this.duplicateAlertShownFor === decodedText) {
+        // Abaikan frame kamera saat scan masih diproses atau popup konfirmasi/error masih terbuka
+        if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
             return;
         }
 
-        if (this.isProcessingScan) return;
+        // Reset flag supresi hanya jika kamera benar-benar berpindah ke QR yang berbeda
+        if (this.lastScannedText !== cleanText) {
+            this.lastScannedText = cleanText;
+            this.duplicateAlertShownFor = null;
+        }
+
+        // Cegah popup muncul berulang kali selama kamera masih mengarah ke QR yang sama
+        if (this.duplicateAlertShownFor === cleanText) {
+            return;
+        }
+
         this.isProcessingScan = true;
 
-        this.parseAndFillQR(decodedText, (success) => {
+        this.parseAndFillQR(cleanText, (success) => {
             if (success) {
                 this.playSuccessFeedback();
                 this.lockInputs(false);
@@ -887,12 +1071,9 @@ class PlatingCreate {
                     $("#checksheetForm").submit();
                 }, 800);
             } else {
-                // Reset flag jika scan tidak diproses lanjut
-                setTimeout(() => {
-                    this.isProcessingScan = false;
-                }, 1000);
+                this.isProcessingScan = false;
             }
-        });
+        }, true);
     }
 
     unlockAudio() {
@@ -950,225 +1131,604 @@ class PlatingCreate {
         }
     }
 
-    parseAndFillQR(decodedText, callback) {
+    rejectQrScan(cleanDecoded, isCameraScan, swalOptions, callback, audioKey = null) {
+        if (isCameraScan && cleanDecoded) {
+            this.duplicateAlertShownFor = cleanDecoded;
+        }
+
+        const finishReject = () => {
+            this.isProcessingScan = false;
+            if (callback) callback(false);
+        };
+
+        if (!swalOptions) {
+            finishReject();
+            return;
+        }
+
+        if (audioKey) {
+            window.playAppAudio(audioKey);
+        }
+
+        Swal.fire(swalOptions).then(finishReject);
+    }
+
+    parseAndFillQR(decodedText, callback, isCameraScan = false) {
         try {
-            const parts = decodedText.split("|");
-            if (parts.length >= 5) {
-                // 1. Cek lokal: Jika QR ini baru saja disimpan dalam sesi ini saat kamera belum berpindah
-                if (this.lastSavedQR === decodedText) {
-                    if (this.duplicateAlertShownFor !== decodedText) {
-                        this.duplicateAlertShownFor = decodedText;
-                        window.playAppAudio('duplicate_saved');
-                        Swal.fire({
+            const cleanDecoded = String(decodedText || "").trim();
+            const parsedQr = this.extractQrSegments(cleanDecoded);
+            if (!parsedQr || parsedQr.error) {
+                this.rejectQrScan(
+                    cleanDecoded,
+                    isCameraScan,
+                    {
+                        icon: "warning",
+                        title: "Format QR Salah",
+                        text: (parsedQr && parsedQr.error) ? parsedQr.error : ("Data QR tidak sesuai standar (" + cleanDecoded + ")"),
+                        confirmButtonText: "Mengerti",
+                    },
+                    callback,
+                    "format_error",
+                );
+                return;
+            }
+
+            if (this.lastSavedQR === cleanDecoded) {
+                const shouldShowDuplicate = !isCameraScan || this.duplicateAlertShownFor !== cleanDecoded;
+                this.rejectQrScan(
+                    cleanDecoded,
+                    isCameraScan,
+                    shouldShowDuplicate
+                        ? {
                             icon: "error",
                             title: "QR-Code Duplicate",
-                            html: `QR Code ini sudah pernah diinput (baru saja disimpan dalam sesi ini).<br><small class="text-muted">(${decodedText})</small>`,
+                            html: `QR Code ini sudah pernah diinput (baru saja disimpan dalam sesi ini).<br><small class="text-muted">(${escapeHtmlText(cleanDecoded)})</small>`,
                             confirmButtonText: "Mengerti, Scan QR Lain",
-                        }).then(() => {
-                            this.isProcessingScan = false;
-                        });
-                    } else {
-                        this.isProcessingScan = false;
-                    }
-                    if (callback) callback(false);
-                    return;
-                }
+                        }
+                        : null,
+                    callback,
+                    shouldShowDuplicate ? "duplicate_saved" : null,
+                );
+                return;
+            }
 
-                // 2. Validasi QR Duplikat via AJAX ke server
-                if (this.config.qrUniqueUrl) {
-                    $.get(
-                        this.config.qrUniqueUrl,
-                        { qrcode: decodedText },
-                        (res) => {
-                            if (res.success && !res.unique) {
-                                if (this.duplicateAlertShownFor !== decodedText) {
-                                    this.duplicateAlertShownFor = decodedText;
-                                    window.playAppAudio('duplicate_saved');
-                                    Swal.fire({
+            const matchResult = this.findMatchingItemOption(parsedQr);
+            const $matchedOption = matchResult ? matchResult.option : null;
+            if (!$matchedOption || !$matchedOption.val()) {
+                if (matchResult && matchResult.reason === "conflict") {
+                    this.rejectQrScan(
+                        cleanDecoded,
+                        isCameraScan,
+                        {
+                            icon: "error",
+                            title: "Konflik Label QR",
+                            text: matchResult.error,
+                            confirmButtonText: "Mengerti",
+                        },
+                        callback,
+                        "format_error",
+                    );
+                } else {
+                    this.rejectQrScan(
+                        cleanDecoded,
+                        isCameraScan,
+                        {
+                            icon: "warning",
+                            title: "Info",
+                            text: "Data item QR terbaca, tetapi tidak ditemukan di master item. Silahkan konfirmasi kepada admin untuk menambahkan data item QR.",
+                        },
+                        callback,
+                        "item_not_found",
+                    );
+                }
+                return;
+            }
+
+            const itemId = String($matchedOption.val());
+            const itemLabel = $matchedOption.attr("data-name") || $matchedOption.text().trim();
+            const resolveUrl = this.config.resolveQrLotUrl || this.config.qrUniqueUrl;
+
+            const proceedWithLotResolution = (openLots, availableLots) => {
+                this.resolveLotSelectionForQr(
+                    itemId,
+                    itemLabel,
+                    parsedQr.quantityNum,
+                    openLots,
+                    availableLots,
+                    (chosenLot) => {
+                        if (!chosenLot) {
+                            this.rejectQrScan(cleanDecoded, isCameraScan, null, callback);
+                            return;
+                        }
+                        this.selectedLotByItem[itemId] = chosenLot;
+                        const filled = this.applyMatchedQrToForm(cleanDecoded, parsedQr, $matchedOption, chosenLot);
+                        if (callback) callback(filled);
+                    },
+                );
+            };
+
+            if (resolveUrl) {
+                $.get(
+                    resolveUrl,
+                    {
+                        qrcode: cleanDecoded,
+                        item_id: itemId,
+                        plant: $('input[name="plant"]').val() || "karawang",
+                    },
+                    (res) => {
+                        if (res.success && !res.unique) {
+                            const shouldShowDuplicate = !isCameraScan || this.duplicateAlertShownFor !== cleanDecoded;
+                            this.rejectQrScan(
+                                cleanDecoded,
+                                isCameraScan,
+                                shouldShowDuplicate
+                                    ? {
                                         icon: "error",
                                         title: "QR-Code Duplicate",
                                         html: res.message,
                                         confirmButtonText: "Mengerti, Scan QR Lain",
-                                    }).then(() => {
-                                        this.isProcessingScan = false;
-                                    });
-                                } else {
-                                    this.isProcessingScan = false;
-                                }
-                                if (callback) callback(false);
-                            } else {
-                                const filled = this.processFillQR(decodedText, parts);
-                                if (callback) callback(filled);
-                            }
-                        },
-                    ).fail(() => {
-                        const filled = this.processFillQR(decodedText, parts);
-                        if (callback) callback(filled);
-                    });
-                } else {
-                    const filled = this.processFillQR(decodedText, parts);
-                    if (callback) callback(filled);
-                }
-            } else {
-                window.playAppAudio('format_error');
-                Swal.fire({
-                    icon: "warning",
-                    title: "Format QR Salah",
-                    text: "Data QR tidak sesuai standar (" + decodedText + ")",
-                    confirmButtonText: "Mengerti",
-                }).then(() => {
-                    this.isProcessingScan = false;
+                                    }
+                                    : null,
+                                callback,
+                                shouldShowDuplicate ? "duplicate_saved" : null,
+                            );
+                            return;
+                        }
+                        const openLots = Array.isArray(res.open_lots) ? res.open_lots : [];
+                        const availableLots = Array.isArray(res.available_lots) ? res.available_lots : openLots;
+                        proceedWithLotResolution(openLots, availableLots);
+                    },
+                ).fail((xhr) => {
+                    const serverMsg = xhr?.responseJSON?.message;
+                    if (serverMsg && xhr.status >= 400 && xhr.status < 500) {
+                        this.rejectQrScan(
+                            cleanDecoded,
+                            isCameraScan,
+                            {
+                                icon: "error",
+                                title: xhr.status === 422 ? "Validasi QR Ditolak" : "Format QR Salah",
+                                text: serverMsg,
+                                confirmButtonText: "Mengerti",
+                            },
+                            callback,
+                            "format_error",
+                        );
+                    } else {
+                        this.rejectQrScan(
+                            cleanDecoded,
+                            isCameraScan,
+                            {
+                                icon: "error",
+                                title: "Koneksi Gagal",
+                                text: "Gagal memeriksa status QR dan antrean lot di server. Silakan scan ulang.",
+                            },
+                            callback,
+                        );
+                    }
                 });
-                if (callback) callback(false);
+            } else {
+                proceedWithLotResolution([], []);
             }
         } catch (e) {
             console.error("Parse QR Error:", e);
-            Swal.fire({
-                icon: "error",
-                title: "Error",
-                text: "Gagal memproses data QR: " + e.message,
-            }).then(() => {
-                this.isProcessingScan = false;
-            });
-            if (callback) callback(false);
+            this.rejectQrScan(
+                String(decodedText || "").trim(),
+                isCameraScan,
+                {
+                    icon: "error",
+                    title: "Error",
+                    text: "Gagal memproses data QR: " + e.message,
+                },
+                callback,
+            );
         }
     }
 
-    processFillQR(decodedText, parts) {
-        try {
-            let partCode = '';
-            let supplierId = '';
-            let quantity = '';
-            let uniqueCode = '';
-            let sapCode = '';
-            let lotCabut = '';
+    extractQrSegments(decodedText) {
+        const raw = String(decodedText || "").trim();
+        if (!raw || !raw.includes("|")) {
+            return { error: "Format QR tidak valid. Harus berformat: part|supplier|qty|unique_id|sap" };
+        }
 
-            if (parts.length >= 5) {
-                partCode = parts[0].trim();
-                supplierId = parts[1].trim();
-                quantity = parts[2].trim();
-                uniqueCode = parts[3].trim();
-                sapCode = parts[4].trim();
-            } else if (parts.length === 3) {
-                partCode = parts[0].trim();
-                quantity = parts[1].trim();
-                sapCode = parts[2].trim();
-            } else {
-                partCode = parts[0].trim();
-                sapCode = partCode;
-            }
+        const parts = raw.split("|").map((p) => p.trim());
+        const count = parts.length;
+        let partCode = "";
+        let supplierId = "";
+        let quantity = "";
+        let uniqueCode = "";
+        let sapCode = "";
+        let isCbt = false;
 
-            // Jangan ubah isScannedInput/qrcodeInput sebelum item benar-benar ditemukan di master
-            // Melakukan pemindaian lokal di dropdown yang tersedia
-            let localFound = false;
-            let normalize = (str) =>
-                (str || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-            let targetPart = normalize(partCode);
-            let targetSap = normalize(sapCode);
-            const $select = $("#itemSelect");
+        if (count === 6 && parts[5].startsWith("CBT-")) {
+            partCode = parts[0];
+            supplierId = parts[1];
+            quantity = parts[4];
+            uniqueCode = parts[3] ? `${parts[3]}|${parts[5]}` : "";
+            sapCode = partCode;
+            isCbt = true;
+        } else if (count === 5) {
+            partCode = parts[0];
+            supplierId = parts[1];
+            quantity = parts[2];
+            uniqueCode = parts[3];
+            sapCode = parts[4];
+        } else {
+            return {
+                error: `Format QR tidak valid: harus tepat 5 segmen (Part|Supplier|Qty|UniqueID|SAP), terdeteksi ${count} segmen.`,
+            };
+        }
 
-            $select.find('option[value!=""]').each(function () {
-                if (localFound) return;
+        if (!partCode || !supplierId || !uniqueCode || !sapCode) {
+            return {
+                error: "Format QR tidak lengkap: Segmen Part, Supplier, Unique ID (Segmen 4), dan Kode SAP wajib terisi.",
+            };
+        }
 
-                let name = normalize(
-                    $(this).attr("data-name") || $(this).data("name"),
-                );
-                let pNum = normalize(
-                    $(this).attr("data-part-number") ||
-                    $(this).data("part-number"),
-                );
-                let sCode = normalize(
-                    $(this).attr("data-sap-code") || $(this).data("sap-code"),
-                );
+        if (!/^\d+$/.test(quantity) || parseInt(quantity, 10) <= 0) {
+            return {
+                error: `Qty QR pada segmen jumlah ("${quantity || "-"}") tidak valid. Wajib berupa angka bulat lebih dari 0.`,
+            };
+        }
 
-                if (
-                    (targetPart && name.includes(targetPart)) ||
-                    (targetPart && pNum === targetPart) ||
-                    (targetSap && sCode === targetSap)
-                ) {
-                    $select.val($(this).val());
-                    localFound = true;
+        return {
+            isCbt,
+            partCode,
+            supplierId,
+            quantity,
+            quantityNum: parseInt(quantity, 10),
+            uniqueCode,
+            sapCode,
+        };
+    }
+
+    findMatchingItemOption(parsedQr) {
+        const normalize = (str) => (str || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+        const targetPart = normalize(parsedQr.partCode);
+        const targetSap = normalize(parsedQr.sapCode);
+        const $options = $("#itemSelect").find('option[value!=""]');
+
+        if (parsedQr.isCbt) {
+            let $cbtMatch = null;
+            $options.each(function () {
+                if ($cbtMatch) return;
+                const $opt = $(this);
+                const sCode = normalize($opt.attr("data-sap-code") || $opt.data("sap-code"));
+                const pNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
+                const name = normalize($opt.attr("data-name") || $opt.data("name"));
+                if ((targetSap && sCode === targetSap) || (targetPart && (pNum === targetPart || name === targetPart))) {
+                    $cbtMatch = $opt;
                 }
             });
+            return $cbtMatch
+                ? { option: $cbtMatch }
+                : { option: null, reason: "not_found" };
+        }
 
-            if (localFound && $select.val()) {
-                $("#qrcodeInput").val(decodedText);
-                $("#sapCodeInput").val(sapCode);
-                $("#partCodeInput").val(partCode);
-                $("#supplierIdInput").val(supplierId);
-                $("#quantityInput").val(quantity);
-                $("#uniqueCodeInput").val(uniqueCode);
-                $("#sapCodeInputHidden").val(sapCode);
-                $("#isScannedInput").val("1");
-                document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
-
-                // Auto-fill no_lot, plating_date, plating_shift if lotCabut is available
-                if (lotCabut) {
-                    $("#noLotInput").val(lotCabut);
-
-                    if (lotCabut.includes("-")) {
-                        const lotParts = lotCabut.split("-");
-                        if (lotParts.length === 3) {
-                            const dateStr = lotParts[0]; // e.g. 04062026
-                            if (dateStr.length === 8) {
-                                const day = dateStr.substring(0, 2);
-                                const month = dateStr.substring(2, 4);
-                                const year = dateStr.substring(4, 8);
-                                const formattedDate = `${year}-${month}-${day}`;
-                                $("#platingDateInput").val(formattedDate);
-                            }
-                            const shiftStr = lotParts[2]; // e.g. 1
-                            if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
-                                $("#platingShiftInput").val(shiftStr);
-                            }
-                        }
-                    } else if (lotCabut.length >= 9) {
-                        const dateStr = lotCabut.substring(0, 8);
-                        const shiftStr = lotCabut.substring(lotCabut.length - 1);
-                        if (/^\d{8}$/.test(dateStr)) {
-                            const day = dateStr.substring(0, 2);
-                            const month = dateStr.substring(2, 4);
-                            const year = dateStr.substring(4, 8);
-                            const formattedDate = `${year}-${month}-${day}`;
-                            $("#platingDateInput").val(formattedDate);
-                        }
-                        if (shiftStr === "1" || shiftStr === "2" || shiftStr === "3") {
-                            $("#platingShiftInput").val(shiftStr);
-                        }
-                    }
+        // 1. Prioritas mutlak: exact match berdasarkan Kode SAP (Segmen 5)
+        let $sapMatch = null;
+        if (targetSap) {
+            $options.each(function () {
+                if ($sapMatch) return;
+                const $opt = $(this);
+                const sCode = normalize($opt.attr("data-sap-code") || $opt.data("sap-code"));
+                if (sCode === targetSap) {
+                    $sapMatch = $opt;
                 }
-
-                $select.trigger("change");
-                $select[0].dispatchEvent(
-                    new Event("change", { bubbles: true }),
-                );
-
-                if (quantity) {
-                    $('input[name="total_qty"]').val(quantity).trigger("input");
-                }
-
-                Swal.fire({
-                    icon: "success",
-                    title: "QR Berhasil Discan",
-                    text: "Item otomatis terpilih.",
-                    timer: 1500,
-                    showConfirmButton: false,
-                });
-                return true;
-            } else {
-                window.playAppAudio('item_not_found');
-                Swal.fire(
-                    "Info",
-                    "Data item QR terbaca, tetapi tidak ditemukan di master item. Silahkan konfirmasi kepada admin untuk menambahkan data item QR.",
-                    "warning",
-                );
-                return false;
+            });
+            if (!$sapMatch) {
+                return { option: null, reason: "not_found" };
             }
+        } else {
+            // Fallback bila SAP kosong: hanya exact Part Number atau exact Name (bebas substring collision)
+            let $exactPart = null;
+            let $exactName = null;
+            $options.each(function () {
+                const $opt = $(this);
+                const pNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
+                const name = normalize($opt.attr("data-name") || $opt.data("name"));
+                if (!$exactPart && targetPart && pNum === targetPart) $exactPart = $opt;
+                if (!$exactName && targetPart && name === targetPart) $exactName = $opt;
+            });
+            const $picked = $exactPart || $exactName;
+            return $picked ? { option: $picked } : { option: null, reason: "not_found" };
+        }
+
+        // 2. Validasi silang (Skema 2): bila Part Code bukan milik item SAP ini dan justru tepat milik Part Number item Plating lain -> blokir!
+        if (targetPart) {
+            const sapVal = String($sapMatch.val());
+            const sapPNum = normalize($sapMatch.attr("data-part-number") || $sapMatch.data("part-number"));
+            const sapName = normalize($sapMatch.attr("data-name") || $sapMatch.data("name"));
+
+            if (targetPart !== sapPNum && targetPart !== sapName) {
+                let $conflictOpt = null;
+                $options.each(function () {
+                    if ($conflictOpt) return;
+                    const $opt = $(this);
+                    if (String($opt.val()) === sapVal) return;
+                    const otherPNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
+                    if (otherPNum && otherPNum === targetPart) {
+                        $conflictOpt = $opt;
+                    }
+                });
+
+                if ($conflictOpt) {
+                    const conflictLabel = ($conflictOpt.attr("data-name") || $conflictOpt.text().trim()) +
+                        ($conflictOpt.attr("data-part-number") ? ` (${$conflictOpt.attr("data-part-number")})` : "");
+                    const sapLabel = ($sapMatch.attr("data-name") || $sapMatch.text().trim()) +
+                        ($sapMatch.attr("data-part-number") ? ` (${$sapMatch.attr("data-part-number")})` : "");
+                    return {
+                        option: null,
+                        reason: "conflict",
+                        error: `Kode Part (${parsedQr.partCode}) milik "${conflictLabel}", sedangkan Kode SAP (${parsedQr.sapCode}) milik "${sapLabel}". Scan dibatalkan.`,
+                    };
+                }
+            }
+        }
+
+        return { option: $sapMatch };
+    }
+
+    applyMatchedQrToForm(decodedText, parsedQr, $matchedOption, chosenLot) {
+        try {
+            const $select = $("#itemSelect");
+            $select.val($matchedOption.val());
+
+            $("#qrcodeInput").val(decodedText);
+            $("#sapCodeInput").val(parsedQr.sapCode);
+            $("#partCodeInput").val(parsedQr.partCode);
+            $("#supplierIdInput").val(parsedQr.supplierId);
+            $("#quantityInput").val(parsedQr.quantity);
+            $("#uniqueCodeInput").val(parsedQr.uniqueCode);
+            $("#sapCodeInputHidden").val(parsedQr.sapCode);
+            $("#qrPlatingDateInput").val(chosenLot.plating_date || "");
+            $("#qrPlatingShiftInput").val(chosenLot.plating_shift || "");
+            $("#qrNoLotInput").val(chosenLot.no_lot || "");
+            $("#isScannedInput").val("1");
+            document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: true } }));
+
+            $select.trigger("change");
+            $select[0].dispatchEvent(new Event("change", { bubbles: true }));
+
+            if (parsedQr.quantity) {
+                $('input[name="total_qty"]').val(parsedQr.quantity).trigger("input");
+            }
+
+            return true;
         } catch (e) {
             console.error("Fill QR Error:", e);
             Swal.fire("Error", "Gagal mengisi data QR: " + e.message, "error");
             return false;
         }
+    }
+
+    resolveLotSelectionForQr(itemId, itemLabel, boxQty, openLots, availableLots, done) {
+        const cached = this.selectedLotByItem[itemId] || null;
+        const openByKey = {};
+        openLots.forEach((l) => {
+            openByKey[this.lotTupleKey(l)] = l;
+        });
+
+        if (cached) {
+            const cKey = this.lotTupleKey(cached);
+            const fresh = openByKey[cKey] || null;
+            if (fresh) {
+                done({ ...fresh, has_manual_target: true });
+                return;
+            }
+            delete this.selectedLotByItem[itemId];
+        }
+
+        if (openLots.length === 1) {
+            done({ ...openLots[0], has_manual_target: true });
+            return;
+        }
+
+        this.promptLotSelectionTable(itemId, itemLabel, boxQty, availableLots, done);
+    }
+
+    promptLotSelectionTable(itemId, itemLabel, boxQty, availableLots, done) {
+        let handled = false;
+        const finish = (val) => {
+            if (handled) return;
+            handled = true;
+            done(val);
+        };
+
+        const currentLots = availableLots.map((lot) => ({ ...lot }));
+        const hasAnyLots = currentLots.length > 0;
+        const hasOpenLots = currentLots.some((l) => l.status === "open");
+
+        const renderStatusBadge = (status) => {
+            if (status === "open") return '<span class="badge badge-success">Terbuka</span>';
+            if (status === "closed") return '<span class="badge badge-dark">Ditutup</span>';
+            return '<span class="badge badge-secondary">Penuh</span>';
+        };
+
+        const buildSubtitle = (lots) => {
+            const openCnt = lots.filter((l) => l.status === "open").length;
+            const head = `<strong>${escapeHtmlText(itemLabel)}</strong> &bull; Packing: <strong>${Number(boxQty)} pcs</strong><br>`;
+            if (lots.length === 0) {
+                return `${head}<span class="text-danger">Belum ada data Checksheet Manual tersedia untuk part ini (24 jam terakhir). Wajib input Checksheet Manual terlebih dahulu.</span>`;
+            }
+            if (openCnt > 0) {
+                return `${head}<span class="text-muted">Pilih data Tanggal Produksi, Shift, dan No Lot yang tersedia (24 jam terakhir):</span>`;
+            }
+            return `${head}<span class="text-muted">Lot 24 jam terakhir sudah mencapai target / ditutup. Pilih lot tujuan di bawah untuk melanjutkan scan:</span>`;
+        };
+
+        const buildRowsHtml = (lots) => {
+            if (lots.length === 0) {
+                return `
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-3" style="border-bottom: none !important;">
+                            Tidak ada data Tanggal Produksi Plating, Shift, dan No Lot yang tersedia.
+                        </td>
+                    </tr>`;
+            }
+
+            return lots.map((lot, idx) => {
+                const target = Number(lot.target_qty || 0);
+                const verified = Number(lot.verified_qty || 0);
+                const diff = target - verified;
+                const diffLabel = diff >= 0 ? `Sisa ${diff} pcs` : `Lebih +${Math.abs(diff)} pcs`;
+                const qcName = lot.operator_name || lot.operator_initials || "-";
+                const qcMeta = `${lot.qc_date || "-"} • Shf ${lot.qc_shift || "-"} (${lot.created_at_time || "-"})`;
+                const closeBtnHtml = (lot.status === "open" && this.config.closeQrQueueUrl)
+                    ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 ml-1 btn-popup-close-queue" data-idx="${idx}" title="Tutup antrean lot ini">Tutup</button>`
+                    : "";
+                return `
+                    <tr data-lot-row="${escapeHtmlText(this.lotTupleKey(lot))}">
+                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">${escapeHtmlText(lot.display_plating_date)}</td>
+                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">Shift ${escapeHtmlText(lot.plating_shift)}</td>
+                        <td class="text-center font-weight-bold text-dark" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">${escapeHtmlText(lot.no_lot)}</td>
+                        <td class="text-left" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle; max-width: 170px; word-break: break-word;">
+                            <div class="font-weight-bold text-dark" style="line-height: 1.2;">${escapeHtmlText(qcName)}</div>
+                            <div class="text-muted" style="font-size: 0.68rem;">${escapeHtmlText(qcMeta)}</div>
+                        </td>
+                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">
+                            <strong>${verified}/${target}</strong> pcs
+                            <div class="text-muted" style="font-size: 0.68rem;">${diffLabel}</div>
+                        </td>
+                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">${renderStatusBadge(lot.status)}</td>
+                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">
+                            <div class="d-inline-flex align-items-center justify-content-center">
+                                <button type="button" class="btn btn-primary btn-sm py-0 px-2 btn-select-qr-lot" data-idx="${idx}">Pilih</button>${closeBtnHtml}
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join("");
+        };
+
+        const tableHtml = `
+            <div style="width: 100%; overflow-x: hidden;">
+                <div id="swalLotSubtitle" class="text-left small mb-2">${buildSubtitle(currentLots)}</div>
+                <div style="width: 100%; max-height: 290px; overflow-y: auto; overflow-x: hidden; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <table class="table table-hover mb-0" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.76rem; color: #334155;">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Tgl Produksi</th>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Shift</th>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">No Lot</th>
+                                <th class="text-left" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Input QC</th>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Scan / Target</th>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Status</th>
+                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="swalLotTableBody">${buildRowsHtml(currentLots)}</tbody>
+                    </table>
+                </div>
+            </div>`;
+
+        Swal.fire({
+            icon: !hasAnyLots ? "warning" : (hasOpenLots ? "question" : "info"),
+            title: hasAnyLots ? "Pilih No Lot Verifikasi QR" : "Lot Checksheet Manual Tidak Tersedia",
+            html: tableHtml,
+            showConfirmButton: !hasAnyLots,
+            confirmButtonText: "Mengerti",
+            showCancelButton: hasAnyLots,
+            cancelButtonText: "Batal",
+            width: 780,
+            didOpen: () => {
+                $(document).off("focusin.bs.modal");
+                $(".swal2-html-container").css({ "overflow-x": "hidden", paddingLeft: "4px", paddingRight: "4px" });
+
+                const $tbody = $("#swalLotTableBody");
+
+                $tbody.on("click", ".btn-select-qr-lot", (e) => {
+                    const idx = parseInt($(e.currentTarget).attr("data-idx"), 10);
+                    const picked = currentLots[idx];
+                    if (!picked) return;
+                    handled = true;
+                    this.confirmSelectedLotFromTable(itemId, itemLabel, boxQty, picked, currentLots, done);
+                });
+
+                $tbody.on("click", ".btn-popup-close-queue", (e) => {
+                    const idx = parseInt($(e.currentTarget).attr("data-idx"), 10);
+                    const targetLot = currentLots[idx];
+                    if (!targetLot || !this.config.closeQrQueueUrl) return;
+                    const $btn = $(e.currentTarget);
+                    $btn.prop("disabled", true).text("...");
+
+                    $.post(this.config.closeQrQueueUrl, {
+                        _token: this.config.csrfToken,
+                        item_id: itemId,
+                        plating_date: targetLot.plating_date,
+                        plating_shift: targetLot.plating_shift,
+                        no_lot: targetLot.no_lot,
+                    })
+                    .done(() => {
+                        targetLot.status = "closed";
+                        targetLot.is_closed = true;
+                        $("#swalLotSubtitle").html(buildSubtitle(currentLots));
+                        $tbody.html(buildRowsHtml(currentLots));
+                    })
+                    .fail(() => {
+                        $btn.prop("disabled", false).text("Tutup");
+                    });
+                });
+            },
+        }).then(() => {
+            finish(null);
+        });
+    }
+
+    confirmSelectedLotFromTable(itemId, itemLabel, boxQty, picked, currentLots, done) {
+        const statusText = picked.status === "open"
+            ? "Terbuka"
+            : (picked.status === "closed" ? "Ditutup" : "Penuh");
+        const statusBadgeCls = picked.status === "open"
+            ? "success"
+            : (picked.status === "closed" ? "dark" : "secondary");
+        const qcName = picked.operator_name || picked.operator_initials || "-";
+
+        const rows = [
+            ["Part / Packing", `<strong>${escapeHtmlText(itemLabel)}</strong> &bull; <strong>${Number(boxQty)} pcs</strong>`],
+            ["Lot Dipilih", `<strong class="text-dark">Lot ${escapeHtmlText(picked.no_lot)}</strong> (${escapeHtmlText(picked.display_plating_date)} &bull; Shift ${escapeHtmlText(picked.plating_shift)})`],
+            ["Input QC", `<strong>${escapeHtmlText(qcName)}</strong> (${escapeHtmlText(picked.qc_date || "-")} &bull; Shf ${escapeHtmlText(picked.qc_shift || "-")} &bull; ${escapeHtmlText(picked.created_at_time || "-")})`],
+            ["Scan / Target", `<strong>${Number(picked.verified_qty || 0)}/${Number(picked.target_qty || 0)} pcs</strong> <span class="badge badge-${statusBadgeCls} ml-1">${statusText}</span>`],
+        ];
+
+        const thStyle = "width: 30%; background-color: #f8fafc; color: #475569; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; vertical-align: middle;";
+        const tdStyle = "color: #334155; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle;";
+        const rowsHtml = rows.map((r, i) => {
+            const isLast = i === rows.length - 1;
+            const bStyle = isLast ? " border-bottom: none;" : "";
+            return `<tr><th style="${thStyle}${bStyle}">${r[0]}</th><td style="${tdStyle}${bStyle}">${r[1]}</td></tr>`;
+        }).join("");
+
+        const html = `
+            <div style="width: 100%; overflow-x: hidden;">
+                <div style="width: 100%; overflow-x: hidden; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <table class="table table-sm mb-0 text-left" style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.78rem;">
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-2">Pastikan label fisik pada box sesuai dengan identitas <strong>Lot ${escapeHtmlText(picked.no_lot)}</strong> sebelum mengunci pilihan lot untuk scan beruntun.</div>
+            </div>`;
+
+        Swal.fire({
+            icon: picked.status === "open" ? "question" : "warning",
+            title: "Konfirmasi Pilihan No Lot",
+            html,
+            showCancelButton: true,
+            confirmButtonText: `Ya, Gunakan Lot ${escapeHtmlText(picked.no_lot)}`,
+            cancelButtonText: "Kembali ke Tabel",
+            confirmButtonColor: "#4e73df",
+            width: 560,
+            didOpen: () => {
+                $(document).off("focusin.bs.modal");
+                $(".swal2-html-container").css({ "overflow-x": "hidden", paddingLeft: "4px", paddingRight: "4px" });
+            },
+        }).then((result) => {
+            if (result.isConfirmed) {
+                done({ ...picked, has_manual_target: true });
+            } else if (result.dismiss === Swal.DismissReason.cancel) {
+                this.promptLotSelectionTable(itemId, itemLabel, boxQty, currentLots, done);
+            } else {
+                done(null);
+            }
+        });
     }
 
     initItemSelection() {
@@ -1777,6 +2337,14 @@ class PlatingCreate {
         }
     }
 
+    releaseScanLock(suppressCameraQr = false) {
+        this.isProcessingScan = false;
+        if (suppressCameraQr && $("#qrScannerModal").is(":visible") && this.lastScannedText) {
+            this.duplicateAlertShownFor = this.lastScannedText;
+        }
+        $("#sapCodeInput").prop("disabled", false).css("background", "");
+    }
+
     initFormSubmit() {
         const _this = this;
         $(document).on("submit", "#checksheetForm", (e) => {
@@ -1793,6 +2361,7 @@ class PlatingCreate {
 
             // 1. Validasi: Item harus dipilih
             if (!itemId) {
+                _this.releaseScanLock();
                 Swal.fire({
                     icon: "warning",
                     title: "Item Belum Dipilih",
@@ -1815,6 +2384,7 @@ class PlatingCreate {
                 const injInitials = $("#injectionInitialsInput").val();
 
                 if (!injDate || !injShift || !injInitials) {
+                    _this.releaseScanLock();
                     Swal.fire({
                         icon: "warning",
                         title: "Lot ID Belum Lengkap",
@@ -1837,6 +2407,7 @@ class PlatingCreate {
                 const noLot = ($("#noLotInput").val() || "").trim();
 
                 if (!platingDate || !platingShift || !noLot) {
+                    _this.releaseScanLock();
                     Swal.fire({
                         icon: "warning",
                         title: (!platingDate || !platingShift) ? "Data Plating Belum Lengkap" : "No Lot Wajib Diisi",
@@ -1856,6 +2427,7 @@ class PlatingCreate {
                 }
 
                 if (!/^\d+$/.test(noLot)) {
+                    _this.releaseScanLock();
                     Swal.fire({
                         icon: "warning",
                         title: "No Lot Harus Angka",
@@ -1871,6 +2443,7 @@ class PlatingCreate {
 
             // 2. Validasi: Meja harus dipilih
             if (!line) {
+                _this.releaseScanLock(true);
                 Swal.fire({
                     icon: "warning",
                     title: "Meja Belum Dipilih",
@@ -1882,6 +2455,7 @@ class PlatingCreate {
 
             // 3. Validasi: Total Qty
             if (!totalQty || totalQty <= 0) {
+                _this.releaseScanLock(true);
                 Swal.fire({
                     icon: "warning",
                     title: "Total Qty Belum Diisi",
@@ -1893,6 +2467,7 @@ class PlatingCreate {
 
             // 4. Validasi: Inisial QC
             if (!operatorInitials) {
+                _this.releaseScanLock(true);
                 Swal.fire({
                     icon: "warning",
                     title: "Inisial QC Wajib Diisi",
@@ -1905,11 +2480,13 @@ class PlatingCreate {
             // 4. Validasi: Pilihan Defect (NG)
             const ngCount = parseInt($('input[name="total_ng"]').val()) || 0;
             if (_this.defectPicker && !_this.defectPicker.validateBeforeSubmit(judgment, ngCount)) {
+                _this.releaseScanLock(true);
                 return false;
             }
 
             // 5. Validasi: NG harus pilih Next Proses
             if (judgment === "NG" && !nextProses) {
+                _this.releaseScanLock(true);
                 Swal.fire({
                     icon: "warning",
                     title: "Next Proses Wajib Dipilih",
@@ -1940,27 +2517,50 @@ class PlatingCreate {
                     saveBtn.prop("disabled", false).html(originalHtml);
                     if (res.success) {
                         const isModalOpen = $("#qrScannerModal").is(":visible");
-                        const savedQR = $("#qrcodeInput").val();
-                        if (isModalOpen) {
+                        const savedQR = ($("#qrcodeInput").val() || "").trim();
+                        const savedItemId = String($("#itemSelect").val() || "");
+                        const lp = res.lot_progress || null;
+
+                        if (savedQR && savedItemId && lp) {
+                            if (lp.has_manual_target && lp.verified_qty >= lp.target_qty) {
+                                delete this.selectedLotByItem[savedItemId];
+                            } else {
+                                this.selectedLotByItem[savedItemId] = { ...lp };
+                            }
+                        }
+
+                        const lotToastSuffix = lp
+                            ? ` • Lot ${lp.no_lot} (${lp.verified_qty}${lp.has_manual_target ? "/" + lp.target_qty : ""} pcs)`
+                            : "";
+
+                        if (isModalOpen || savedQR) {
                             Swal.fire({
                                 icon: "success",
                                 title: "Data Berhasil Disimpan",
-                                text: "Silahkan scan QR berikutnya...",
+                                text: "Silahkan scan QR berikutnya..." + lotToastSuffix,
                                 toast: true,
                                 position: "top-end",
                                 showConfirmButton: false,
                                 timer: 2000
                             });
-                            _this.resetState();
-                            _this.setScanMode(true);
+                            _this.resetState(true);
+                            if (savedItemId) {
+                                _this.renderActiveLotHint(savedItemId);
+                            }
 
-                            // Simpan QR yang baru disimpan agar jika kamera belum berpindah, langsung terdeteksi duplikat
                             _this.lastSavedQR = savedQR;
+                            if (isModalOpen && savedQR) {
+                                _this.duplicateAlertShownFor = savedQR;
+                            }
 
                             setTimeout(() => {
-                                _this.isProcessingScan = false;
-                            }, 1000);
+                                _this.releaseScanLock();
+                                if (!isModalOpen) {
+                                    $("#sapCodeInput").focus();
+                                }
+                            }, 250);
                         } else {
+                            _this.releaseScanLock();
                             Swal.fire({
                                 icon: "success",
                                 title: "Berhasil",
@@ -1973,10 +2573,12 @@ class PlatingCreate {
                                 else _this.resetState();
                             });
                         }
+                    } else {
+                        _this.releaseScanLock(true);
                     }
                 },
                 error: (xhr) => {
-                    _this.isProcessingScan = false;
+                    _this.releaseScanLock(true);
                     Swal.fire({
                         icon: "error",
                         title: "Error",
@@ -1990,7 +2592,7 @@ class PlatingCreate {
         });
     }
 
-    resetState() {
+    resetState(keepScannerUnlocked = false) {
         if (this.timer.interval) clearInterval(this.timer.interval);
         this.timer = { running: false, seconds: 0, interval: null };
         $("#timerDisplay").text("00:00:00");
@@ -2001,7 +2603,8 @@ class PlatingCreate {
             .html('<i class="fas fa-play"></i> Start');
 
         const isModalOpen = $("#qrScannerModal").is(":visible");
-        if (!isModalOpen) {
+        const stayUnlocked = Boolean(keepScannerUnlocked || isModalOpen);
+        if (!stayUnlocked) {
             this.lockInputs(true);
         } else {
             this.lockInputs(false);
@@ -2042,14 +2645,17 @@ class PlatingCreate {
 
         // Reset QR fields
         $(
-            "#qrcodeInput, #partCodeInput, #supplierIdInput, #quantityInput, #uniqueCodeInput, #sapCodeInputHidden",
+            "#qrcodeInput, #partCodeInput, #supplierIdInput, #quantityInput, #uniqueCodeInput, #sapCodeInputHidden, #qrPlatingDateInput, #qrPlatingShiftInput, #qrNoLotInput",
         ).val("");
         $("#sapCodeInput").removeClass("is-valid is-invalid").val("");
+        $("#qrActiveLotHint").addClass("d-none").empty();
         $("#isScannedInput").val("0");
         document.dispatchEvent(new CustomEvent('plating:scanModeChanged', { detail: { isScanned: false } }));
 
-        if (!isModalOpen) {
+        if (!stayUnlocked) {
             this.setScanMode(false);
+        } else {
+            this.setScanMode(true);
         }
     }
 
@@ -2070,12 +2676,17 @@ class PlatingCreate {
         let buffer = "";
         let lastTime = Date.now();
         let scanTimeout;
+        let sapInputTimeout;
 
         const processScan = (raw) => {
+            if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
+                buffer = "";
+                return;
+            }
             raw = (raw || "").trim();
             console.log("Hardware Scan Triggered (Plating):", raw);
 
-            // Aktifkan lock agar submit form diblokir sementara
+            // Aktifkan lock agar submit form & scan ganda diblokir sementara
             this.isProcessingScan = true;
             clearTimeout(this.scanLockTimeout);
 
@@ -2096,71 +2707,77 @@ class PlatingCreate {
                 return;
             }
 
-            // Kunci input agar tidak bisa scan kedua sebelum data diproses
+            // Kunci input agar tidak bisa scan kedua sebelum penyimpanan selesai
             $("#sapCodeInput").val("").prop("disabled", true).css("background", "#f1f5f9");
 
-            // Panggil parseAndFillQR
             this.parseAndFillQR(raw, (success) => {
                 if (success) {
                     this.playSuccessFeedback();
                     this.lockInputs(false);
-                    // Aktifkan mode scan: sembunyikan kolom Injection & Plating
                     this.setScanMode(true);
                     setTimeout(() => {
                         $("#checksheetForm").submit();
-                    }, 1200);
+                    }, 600);
+                } else {
+                    setTimeout(() => {
+                        this.releaseScanLock();
+                    }, 250);
                 }
-                // Biarkan input bisa di-scan lagi setelah 1.5 detik
-                setTimeout(() => {
-                    $("#sapCodeInput").prop("disabled", false).css("background", "");
-                    this.isProcessingScan = false;
-                }, 1500);
-            });
+            }, false);
             buffer = "";
         };
 
-        // Capturing Listener to prevent Enter key on sapCodeInput from submitting form
+        // Cegah tombol Enter pada sapCodeInput melakukan native form submit
         window.addEventListener("keydown", (e) => {
-            if ((e.key === "Enter" || e.keyCode === 13) && document.activeElement && document.activeElement.id === 'sapCodeInput') {
-                console.log("Enter key captured and blocked (PDA Mode)");
+            if ((e.key === "Enter" || e.keyCode === 13) && document.activeElement && document.activeElement.id === "sapCodeInput") {
                 e.preventDefault();
-                e.stopImmediatePropagation();
             }
         }, true);
 
-        // Catch the Enter key sent by PDA at the end of the scan
+        // Tangkap tombol Enter yang dikirim PDA pada akhir scan
         $("#sapCodeInput").on("keydown", function (e) {
             if (e.key === "Enter" || e.keyCode === 13) {
                 e.preventDefault();
                 e.stopPropagation();
 
+                clearTimeout(sapInputTimeout);
                 const val = ($(this).val() || "").trim();
                 if (val.length > 10 && val.includes("|") && val.split("|").length >= 5) {
-                    $(this).val(""); // Clear field
+                    $(this).val("");
                     processScan(val);
                 }
                 return false;
             }
         });
 
-        // Fallback for PDA scanners that only send input events without Enter
-        let sapInputTimeout;
+        // Fallback untuk PDA/paste tanpa Enter
         $("#sapCodeInput").on("input", function () {
             const val = ($(this).val() || "").trim();
             if (val.length > 10 && val.includes("|") && val.split("|").length >= 5) {
                 clearTimeout(sapInputTimeout);
                 sapInputTimeout = setTimeout(() => {
                     const finalVal = ($(this).val() || "").trim();
-                    if (finalVal && finalVal === val) { // Ensure typing has stopped
+                    if (finalVal && finalVal === val) {
                         $(this).val("");
                         processScan(finalVal);
                     }
-                }, 80); // Wait 80ms to ensure the full QR is typed
+                }, 80);
             }
         });
 
-        // Global keydown buffer (PC wired/wireless scanners)
+        // Global keydown buffer (scanner PC ketika fokus tidak di #sapCodeInput)
         window.addEventListener("keydown", (e) => {
+            if (e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+            if (document.activeElement && document.activeElement.id === "sapCodeInput") {
+                return;
+            }
+            if (this.isProcessingScan || (typeof Swal !== "undefined" && Swal.isVisible())) {
+                buffer = "";
+                return;
+            }
+
             const currentTime = Date.now();
             const isTerminator = e.key === "Enter" || e.keyCode === 13 ||
                 e.key === "Tab" || e.keyCode === 9;

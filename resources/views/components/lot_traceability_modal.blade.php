@@ -123,6 +123,18 @@
                         </div>
                     </div>
 
+                    {{-- Panel Verifikasi QR Code --}}
+                    <div class="col-12 mb-3">
+                        <div class="bg-white border rounded d-flex flex-column">
+                            <div class="bg-white border-bottom py-2 px-3">
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Verifikasi QR Code</span>
+                            </div>
+                            <div class="p-3" id="traceQrVerificationList">
+                                <div class="text-muted small text-center py-3">Belum ada data Verifikasi QR Code untuk lot ini.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Panel Hulu: Sumber Balance Part (Upstream Balance) --}}
                     <div class="col-lg-6 mb-3 d-none" id="traceUpstreamBalanceCol">
                         <div class="bg-white border rounded h-100 d-flex flex-column">

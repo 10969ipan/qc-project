@@ -291,19 +291,19 @@
                 <!-- 3. Field: Unified Date / Shift / Lot No (QC / Plating / Injection) -->
                 <div class="d-flex flex-column align-items-start">
                     <label class="mb-1 small font-weight-bold text-gray-700" style="font-size: 0.68rem;">
-                        {{ request('view_mode') !== 'verifikasi' ? 'Date / Shift / Lot No' : 'Date & Shift' }}
+                        Date / Shift / Lot No
                     </label>
                     <div class="d-flex align-items-center rounded bg-white overflow-hidden" style="border: 1px solid #cbd5e1; height: 26px;">
-                        @if(request('view_mode') !== 'verifikasi')
-                            <select name="date_type" id="filterDateType" class="border-0 font-weight-bold text-dark"
-                                style="width: 82px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
-                                title="Filter by QC, Plating, or Injection Date & Shift">
-                                <option value="qc" {{ !in_array(request('date_type'), ['plating', 'injection'], true) ? 'selected' : '' }}>QC</option>
-                                <option value="plating" {{ request('date_type') === 'plating' ? 'selected' : '' }}>Plating</option>
+                        <select name="date_type" id="filterDateType" class="border-0 font-weight-bold text-dark"
+                            style="width: 82px; font-size: 0.68rem; height: 24px; padding: 0 4px; background-color: #f8fafc; outline: none; cursor: pointer;"
+                            title="Filter by QC, Plating, or Injection Date & Shift">
+                            <option value="qc" {{ !in_array(request('date_type'), ['plating', 'injection'], true) ? 'selected' : '' }}>QC</option>
+                            <option value="plating" {{ request('date_type') === 'plating' ? 'selected' : '' }}>Plating</option>
+                            @if(request('view_mode') !== 'verifikasi')
                                 <option value="injection" {{ request('date_type') === 'injection' ? 'selected' : '' }}>Injection</option>
-                            </select>
-                            <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
-                        @endif
+                            @endif
+                        </select>
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
                         <input type="date" name="start_date" id="start_date" class="form-control form-control-sm border-0 shadow-none"
                             style="width: 118px; font-size: 0.68rem; height: 24px; padding: 0 4px;" value="{{ request('start_date') }}" title="Start Date">
                         <span class="px-1 text-gray-500 font-weight-bold" style="font-size: 0.68rem;">to</span>
@@ -317,12 +317,10 @@
                             <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
                             <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
                         </select>
-                        @if(request('view_mode') !== 'verifikasi')
-                            <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
-                            <input type="text" name="no_lot" id="filterPlatingNoLot" class="form-control form-control-sm border-0 shadow-none text-center text-dark"
-                                style="width: 68px; font-size: 0.68rem; height: 24px; padding: 0 6px;" value="{{ request('no_lot') }}"
-                                placeholder="Lot No" inputmode="numeric" autocomplete="off" title="Plating Lot No">
-                        @endif
+                        <span style="width: 1px; height: 16px; background: #cbd5e1; flex-shrink: 0;"></span>
+                        <input type="text" name="no_lot" id="filterPlatingNoLot" class="form-control form-control-sm border-0 shadow-none text-center text-dark"
+                            style="width: 68px; font-size: 0.68rem; height: 24px; padding: 0 6px;" value="{{ request('no_lot') }}"
+                            placeholder="Lot No" inputmode="numeric" autocomplete="off" title="Plating Lot No">
                     </div>
                 </div>
 
@@ -466,6 +464,7 @@
                             <th rowspan="2" class="align-middle" style="width: 50px;">No</th>
                             @if(request('view_mode') === 'verifikasi')
                                 <th rowspan="2" class="align-middle">QR-Code</th>
+                                <th rowspan="2" class="bg-light align-middle">Plating<br>(Date / Shift / Lot No)</th>
                                 <th rowspan="2" class="bg-light align-middle">Checked<br>(Date / Shift / Initials)</th>
                                 <th rowspan="2" class="align-middle">Check Time<br>(Start - Finish / Cycle Time)</th>
                             @else
@@ -557,6 +556,28 @@
                                         </button>
                                         @else
                                         <span class="badge badge-light text-muted small"><i class="fas fa-lock mr-1"></i> No Access</span>
+                                        @endif
+                                    </td>
+                                    <td class="align-middle text-nowrap">
+                                        @php
+                                            $qrHasLot = $checksheet->plating_date && filled($checksheet->plating_shift) && filled($checksheet->no_lot);
+                                            $qrLotLabel = ($checksheet->plating_date ? $checksheet->plating_date->format('d-m-Y') : '-')
+                                                . ' / ' . ($checksheet->plating_shift ?? '-')
+                                                . ' / ' . (filled($checksheet->no_lot) ? $checksheet->no_lot : '-');
+                                        @endphp
+                                        @if($qrHasLot && ($checksheet->qr_trace_count ?? 0) > 0 && $checksheet->item)
+                                            <a href="#"
+                                                class="text-dark font-weight-bold btn-trace-lot"
+                                                style="text-decoration: underline;"
+                                                title="View Production Lot Traceability"
+                                                data-date="{{ $checksheet->plating_date->format('Y-m-d') }}"
+                                                data-shift="{{ $checksheet->plating_shift }}"
+                                                data-lot="{{ $checksheet->no_lot }}"
+                                                data-part-name="{{ $checksheet->item->name }}"
+                                                data-part-number="{{ $checksheet->item->part_number }}"
+                                                data-scope="auto">{{ $qrLotLabel }}</a>
+                                        @else
+                                            {{ $qrLotLabel }}
                                         @endif
                                     </td>
                                     <td class="align-middle text-nowrap">
@@ -922,6 +943,33 @@
                                                     @endif
                                                 @endif
 
+                                                @if(request('view_mode') === 'verifikasi' && !empty($canManageQrLot))
+                                                    <button type="button" class="dropdown-item text-primary font-weight-bold btn-edit-qr-lot"
+                                                        data-id="{{ $checksheet->id }}"
+                                                        data-url="{{ route('plating.update_qr_lot', $checksheet->id) }}"
+                                                        data-part="{{ $checksheet->item->name ?? '-' }}"
+                                                        data-unique="{{ $checksheet->unique_code_id ?? '-' }}"
+                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
+                                                        data-shift="{{ $checksheet->plating_shift ?? '' }}"
+                                                        data-lot="{{ $checksheet->no_lot ?? '' }}">
+                                                        <i class="fas fa-tag fa-fw mr-2"></i> Ubah No Lot
+                                                    </button>
+                                                    <div class="dropdown-divider"></div>
+                                                @endif
+
+                                                @if(request('view_mode') !== 'verifikasi' && !empty($checksheet->is_qr_queue_open))
+                                                    <button type="button" class="dropdown-item text-dark font-weight-bold btn-close-qr-queue"
+                                                        data-url="{{ route('plating.close_qr_queue') }}"
+                                                        data-item-id="{{ $checksheet->item_id }}"
+                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
+                                                        data-shift="{{ $checksheet->plating_shift }}"
+                                                        data-lot="{{ $checksheet->no_lot }}"
+                                                        data-part="{{ $checksheet->item->name ?? '-' }}">
+                                                        <i class="fas fa-check-double text-secondary fa-fw mr-2"></i> Tutup Antrean QR
+                                                    </button>
+                                                    <div class="dropdown-divider"></div>
+                                                @endif
+
                                                 @if($showEdit)
                                                     <a href="{{ route('plating.edit', array_merge(['id' => $checksheet->id], request()->all())) }}" class="dropdown-item no-loader btn-edit-modal">
                                                         <i class="fas fa-edit text-warning fa-fw mr-2"></i> Edit
@@ -929,7 +977,34 @@
                                                 @endif
 
                                                 @if($showDel)
-                                                    @if($showEdit) <div class="dropdown-divider"></div> @endif
+                                                    @if(request('view_mode') === 'verifikasi' && !empty($canManageQrLot))
+                                                    <button type="button" class="dropdown-item text-primary font-weight-bold btn-edit-qr-lot"
+                                                        data-id="{{ $checksheet->id }}"
+                                                        data-url="{{ route('plating.update_qr_lot', $checksheet->id) }}"
+                                                        data-part="{{ $checksheet->item->name ?? '-' }}"
+                                                        data-unique="{{ $checksheet->unique_code_id ?? '-' }}"
+                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
+                                                        data-shift="{{ $checksheet->plating_shift ?? '' }}"
+                                                        data-lot="{{ $checksheet->no_lot ?? '' }}">
+                                                        <i class="fas fa-tag fa-fw mr-2"></i> Ubah No Lot
+                                                    </button>
+                                                    <div class="dropdown-divider"></div>
+                                                @endif
+
+                                                @if(request('view_mode') !== 'verifikasi' && !empty($checksheet->is_qr_queue_open))
+                                                    <button type="button" class="dropdown-item text-dark font-weight-bold btn-close-qr-queue"
+                                                        data-url="{{ route('plating.close_qr_queue') }}"
+                                                        data-item-id="{{ $checksheet->item_id }}"
+                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
+                                                        data-shift="{{ $checksheet->plating_shift }}"
+                                                        data-lot="{{ $checksheet->no_lot }}"
+                                                        data-part="{{ $checksheet->item->name ?? '-' }}">
+                                                        <i class="fas fa-check-double text-secondary fa-fw mr-2"></i> Tutup Antrean QR
+                                                    </button>
+                                                    <div class="dropdown-divider"></div>
+                                                @endif
+
+                                                @if($showEdit) <div class="dropdown-divider"></div> @endif
                                                     <form action="{{ route('plating.destroy', array_merge(['id' => $checksheet->id], request()->all())) }}" method="POST" class="d-inline w-100">
                                                         @csrf
                                                         @method('DELETE')
@@ -1151,6 +1226,57 @@
         </div>
     </div>
 @include('components.lot_traceability_modal')
+
+    {{-- Modal Koreksi No Lot Verifikasi QR (Karu / SPV / Admin) --}}
+    @if(!empty($canManageQrLot))
+    <div class="modal fade" id="editQrLotModal" tabindex="-1" role="dialog" aria-labelledby="editQrLotModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content border-0 shadow" style="border-radius: 12px; overflow: hidden;">
+                <div class="modal-header bg-white border-bottom py-3 px-4">
+                    <h5 class="modal-title font-weight-bold text-gray-800 mb-0" id="editQrLotModalLabel" style="font-size: 0.95rem;">
+                        Ubah No Lot Verifikasi QR
+                    </h5>
+                    <button type="button" class="close text-secondary" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editQrLotForm" novalidate>
+                    <div class="modal-body px-4 py-3" style="background-color: #f8fafc;">
+                        <div class="bg-white rounded border p-2 mb-3 small text-gray-700">
+                            <div><strong>Part:</strong> <span id="editQrLotPartLabel">-</span></div>
+                            <div><strong>Unique ID:</strong> <code id="editQrLotUniqueLabel" class="text-dark">-</code></div>
+                        </div>
+                        <div class="form-group mb-2">
+                            <label for="editQrLotDate" class="small font-weight-bold text-gray-700 mb-1">Tanggal Produksi Plating <span class="text-danger">*</span></label>
+                            <input type="date" id="editQrLotDate" name="plating_date" class="form-control form-control-sm border-0 shadow-sm" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="col-md-6 form-group mb-0">
+                                <label for="editQrLotShift" class="small font-weight-bold text-gray-700 mb-1">Shift Produksi <span class="text-danger">*</span></label>
+                                <select id="editQrLotShift" name="plating_shift" class="form-control form-control-sm border-0 shadow-sm" required>
+                                    <option value="">Pilih Shift</option>
+                                    <option value="1">Shift 1</option>
+                                    <option value="2">Shift 2</option>
+                                    <option value="3">Shift 3</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 form-group mb-0">
+                                <label for="editQrLotNo" class="small font-weight-bold text-gray-700 mb-1">No Lot (Angka) <span class="text-danger">*</span></label>
+                                <input type="text" id="editQrLotNo" name="no_lot" class="form-control form-control-sm border-0 shadow-sm" inputmode="numeric" pattern="[0-9]*" maxlength="50" placeholder="Contoh: 27" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-white border-top py-2 px-4">
+                        <button type="button" class="btn btn-light border btn-sm px-3" data-dismiss="modal">Batal</button>
+                        <button type="submit" id="btnSaveQrLot" class="btn btn-primary btn-sm px-3 shadow-sm">
+                            <i class="fas fa-save mr-1"></i> Simpan Lot
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
 @endsection
 
 @push('scripts')
@@ -1165,7 +1291,8 @@
                 indexRoute: "{{ route('plating.index') }}",
                 qrScannerModalId: '#qrScannerModal',
                 btnScanId: '#btnScanQRIndex',
-                inputQrId: '#filterQrRaw'
+                inputQrId: '#filterQrRaw',
+                csrfToken: "{{ csrf_token() }}"
             });
 
             // Initialize Custom Search (Standardized across modules)

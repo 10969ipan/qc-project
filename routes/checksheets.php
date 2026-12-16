@@ -199,6 +199,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/api/plating/next-no-lot', [PlatingChecksheetController::class, 'getAutoNoLot'])->name('plating.next_no_lot');
     Route::get('/api/plating/last-data', [PlatingChecksheetController::class, 'getLastData'])->name('plating.last_data');
     Route::get('/api/plating/check-lot-conflict', [PlatingChecksheetController::class, 'checkLotConflict'])->name('plating.check_lot_conflict');
+    Route::get('/api/plating/resolve-qr-lot', [PlatingChecksheetController::class, 'resolveQrLotContext'])->name('plating.resolve_qr_lot');
+    Route::post('/api/plating/close-qr-queue', [PlatingChecksheetController::class, 'closeQrQueue'])->name('plating.close_qr_queue');
     Route::get('/api/plating/balances/open', [PlatingBalanceController::class, 'getOpenByItem'])->name('plating.balances.open');
     Route::get('/report/plating-checksheets/balances', [PlatingBalanceController::class, 'indexOpen'])->name('plating.balances.index');
     Route::post('/report/plating-checksheets/balances', [PlatingBalanceController::class, 'storeManual'])->name('plating.balances.store');
@@ -293,7 +295,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/checksheets/{id}/approve/{type}', [SubAssyChecksheetController::class, 'approve'])->name('admin.checksheets.approve');
         Route::post('/checksheets/{id}/reject/{type}', [SubAssyChecksheetController::class, 'reject'])->name('admin.checksheets.reject');
 
-        // Plating Approval
+        // Plating Approval & QR Lot Correction
+        Route::put('/report/plating-checksheets/{id}/qr-lot', [PlatingChecksheetController::class, 'updateQrLot'])->name('plating.update_qr_lot');
         Route::get('/report/plating-checksheets/{id}/edit-approval', [PlatingChecksheetController::class, 'editApproval'])->name('plating.edit_approval');
         Route::put('/report/plating-checksheets/{id}/update-approval', [PlatingChecksheetController::class, 'updateApproval'])->name('plating.update_approval');
         Route::post('/plating-checksheets/{id}/approve/{type}', [PlatingChecksheetController::class, 'approve'])->name('plating.approve');

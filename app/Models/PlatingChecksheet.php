@@ -52,9 +52,11 @@ class PlatingChecksheet extends Model
         'plating_date',
         'plating_shift',
         'no_lot',
+        'qr_queue_closed_at',
         'continued_from_id',
         'standard_cycle_time',
         'qrcode_verifikasi',
+        'is_qr_verification',
     ];
 
     protected $casts = [
@@ -62,6 +64,8 @@ class PlatingChecksheet extends Model
         'date' => 'date',
         'injection_date' => 'date',
         'plating_date' => 'date',
+        'qr_queue_closed_at' => 'datetime',
+        'is_qr_verification' => 'boolean',
         'qty_from_balance' => 'integer',
         'qty_leftover_out' => 'integer',
         'kashift_approved_at' => 'datetime',
@@ -105,14 +109,41 @@ class PlatingChecksheet extends Model
         return $this->hasMany(PlatingBalanceUsage::class, 'target_checksheet_id');
     }
 
+    private const QR_LOT_MANAGER_ROLES = [
+        'admin',
+        'karu_qc',
+        'kashift',
+        'kashift_plating',
+        'supervisor',
+        'supervisor_qc',
+        'supervisor_plating',
+        'asst_manager',
+        'asst_manager_qc',
+        'asst_manager_plating',
+        'manager',
+        'manager_qc',
+        'manager_plating',
+        'oshef',
+    ];
+
+    public static function canManageQrLot(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return in_array(strtolower(trim((string) ($user->role ?? ''))), self::QR_LOT_MANAGER_ROLES, true);
+    }
+
     /**
-     * Cari baris checksheet plating dengan (plating_date, plating_shift, no_lot) yang sudah dipakai oleh part lain.
+     * Cari baris checksheet plating manual dengan (plating_date, plating_shift, no_lot) yang sudah dipakai oleh part lain.
      */
     public static function findOtherPartLotRow($plantId, string $normDate, string $platingShift, string $noLot, $itemId, $ignoreId = null): ?self
     {
         return self::withoutGlobalScope('plant')
             ->with(['item' => fn ($q) => $q->withoutGlobalScope('plant')])
             ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+            ->where('is_qr_verification', 0)
             ->where('plating_date', $normDate)
             ->where('plating_shift', $platingShift)
             ->whereIn('no_lot', \App\Helpers\ChecksheetHelper::lotNumberVariants($noLot))

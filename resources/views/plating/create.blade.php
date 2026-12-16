@@ -170,6 +170,9 @@
                 <input type="hidden" name="sap_code" id="sapCodeInputHidden">
                 <input type="hidden" name="scan_method" id="scanMethodInput" value="manual">
                 <input type="hidden" name="is_scanned" id="isScannedInput" value="0">
+                <input type="hidden" name="qr_plating_date" id="qrPlatingDateInput">
+                <input type="hidden" name="qr_plating_shift" id="qrPlatingShiftInput">
+                <input type="hidden" name="qr_no_lot" id="qrNoLotInput">
 
                 <div class="table-responsive">
                     <table class="table table-bordered" id="checksheetTable" width="100%" cellspacing="0">
@@ -207,6 +210,7 @@
                                             </div>
                                         </div>
                                         <small class="text-muted"><i class="fas fa-info-circle mr-1"></i>Focus cursor here before scanning QR</small>
+                                        <div id="qrActiveLotHint" class="mt-1 px-2 py-1 rounded border bg-light text-dark small d-none" style="font-size: 0.72rem;"></div>
                                     </div>
                                     <div class="form-group mb-0">
                                         <label class="font-weight-bold small">Item Part</label>
@@ -626,14 +630,19 @@
     <script src="{{ asset('js/vendor/pdf.min.js') }}"></script>
     <script src="{{ asset('js/vendor/qr-scanner.min.js') }}"></script>
     <script src="{{ asset('js/vendor/item-search.js') }}"></script>
-    <script src="{{ asset('js/checksheet/plating.js') }}?v={{ time() }}"></script>
+    <script src="{{ asset('js/checksheet/plating.js') }}?v={{ filemtime(public_path('js/checksheet/plating.js')) }}"></script>
     <script>
         $(document).ready(function () {
             window.initPlatingCreate({
                 pdfWorkerSrc: "{{ asset('js/vendor/pdf.worker.min.js') }}",
                 pdfRoute: "{{ route('items.pdf', ['id' => 'ID_PLACEHOLDER', 'index' => 'INDEX_PLACEHOLDER']) }}",
                 itemSearchUrl: "{{ route('items.search-by-part') }}",
-                qrUniqueUrl: "{{ route('items.check-qr-unique') }}"
+                qrUniqueUrl: "{{ route('items.check-qr-unique') }}",
+                resolveQrLotUrl: "{{ route('plating.resolve_qr_lot') }}",
+                closeQrQueueUrl: "{{ route('plating.close_qr_queue') }}",
+                csrfToken: "{{ csrf_token() }}",
+                defaultDate: "{{ $defaultDate }}",
+                defaultShift: "{{ $defaultShift }}"
             });
             window.initItemSearch('itemSelect');
         });
