@@ -30,9 +30,9 @@
             <div class="modal-header bg-white border-bottom py-3 px-4 align-items-center">
                 <div>
                     <h5 class="modal-title font-weight-bold text-gray-800 mb-0" style="font-size: 1rem;">
-                        Traceability No Lot Produksi
+                        Production Lot Traceability
                     </h5>
-                    <small class="text-muted" id="traceMetaSubtitle">Memuat informasi lot...</small>
+                    <small class="text-muted" id="traceMetaSubtitle">Loading lot information...</small>
                 </div>
                 <button type="button" class="close text-dark" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
@@ -51,7 +51,7 @@
                         </div>
                     </div>
                     <div>
-                        <div class="text-uppercase text-muted" style="font-size: 0.65rem; letter-spacing: 0.04em;">Tgl Produksi</div>
+                        <div class="text-uppercase text-muted" style="font-size: 0.65rem; letter-spacing: 0.04em;">Production Date</div>
                         <div class="font-weight-bold text-gray-800" id="traceProdDate">-</div>
                     </div>
                     <div>
@@ -59,7 +59,7 @@
                         <div class="font-weight-bold text-gray-800" id="traceProdShift">-</div>
                     </div>
                     <div>
-                        <div class="text-uppercase text-muted" style="font-size: 0.65rem; letter-spacing: 0.04em;">No Lot</div>
+                        <div class="text-uppercase text-muted" style="font-size: 0.65rem; letter-spacing: 0.04em;">Lot No</div>
                         <div class="font-weight-bold text-gray-800" id="traceLotNo">-</div>
                     </div>
                 </div>
@@ -91,10 +91,10 @@
                     <div class="col-lg-6 mb-3">
                         <div class="bg-white border rounded h-100 d-flex flex-column">
                             <div class="bg-white border-bottom py-2 px-3">
-                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Checksheet Plating</span>
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Plating Checksheet</span>
                             </div>
                             <div class="p-3 flex-grow-1" id="tracePlatingList">
-                                <div class="text-muted small text-center py-3">Tidak ada data.</div>
+                                <div class="text-muted small text-center py-3">No data available.</div>
                             </div>
                         </div>
                     </div>
@@ -106,7 +106,7 @@
                                 <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Performance Test</span>
                             </div>
                             <div class="p-3 flex-grow-1" id="traceDurabilityList">
-                                <div class="text-muted small text-center py-3">Tidak ada data.</div>
+                                <div class="text-muted small text-center py-3">No data available.</div>
                             </div>
                         </div>
                     </div>
@@ -118,7 +118,7 @@
                                 <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Cross Cut Plating</span>
                             </div>
                             <div class="p-3" id="traceCrossCutList">
-                                <div class="text-muted small text-center py-3">Tidak ada data.</div>
+                                <div class="text-muted small text-center py-3">No data available.</div>
                             </div>
                         </div>
                     </div>
@@ -127,10 +127,10 @@
                     <div class="col-12 mb-3">
                         <div class="bg-white border rounded d-flex flex-column">
                             <div class="bg-white border-bottom py-2 px-3">
-                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Verifikasi QR Code</span>
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">QR Code Verification</span>
                             </div>
                             <div class="p-3" id="traceQrVerificationList">
-                                <div class="text-muted small text-center py-3">Belum ada data Verifikasi QR Code untuk lot ini.</div>
+                                <div class="text-muted small text-center py-3">No QR Code Verification data for this lot.</div>
                             </div>
                         </div>
                     </div>
@@ -139,7 +139,7 @@
                     <div class="col-lg-6 mb-3 d-none" id="traceUpstreamBalanceCol">
                         <div class="bg-white border rounded h-100 d-flex flex-column">
                             <div class="bg-white border-bottom py-2 px-3">
-                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Sumber Balance Part (Gabungan dari Lot Lama)</span>
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Balance Part Source (Merged from Previous Lot)</span>
                             </div>
                             <div class="p-3 flex-grow-1" id="traceUpstreamBalanceList"></div>
                         </div>
@@ -149,7 +149,7 @@
                     <div class="col-lg-6 mb-3 d-none" id="traceDownstreamBalanceCol">
                         <div class="bg-white border rounded h-100 d-flex flex-column">
                             <div class="bg-white border-bottom py-2 px-3">
-                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Penyaluran Balance Part (Dipakai oleh Lot Baru)</span>
+                                <span class="font-weight-bold text-gray-800" style="font-size: 0.88rem;">Balance Part Distribution (Used by Next Lot)</span>
                             </div>
                             <div class="p-3 flex-grow-1" id="traceDownstreamBalanceList"></div>
                         </div>
@@ -158,7 +158,7 @@
             </div>
 
             <div class="modal-footer bg-white border-top py-2 px-4">
-                <button type="button" class="btn btn-secondary btn-sm px-4 font-weight-bold" data-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-secondary btn-sm px-4 font-weight-bold" data-dismiss="modal">Close</button>
             </div>
         </div>
     </div>

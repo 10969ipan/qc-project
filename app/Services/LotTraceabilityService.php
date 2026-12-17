@@ -1135,6 +1135,7 @@ class LotTraceabilityService
                 'part_name' => $row->item?->name ?? '-',
                 'part_number' => $row->item?->part_number ?? '-',
                 'unique_code_id' => $row->unique_code_id ?: '-',
+                'sap_code' => $row->sap_code ?: '-',
                 'qrcode' => $row->qrcode ?: '-',
                 'qty' => $qty,
                 'check_date' => $row->date ? Carbon::parse($row->date)->format('d/m/Y') : '-',

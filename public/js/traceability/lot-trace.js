@@ -43,7 +43,7 @@
 
     function inlineDetailLink(url) {
         if (!url) return '';
-        return '<a href="' + escapeHtml(url) + '" target="_blank" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">Lihat Data</a>';
+        return '<a href="' + escapeHtml(url) + '" target="_blank" class="text-dark font-weight-bold ml-3 text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">View Data</a>';
     }
 
     function emptyState(text) {
@@ -99,7 +99,7 @@
             : '';
 
         return [
-            ['<span class="text-muted">Tanggal</span>', escapeHtml(dateStr) + stageHtml],
+            ['<span class="text-muted">Date</span>', escapeHtml(dateStr) + stageHtml],
             ['<span class="text-muted">Shift</span>', s && s !== '-' ? 'Shift ' + escapeHtml(s) : '-'],
             ['<span class="text-muted">Inspector</span>', op ? escapeHtml(op) : '-']
         ];
@@ -133,7 +133,7 @@
 
     function renderPlatingList(rows) {
         if (!rows.length) {
-            $('#tracePlatingList').html(emptyState('Belum ada data Checksheet Plating yang cocok untuk lot ini.'));
+            $('#tracePlatingList').html(emptyState('No matching Plating Checksheet data for this lot.'));
             return;
         }
 
@@ -149,7 +149,7 @@
             });
             summaryHtml =
                 '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem;">' +
-                '<span class="font-weight-bold text-gray-700">Akumulasi ' + rows.length + ' Kali ' + ' Proses Check</span>' +
+                '<span class="font-weight-bold text-gray-700">Accumulated (' + rows.length + ' Check' + (rows.length > 1 ? 's' : '') + ')</span>' +
                 '<span>Total: <strong>' + escapeHtml(sumQty) + '</strong>' +
                 ' <span class="text-muted">/</span> OK: <strong class="text-success">' + escapeHtml(sumOk) + '</strong>' +
                 ' <span class="text-muted">/</span> NG: <strong class="text-danger">' + escapeHtml(sumNg) + '</strong></span>' +
@@ -167,8 +167,8 @@
 
             const pairs = [
                 ['Part Name / Part No', partHtml],
-                ['Tgl / Shift Check', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials, row.stage, row.total_stages || rows.length)],
-                ['Qty (Total / OK / NG)', qtyRows]
+                ['Check Date', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials, row.stage, row.total_stages || rows.length)],
+                ['Qty', qtyRows]
             ];
 
             if (Array.isArray(row.defects) && row.defects.length > 0) {
@@ -183,7 +183,7 @@
 
             const nextProses = String(row.next_proses || '').trim();
             if (nextProses !== '' && nextProses !== '-') {
-                pairs.push(['Next Proses', escapeHtml(nextProses)]);
+                pairs.push(['Next Process', escapeHtml(nextProses)]);
             }
 
             return recordBlock(idx, kvTable(pairs, row.detail_url));
@@ -194,7 +194,7 @@
 
     function renderDurabilityList(rows) {
         if (!rows.length) {
-            $('#traceDurabilityList').html(emptyState('Belum ada data Performance Test yang cocok untuk lot ini.'));
+            $('#traceDurabilityList').html(emptyState('No matching Performance Test data for this lot.'));
             return;
         }
 
@@ -205,9 +205,9 @@
             tests.forEach(function (t) {
                 const table = kvTable([
                     ['Part Name / Part No', formatPartIdentityHtml(row.part_name, row.part_number)],
-                    ['Jenis Uji', '<strong>' + escapeHtml(t.type) + '</strong>'],
-                    ['Tgl Cek', escapeHtml(t.check_date)],
-                    ['Hasil Uji', formatDurabilityDetailRows(t.detail)],
+                    ['Test Type', '<strong>' + escapeHtml(t.type) + '</strong>'],
+                    ['Check Date', escapeHtml(t.check_date)],
+                    ['Test Result', formatDurabilityDetailRows(t.detail)],
                     ['Judgment', judgmentBadge(t.judgment)]
                 ], t.detail_url);
 
@@ -215,12 +215,12 @@
             });
         });
 
-        $('#traceDurabilityList').html(blocks.length ? blocks.join('') : emptyState('Belum ada detail pengujian.'));
+        $('#traceDurabilityList').html(blocks.length ? blocks.join('') : emptyState('No test details available.'));
     }
 
     function renderCrossCutList(rows) {
         if (!rows.length) {
-            $('#traceCrossCutList').html(emptyState('Belum ada data Cross Cut Plating yang cocok untuk lot ini.'));
+            $('#traceCrossCutList').html(emptyState('No matching Cross Cut Plating data for this lot.'));
             return;
         }
 
@@ -232,7 +232,7 @@
 
             const table = kvTable([
                 ['Part Name / Part No', formatPartIdentityHtml(row.part_name, row.part_number)],
-                ['Tgl / Shift Check', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials)],
+                ['Check Date', formatShiftCheckRows(row.check_date, row.qc_shift, row.operator_name || row.operator_initials)],
                 ['Catalyst / Copper', chemicalRows],
                 ['Judgment', judgmentBadge(row.judgment)]
             ], row.detail_url);
@@ -254,48 +254,53 @@
         const targetQty = Number(summary.target_packing_qty || 0);
         const hasTarget = Boolean(summary.has_manual_target);
 
-        let statusHtml = '<span class="text-muted">Checksheet Manual Belum Diinput</span>';
+        let statusHtml = '<span class="text-muted">Manual Checksheet Not Inputted Yet</span>';
         if (hasTarget) {
             const variance = Number(summary.variance_qty || 0);
             if (variance === 0) {
-                statusHtml = '<span class="text-success font-weight-bold">Sesuai</span>';
+                statusHtml = '<span class="text-success font-weight-bold">Matched</span>';
             } else if (variance < 0) {
-                statusHtml = '<span class="text-warning font-weight-bold">Kurang ' + escapeHtml(Math.abs(variance)) + ' pcs</span>';
+                statusHtml = '<span class="text-warning font-weight-bold">Short ' + escapeHtml(Math.abs(variance)) + ' pcs</span>';
             } else {
-                statusHtml = '<span class="text-danger font-weight-bold">Lebih +' + escapeHtml(variance) + ' pcs</span>';
+                statusHtml = '<span class="text-danger font-weight-bold">Excess +' + escapeHtml(variance) + ' pcs</span>';
             }
         }
 
         const listLinkHtml = summary.list_url
-            ? '<a href="' + escapeHtml(summary.list_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">Lihat Data</a>'
+            ? '<a href="' + escapeHtml(summary.list_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline; font-size: 0.72rem;">View Data</a>'
             : '';
 
         const summaryHtml =
             '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem; gap: 8px;">' +
-            '<span>Terverifikasi: <strong>' + escapeHtml(boxes) + ' Packing</strong> (<strong class="text-dark">' + escapeHtml(verifiedQty) + ' pcs</strong>)</span>' +
+            '<span>Verified: <strong>' + escapeHtml(boxes) + ' Packing</strong> (<strong class="text-dark">' + escapeHtml(verifiedQty) + ' pcs</strong>)</span>' +
             '<span>' + (hasTarget ? ('Target Packing: <strong>' + escapeHtml(targetQty) + ' pcs</strong> &bull; ') : '') + statusHtml + '</span>' +
             '</div>';
 
         if (!items.length) {
-            $container.html((hasTarget ? summaryHtml : '') + emptyState('Belum ada data Verifikasi QR Code untuk lot ini.'));
+            $container.html((hasTarget ? summaryHtml : '') + emptyState('No QR Code Verification data for this lot.'));
             return;
         }
 
         const rowsHtml = items.map(function (row, idx) {
             const opLabel = row.operator_name || row.operator_initials || '-';
             const shiftLabel = (row.qc_shift && row.qc_shift !== '-') ? ('Shift ' + row.qc_shift) : '-';
+            const sapHtml = (row.sap_code && row.sap_code !== '-')
+                ? '<br><small class="text-muted">SAP: ' + escapeHtml(row.sap_code) + '</small>'
+                : '';
+            const timeHtml = (row.scan_time && row.scan_time !== '-')
+                ? '<br><small class="text-muted">' + escapeHtml(row.scan_time) + '</small>'
+                : '';
             const linkHtml = row.detail_url
-                ? '<a href="' + escapeHtml(row.detail_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline;">Lihat</a>'
+                ? '<a href="' + escapeHtml(row.detail_url) + '" target="_blank" class="text-dark font-weight-bold text-nowrap" style="text-decoration: underline;">View</a>'
                 : '-';
             return '<tr>' +
                 '<td class="align-middle text-center">' + (idx + 1) + '</td>' +
                 '<td class="align-middle text-left">' + formatPartIdentityHtml(row.part_name, row.part_number) + '</td>' +
-                '<td class="align-middle text-left"><code>' + escapeHtml(row.unique_code_id) + '</code></td>' +
+                '<td class="align-middle text-left"><code>' + escapeHtml(row.unique_code_id) + '</code>' + sapHtml + '</td>' +
                 '<td class="align-middle text-center font-weight-bold">' + escapeHtml(row.qty) + ' pcs</td>' +
-                '<td class="align-middle text-center text-nowrap">' + escapeHtml(row.check_date) + '</td>' +
+                '<td class="align-middle text-center text-nowrap">' + escapeHtml(row.check_date) + timeHtml + '</td>' +
                 '<td class="align-middle text-center text-nowrap">' + escapeHtml(shiftLabel) + '</td>' +
                 '<td class="align-middle text-center text-nowrap">' + escapeHtml(opLabel) + '</td>' +
-                '<td class="align-middle text-center text-nowrap">' + escapeHtml(row.scan_time) + '</td>' +
                 '<td class="align-middle text-center">' + linkHtml + '</td>' +
                 '</tr>';
         }).join('');
@@ -306,13 +311,12 @@
             '<thead><tr>' +
             '<th class="text-center">No</th>' +
             '<th>Part Name / Part No</th>' +
-            '<th>Unique ID QR</th>' +
+            '<th>Unique ID / SAP</th>' +
             '<th class="text-center">Qty</th>' +
-            '<th class="text-center">Tgl</th>' +
+            '<th class="text-center">Date / Time</th>' +
             '<th class="text-center">Shift</th>' +
             '<th class="text-center">Inspector</th>' +
-            '<th class="text-center">Jam</th>' +
-            '<th class="text-center">Aksi</th>' +
+            '<th class="text-center">Action</th>' +
             '</tr></thead>' +
             '<tbody>' + rowsHtml + '</tbody>' +
             '</table></div>' +
@@ -333,7 +337,7 @@
     function formatPlatingDateShiftRows(dateStr, shiftStr) {
         const s = String(shiftStr || '').trim();
         return [
-            ['<span class="text-muted">Tanggal</span>', escapeHtml(dateStr || '-')],
+            ['<span class="text-muted">Date</span>', escapeHtml(dateStr || '-')],
             ['<span class="text-muted">Shift</span>', s && s !== '-' ? 'Shift ' + escapeHtml(s) : '-']
         ];
     }
@@ -349,19 +353,19 @@
         const totalUsed = rows.reduce((sum, r) => sum + Number(r.qty_used || 0), 0);
         const summary =
             '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex justify-content-between align-items-center" style="font-size: 0.75rem;">' +
-            '<span class="font-weight-bold text-gray-700">Total Gabungan dari ' + rows.length + ' Lot Balance</span>' +
+            '<span class="font-weight-bold text-gray-700">Total Merged from ' + rows.length + ' Balance Lot' + (rows.length > 1 ? 's' : '') + '</span>' +
             '<strong class="text-dark">+' + escapeHtml(totalUsed) + ' pcs</strong>' +
             '</div>';
 
         const html = rows.map(function (row, idx) {
-            const traceBtn = jumpTraceLink(row.source_plating_date_iso, row.source_plating_shift, row.source_no_lot, 'Trace Lot Asal');
+            const traceBtn = jumpTraceLink(row.source_plating_date_iso, row.source_plating_shift, row.source_no_lot, 'Trace Source Lot');
             const lotHtml = '<div class="d-flex justify-content-between align-items-center">' +
                 '<strong>' + escapeHtml(row.source_no_lot) + '</strong>' + traceBtn + '</div>';
 
             const pairs = [
-                ['No Lot Asal', lotHtml],
-                ['Tgl / Shift Plating', formatPlatingDateShiftRows(row.source_plating_date, row.source_plating_shift)],
-                ['Qty Digabungkan', '<strong class="text-primary">+' + escapeHtml(row.qty_used) + ' pcs</strong>']
+                ['Source Lot No', lotHtml],
+                ['Plating Date / Shift', formatPlatingDateShiftRows(row.source_plating_date, row.source_plating_shift)],
+                ['Merged Qty', '<strong class="text-primary">+' + escapeHtml(row.qty_used) + ' pcs</strong>']
             ];
 
             return recordBlock(idx, kvTable(pairs, row.detail_url));
@@ -384,24 +388,24 @@
             const statusCls = bal.status === 'COMPLETED' ? 'badge-success' : (bal.status === 'OPEN' ? 'badge-primary' : 'badge-secondary');
             const summaryHtml =
                 '<div class="px-2 py-1 mb-2 rounded border bg-light d-flex flex-wrap justify-content-between align-items-center" style="font-size: 0.75rem;">' +
-                '<span>Awal Sisa: <strong>' + escapeHtml(bal.qty_awal_sisa) + ' pcs</strong> &bull; Sisa Aktif: <strong>' + escapeHtml(bal.qty_sisa) + ' pcs</strong></span>' +
+                '<span>Initial Balance: <strong>' + escapeHtml(bal.qty_awal_sisa) + ' pcs</strong> &bull; Remaining: <strong>' + escapeHtml(bal.qty_sisa) + ' pcs</strong></span>' +
                 '<span class="badge ' + statusCls + '">' + escapeHtml(bal.status) + '</span>' +
                 '</div>';
             blocks.push(summaryHtml);
 
             const usages = bal.usages || [];
             if (!usages.length) {
-                blocks.push(emptyState('Balance Part ini belum digabungkan ke Lot Baru.'));
+                blocks.push(emptyState('This Balance Part has not been merged into a new lot yet.'));
             } else {
                 usages.forEach(function (u, idx) {
-                    const traceBtn = jumpTraceLink(u.target_plating_date_iso, u.target_plating_shift, u.target_no_lot, 'Trace Lot Baru');
+                    const traceBtn = jumpTraceLink(u.target_plating_date_iso, u.target_plating_shift, u.target_no_lot, 'Trace Target Lot');
                     const targetLotHtml = '<div class="d-flex justify-content-between align-items-center">' +
                         '<strong>' + escapeHtml(u.target_no_lot) + '</strong>' + traceBtn + '</div>';
                     const table = kvTable([
-                        ['Lot Baru Pemakai', targetLotHtml],
-                        ['Tgl / Shift Plating', formatPlatingDateShiftRows(u.target_plating_date, u.target_plating_shift)],
-                        ['Qty Terpakai', '<strong class="text-success">' + escapeHtml(u.qty_used) + ' pcs</strong>'],
-                        ['Judgment Lot Baru', judgmentBadge(u.judgment)]
+                        ['Target Lot Used', targetLotHtml],
+                        ['Plating Date / Shift', formatPlatingDateShiftRows(u.target_plating_date, u.target_plating_shift)],
+                        ['Used Qty', '<strong class="text-success">' + escapeHtml(u.qty_used) + ' pcs</strong>'],
+                        ['Target Lot Judgment', judgmentBadge(u.judgment)]
                     ], u.detail_url);
                     blocks.push(recordBlock(idx, table));
                 });
@@ -451,7 +455,7 @@
                 if (textStatus === 'abort' || reqXhr !== currentXhr) return;
                 const msg = (xhr.responseJSON && xhr.responseJSON.message)
                     ? xhr.responseJSON.message
-                    : 'Gagal memuat data traceability.';
+                    : 'Failed to load traceability data.';
                 $('#traceErrorState').removeClass('d-none').text(msg);
             })
             .always(function () {
