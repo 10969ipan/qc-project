@@ -1,59 +1,144 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+![QC Apps Cover](docs/images/cover-login.png)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Quality Control (QC) Checksheet System
 
-## About Laravel
+**QC Apps** adalah sistem informasi Quality Control terintegrasi berbasis web yang mengelola seluruh alur kendali mutu di lingkungan manufaktur—mulai dari pemeriksaan barang masuk (*Incoming*), pengecekan proses produksi (*In-Process & Finishing*), pengujian kualitas di laboratorium (*Performance Test & Cross Cut*), kontrol kalibrasi & verifikasi alat ukur, hingga penanganan keluhan pelanggan (*Data List Claim*) dan dokumentasi *Kakotora*.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Sistem ini menghubungkan aktivitas harian operator dan inspector di lapangan dengan pengawasan berjenjang oleh Leader/Karu, Kashift, Supervisor, hingga Manager dalam satu platform terpusat lintas plant (*Karawang* dan *Jakarta*). Data yang masuk langsung divalidasi di setiap tahap—termasuk dukungan scan QR Code per box, pencatatan saldo sisa part antar-lot (*Balance Part*), serta pemantauan kepatuhan dan leveling kerja inspector—sehingga membantu mengurangi kesalahan input dan mempercepat penelusuran riwayat lot saat dibutuhkan.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Seluruh hasil inspeksi dan pengujian yang sudah disetujui tersedia langsung untuk dipantau secara *real-time* di Dashboard maupun *TV Live Monitoring*, serta siap diekspor ke laporan Excel dan PDF resmi lengkap dengan tanda tangan digital.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Stack:** PHP `^8.2`, **Laravel 12**, MySQL, Blade + Bootstrap 4 (SB Admin 2), jQuery, DataTables, SweetAlert2, `laravel/sanctum`, `barryvdh/laravel-dompdf`, `setasign/fpdi`, `phpoffice/phpspreadsheet`, dan `chillerlan/php-qrcode`.
 
-## Learning Laravel
+## Fitur Utama
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+1. **Master Data Item.** Pengelolaan *Data Item* dan *Kategori* per plant (*Karawang* & *Jakarta*), lengkap dengan kode part, kode SAP, dan standar PDF part yang tampil sebagai acuan saat inspeksi.
+2. **Checksheet Inspector.** Pencatatan inspeksi harian untuk *Incoming* (*Part, Material, Sub-Part, Chemical*), *Outgoing Export*, *Sub Assy*, *In-Process*, *First Piece Approval (FPA)*, *Sortir*, *Plating*, *Painting*, *Double Tape*, *Cross Cut Plating*, *Cross Cut Painting*, serta *Dandory Quality* (otomatis menghitung `Total Check = OK + NG` dan wajib isi *Next Process* saat NG).
+3. **Data List Claim.** Pengelolaan *List Claim* serta *Input PPM dan Total Claim* pelanggan pada menu Quality Assurance.
+4. **Kakotora.** Pencatatan histori masalah (*lesson learned*) beserta langkah pencegahannya sebagai referensi tim QC.
+5. **Kalibrasi.** Pengelolaan *Jadwal Kalibrasi*, *Hasil Verifikasi*, dan *Daftar Alat* (termasuk jadwal, hasil verifikasi, dan daftar alat pada menu *Verifikasi Alat*).
+6. **Performance Test.** Pencatatan hasil uji *Durability / Standard Performance Test* (*Aktual* & *Trial*) yang mencakup uji *Thickness*, *Corrodkote*, *CASS*, *Salt Spray*, dan *Porecount*.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Menu & Fitur Tambahan
 
-## Laravel Sponsors
+- **Dashboard & Monitoring TV.** Ringkasan statistik inspeksi, defect, serta tampilan *TV Live Monitoring* secara real-time.
+- **Audit & Kepatuhan.** Mencakup *Kepatuhan Operator* (jadwal audit, cek kepatuhan, master item) dan *Leveling Inspector* (audit kerja inspector per meja/bagian, foto bukti perbaikan NG, verifikasi, hingga rekap approval siap cetak).
+- **Verifikasi QR Code Beruntun.** Scan QR box beruntun lewat kamera maupun scanner hardware pada modul Plating (box ke-2 dst. terkunci otomatis ke lot aktif dengan cek duplikat lintas modul).
+- **Balance Lot (*Balance Part*).** Pencatatan sisa part tanggung antar-lot yang otomatis digabungkan (FIFO) ke lot berikutnya dengan penanda `+` agar hitungan cek dan target packing tetap cocok.
+- **Production Lot Traceability.** Penelusuran riwayat satu nomor lot produksi di modul Plating dalam satu tampilan (Checksheet Manual, *Balance Part*, *Performance Test*, *Cross Cut Plating*, dan daftar box QR).
+- **Approval Berjenjang & Ekspor Laporan.** Alur persetujuan per peran (*Karu/Kashift → SPV → Asst. Manager → Manager → Admin*), *bulk approve*, serta ekspor Excel, PDF, dan cetak dokumen resmi bertanda tangan digital.
+- **Pengaturan & Administrasi.** Manajemen *Plant*, *User*, hak akses dinamis per role/menu, Konfigurasi Umum (termasuk pengaturan tampilan data Aktual/Trial pada Traceability), serta *Activity Log*.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Use Case Diagram
 
-### Premium Partners
+```mermaid
+flowchart LR
+  subgraph Aktor["Peran Pengguna"]
+    OP["Inspector / Operator"]
+    LD["Leader / Karu / Kashift"]
+    SPV["SPV / Asst. Mgr / Mgr"]
+    ADM["Admin"]
+  end
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+  subgraph Proses["Fitur Utama"]
+    UC1["Kelola Master Data Item"]
+    UC2["Input Checksheet Inspector"]
+    UC3["Kelola Data List Claim"]
+    UC4["Catat & Pantau Kakotora"]
+    UC5["Kelola Kalibrasi Alat"]
+    UC6["Input Performance Test"]
+  end
 
-## Contributing
+  OP --> UC2
+  OP --> UC6
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+  LD --> UC2
+  LD --> UC4
 
-## Code of Conduct
+  SPV --> UC2
+  SPV --> UC3
+  SPV --> UC4
+  SPV --> UC5
+  SPV --> UC6
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+  ADM --> UC1
+  ADM --> UC3
+  ADM --> UC5
+```
 
-## Security Vulnerabilities
+## Prasyarat
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- **Runtime:** PHP `^8.2` (ekstensi `gd`, `mbstring`, `pdo_mysql`, `zip`), Composer, dan MySQL.
+- **Web Server Lokal:** Laragon, Nginx/Apache, atau server bawaan Laravel (`php artisan serve`).
+- **Kamera Scan QR (Opsional):** browser butuh koneksi aman (`HTTPS` atau `localhost`) supaya kamera bisa dipakai; kalau di PC tanpa kamera, bisa tetap pakai scanner barcode/QR hardware.
 
-## License
+## Cara Install di Lokal
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+> **Penting:** Jangan pernah simpan file `.env`, password database, API key, atau data produksi asli ke dalam repository Git.
+
+```bash
+# 1. Clone repo
+git clone <url-repository>
+cd qc-project
+
+# 2. Install package PHP
+composer install
+
+# 3. Copy file environment & generate key
+cp .env.example .env
+php artisan key:generate
+```
+
+Atur koneksi database di `.env` (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan `APP_URL`), lalu jalankan migrasi:
+
+```bash
+php artisan migrate
+```
+
+Jalankan server lokal (atau arahkan virtual host Laragon ke folder `public/`):
+
+```bash
+php artisan serve
+```
+
+## Arsitektur Singkat
+
+```mermaid
+flowchart LR
+  UI["Browser / QR Scanner (Blade + JS Eksternal)"] --> R["Routes & Middleware (Auth, Plant, Role/Menu)"]
+  R --> FR["FormRequest Validation (Rules, Identitas QR, Anti-Duplikat)"]
+  FR --> C["Controller (Orchestration & Pre-computation)"]
+  C --> S["Service Layer (Checksheet, Balance FIFO, Traceability, Approval)"]
+  S --> DB[("MySQL Database")]
+  S --> C
+  C --> OUT["JSON Response / View / Export PDF & Excel"]
+  OUT --> UI
+```
+
+Setiap request dari browser atau scanner masuk lewat middleware autentikasi, plant, dan hak akses menu, lalu dicek validasinya di `FormRequest`. Controller tidak menjalankan query berat langsung—semuanya diserahkan ke folder *Service* (`app/Services/`) yang mengurus transaksi database, approval, ekspor dokumen, pemotongan saldo *Balance Part* secara atomik, dan pengecekan QR duplikat lintas modul tanpa query N+1. Semua script frontend ditaruh terpisah di `public/js/`.
+
+## Branch Git, Tes & QA
+
+- **Alur Branch:** kerja harian dilakukan di `Production-7.0`, sedangkan `main` dipakai untuk menyamakan versi rilis stabil dari `Production-7.0`.
+- **Cek QA Mandiri** sebelum commit (menjalankan Larastan/PHPStan untuk file PHP, cek sintaks JS, dan cek kompilasi Blade):
+
+```bash
+php scripts/qa-check.php <daftar-file-yang-diubah>
+```
+
+## Catatan & Batasan
+
+- **Kamera browser:** scan QR lewat kamera hanya jalan di `HTTPS` atau `localhost` karena aturan keamanan browser.
+- **Format QR standar:** verifikasi QR memakai format 5 segmen (`Part|Supplier|Qty|UniqueID|SAP`) atau format khusus `CBT-` 6 segmen.
+- **Batas antrean QR:** daftar lot terbuka otomatis menampilkan checksheet manual maksimal 24 jam terakhir supaya pilihan lot tetap ringkas dan cepat.
+- **Aturan kode UI:** tidak boleh menanam `<script>` JavaScript langsung di file `.blade.php`.
+
+## Dokumentasi Lainnya
+
+Panduan teknis, standar tampilan, dan detail modul bisa dilihat di folder [`docs/`](docs/):
+
+- [`docs/RULE.md`](docs/RULE.md) — Aturan arsitektur & gaya pesan commit
+- [`docs/DESAIN_&_LAYOUT.md`](docs/DESAIN_&_LAYOUT.md) — Pedoman desain tabel, modal, dan layout
+- [`docs/optimization_guide.md`](docs/optimization_guide.md) — Panduan optimasi query & performa
+- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — Daftar endpoint API
+- Dokumentasi & PRD tiap modul di folder [`docs/`](docs/)
