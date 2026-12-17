@@ -25,13 +25,15 @@ class StoreIncomingPartRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'plant_id' => 'nullable|string',
+            'plant' => 'nullable|string',
             'item_id' => [
                 'required',
                 'exists:items,id',
                 function ($attribute, $value, $fail) {
                     $plantRaw = request('plant_id') ?? request('plant') ?? $this->plant_id ?? $this->plant ?? auth()->user()->plant_id;
                     $plantId = \App\Models\Plant::resolveId($plantRaw);
-                    $item = \App\Models\Item::find($value);
+                    $item = \App\Models\Item::withoutGlobalScope('plant')->find($value);
 
                     if ($item && $item->plant_id && $plantId && $item->plant_id != $plantId) {
                         $fail('Item yang dipilih tidak terdaftar untuk plant ini.');

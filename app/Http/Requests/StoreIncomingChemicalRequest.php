@@ -16,6 +16,8 @@ class StoreIncomingChemicalRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'plant_id' => 'nullable|string',
+            'plant' => 'nullable|string',
             'item_id' => 'required|exists:items,id',
             'standard' => 'nullable|string',
             'tanggal_datang' => 'required|date',

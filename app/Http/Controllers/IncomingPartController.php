@@ -143,7 +143,7 @@ class IncomingPartController extends Controller
 
         // Plant-Isolated Query Caching for dropdown filters
         $cacheKey = "incoming_parts_filters_v3_" . md5(json_encode([$plantId, $categories]));
-        $cachedFilterData = \Illuminate\Support\Facades\Cache::remember($cacheKey, 43200, function() use ($categories, $plantId) {
+        $cachedFilterData = \Illuminate\Support\Facades\Cache::remember($cacheKey, 43200, function() use ($plantId) {
             $items = Item::whereExists(function ($sub) use ($plantId) {
                 $sub->select(\DB::raw(1))
                     ->from('incoming_parts')
@@ -496,7 +496,10 @@ class IncomingPartController extends Controller
         $plantCodeVal = optional($checksheet->plant)->code;
         $isJakarta = strtolower($plantCodeVal ?: '') === 'jakarta';
         $categories = $isJakarta ? ['Incoming Part', 'INPROSES', 'Inprosess', 'Inprocess'] : 'Incoming Part';
-        $items = Item::byCategory($categories)->orderBy('name')->get();
+        $items = Item::byCategory($categories)
+            ->when($checksheet->plant_id, fn($q) => $q->where('plant_id', $checksheet->plant_id))
+            ->orderBy('name')
+            ->get();
 
         if (request()->ajax()) {
             return view('incoming.parts.partials.edit_form', compact('checksheet', 'items'));

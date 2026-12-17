@@ -3,7 +3,9 @@
 @php
     $userRole = auth()->user()->role ?? '';
     $approvalRoles = ['admin', 'kashift', 'kashift_qc', 'karu_qc', 'kashift_plating', 'supervisor', 'supervisor_qc', 'supervisor_plating', 'asst_manager', 'asst_manager_qc', 'asst_manager_plating', 'manager', 'manager_plating'];
-    $canBulkApproveScript = in_array($userRole, $approvalRoles) || \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all');
+    $canBulkApproveScript = \App\Helpers\AppMenu::isIncomingJakartaContext()
+        ? \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all', null, 'jakarta')
+        : (in_array($userRole, $approvalRoles) || \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all'));
     $preloadedApprovers = [];
     $plantList = [];
     if ($userRole === 'admin') {

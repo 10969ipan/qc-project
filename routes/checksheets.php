@@ -115,22 +115,24 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/checksheet/sortir', [SortirChecksheetController::class, 'store'])->name('sortir.store');
 
         // --- Incoming Routes (Input) ---
-        Route::get('/checksheet/incoming-part', [IncomingPartController::class, 'create'])->name('incoming.parts.create');
-        Route::post('/checksheet/incoming-part', [IncomingPartController::class, 'store'])->name('incoming.parts.store');
-        Route::post('/checksheet/incoming-part/arrival', [IncomingPartController::class, 'storeArrival'])->name('incoming.parts.store_arrival');
-        Route::put('/checksheet/incoming-part/arrival/{id}', [IncomingPartController::class, 'updateArrival'])->name('incoming.parts.update_arrival');
-        Route::delete('/checksheet/incoming-part/arrival/{id}', [IncomingPartController::class, 'destroyArrival'])->name('incoming.parts.destroy_arrival');
-        Route::get('/checksheet/incoming-part/arrivals', [IncomingPartController::class, 'getArrivals'])->name('incoming.parts.arrivals');
-        Route::get('/checksheet/incoming-part/arrival-logs', [IncomingPartController::class, 'getArrivalLogs'])->name('incoming.parts.arrival_logs');
-        Route::get('/checksheet/incoming-part/check-first-time', [IncomingPartController::class, 'checkFirstTimeArrival'])->name('incoming.parts.check_first_time');
-        Route::get('/checksheet/incoming-material', [IncomingMaterialController::class, 'create'])->name('incoming.materials.create');
-        Route::post('/checksheet/incoming-material', [IncomingMaterialController::class, 'store'])->name('incoming.materials.store');
-        Route::get('/checksheet/incoming-sub-part', [IncomingSubPartController::class, 'create'])->name('incoming.sub_parts.create');
-        Route::post('/checksheet/incoming-sub-part', [IncomingSubPartController::class, 'store'])->name('incoming.sub_parts.store');
-        Route::get('/checksheet/incoming-export', [IncomingExportController::class, 'create'])->name('incoming.exports.create');
-        Route::post('/checksheet/incoming-export', [IncomingExportController::class, 'store'])->name('incoming.exports.store');
-        Route::get('/checksheet/incoming-chemical', [IncomingChemicalController::class, 'create'])->name('incoming.chemicals.create');
-        Route::post('/checksheet/incoming-chemical', [IncomingChemicalController::class, 'store'])->name('incoming.chemicals.store');
+        Route::middleware(['incoming_permission'])->group(function () {
+            Route::get('/checksheet/incoming-part', [IncomingPartController::class, 'create'])->name('incoming.parts.create');
+            Route::post('/checksheet/incoming-part', [IncomingPartController::class, 'store'])->name('incoming.parts.store');
+            Route::post('/checksheet/incoming-part/arrival', [IncomingPartController::class, 'storeArrival'])->name('incoming.parts.store_arrival');
+            Route::put('/checksheet/incoming-part/arrival/{id}', [IncomingPartController::class, 'updateArrival'])->name('incoming.parts.update_arrival');
+            Route::delete('/checksheet/incoming-part/arrival/{id}', [IncomingPartController::class, 'destroyArrival'])->name('incoming.parts.destroy_arrival');
+            Route::get('/checksheet/incoming-part/arrivals', [IncomingPartController::class, 'getArrivals'])->name('incoming.parts.arrivals');
+            Route::get('/checksheet/incoming-part/arrival-logs', [IncomingPartController::class, 'getArrivalLogs'])->name('incoming.parts.arrival_logs');
+            Route::get('/checksheet/incoming-part/check-first-time', [IncomingPartController::class, 'checkFirstTimeArrival'])->name('incoming.parts.check_first_time');
+            Route::get('/checksheet/incoming-material', [IncomingMaterialController::class, 'create'])->name('incoming.materials.create');
+            Route::post('/checksheet/incoming-material', [IncomingMaterialController::class, 'store'])->name('incoming.materials.store');
+            Route::get('/checksheet/incoming-sub-part', [IncomingSubPartController::class, 'create'])->name('incoming.sub_parts.create');
+            Route::post('/checksheet/incoming-sub-part', [IncomingSubPartController::class, 'store'])->name('incoming.sub_parts.store');
+            Route::get('/checksheet/incoming-export', [IncomingExportController::class, 'create'])->name('incoming.exports.create');
+            Route::post('/checksheet/incoming-export', [IncomingExportController::class, 'store'])->name('incoming.exports.store');
+            Route::get('/checksheet/incoming-chemical', [IncomingChemicalController::class, 'create'])->name('incoming.chemicals.create');
+            Route::post('/checksheet/incoming-chemical', [IncomingChemicalController::class, 'store'])->name('incoming.chemicals.store');
+        });
 
         // Operator Compliance Checksheet
         Route::get('/checksheet/kepatuhan-operator', [OperatorComplianceController::class, 'index'])->name('checksheet.operator_compliance.index');
@@ -274,22 +276,24 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/report/sortir-checksheets/print', [SortirChecksheetController::class, 'printView'])->name('sortir.print');
 
         // --- Incoming Routes (Reports & Export) ---
-        Route::get('/report/incoming-part', [IncomingPartController::class, 'index'])->name('incoming.parts.index');
-        Route::get('/report/incoming-material', [IncomingMaterialController::class, 'index'])->name('incoming.materials.index');
-        Route::get('/report/incoming-sub-part', [IncomingSubPartController::class, 'index'])->name('incoming.sub_parts.index');
-        Route::get('/report/incoming-export', [IncomingExportController::class, 'index'])->name('incoming.exports.index');
-        Route::get('/report/incoming-chemical', [IncomingChemicalController::class, 'index'])->name('incoming.chemicals.index');
-        Route::get('/report/incoming-part/export-pdf', [IncomingPartController::class, 'exportPdf'])->name('incoming.parts.export_pdf');
-        Route::get('/report/incoming-part/print', [IncomingPartController::class, 'printView'])->name('incoming.parts.print');
-        Route::get('/report/incoming-material/export-pdf', [IncomingMaterialController::class, 'exportPdf'])->name('incoming.materials.export_pdf');
-        Route::get('/report/incoming-material/print', [IncomingMaterialController::class, 'printView'])->name('incoming.materials.print');
-        Route::get('/report/incoming-sub-part/export-pdf', [IncomingSubPartController::class, 'exportPdf'])->name('incoming.sub_parts.export_pdf');
-        Route::get('/report/incoming-sub-part/print', [IncomingSubPartController::class, 'printView'])->name('incoming.sub_parts.print');
-        Route::get('/report/incoming-sub-part/{id}/leader-sampling-data', [IncomingSubPartController::class, 'getLeaderSamplingData'])->name('incoming.sub_parts.leader_sampling_data');
-        Route::get('/report/incoming-export/export-pdf', [IncomingExportController::class, 'exportPdf'])->name('incoming.exports.export_pdf');
-        Route::get('/report/incoming-export/print', [IncomingExportController::class, 'printView'])->name('incoming.exports.print');
-        Route::get('/report/incoming-chemical/export-pdf', [IncomingChemicalController::class, 'exportPdf'])->name('incoming.chemicals.export_pdf');
-        Route::get('/report/incoming-chemical/print', [IncomingChemicalController::class, 'printView'])->name('incoming.chemicals.print');
+        Route::middleware(['incoming_permission'])->group(function () {
+            Route::get('/report/incoming-part', [IncomingPartController::class, 'index'])->name('incoming.parts.index');
+            Route::get('/report/incoming-material', [IncomingMaterialController::class, 'index'])->name('incoming.materials.index');
+            Route::get('/report/incoming-sub-part', [IncomingSubPartController::class, 'index'])->name('incoming.sub_parts.index');
+            Route::get('/report/incoming-export', [IncomingExportController::class, 'index'])->name('incoming.exports.index');
+            Route::get('/report/incoming-chemical', [IncomingChemicalController::class, 'index'])->name('incoming.chemicals.index');
+            Route::get('/report/incoming-part/export-pdf', [IncomingPartController::class, 'exportPdf'])->name('incoming.parts.export_pdf');
+            Route::get('/report/incoming-part/print', [IncomingPartController::class, 'printView'])->name('incoming.parts.print');
+            Route::get('/report/incoming-material/export-pdf', [IncomingMaterialController::class, 'exportPdf'])->name('incoming.materials.export_pdf');
+            Route::get('/report/incoming-material/print', [IncomingMaterialController::class, 'printView'])->name('incoming.materials.print');
+            Route::get('/report/incoming-sub-part/export-pdf', [IncomingSubPartController::class, 'exportPdf'])->name('incoming.sub_parts.export_pdf');
+            Route::get('/report/incoming-sub-part/print', [IncomingSubPartController::class, 'printView'])->name('incoming.sub_parts.print');
+            Route::get('/report/incoming-sub-part/{id}/leader-sampling-data', [IncomingSubPartController::class, 'getLeaderSamplingData'])->name('incoming.sub_parts.leader_sampling_data');
+            Route::get('/report/incoming-export/export-pdf', [IncomingExportController::class, 'exportPdf'])->name('incoming.exports.export_pdf');
+            Route::get('/report/incoming-export/print', [IncomingExportController::class, 'printView'])->name('incoming.exports.print');
+            Route::get('/report/incoming-chemical/export-pdf', [IncomingChemicalController::class, 'exportPdf'])->name('incoming.chemicals.export_pdf');
+            Route::get('/report/incoming-chemical/print', [IncomingChemicalController::class, 'printView'])->name('incoming.chemicals.print');
+        });
 
         // Approval Actions
         Route::post('/checksheets/{id}/approve/{type}', [SubAssyChecksheetController::class, 'approve'])->name('admin.checksheets.approve');
@@ -353,24 +357,26 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/first-piece-approvals/bulk-approve', [FirstPieceApprovalController::class, 'bulkApprove'])->name('first_piece_approval.bulk_approve');
 
         // --- Incoming Routes (Approval) ---
-        Route::post('/incoming-part/{id}/approve/{type}', [IncomingPartController::class, 'approve'])->name('incoming.parts.approve');
-        Route::post('/incoming-part/{id}/reject/{type}', [IncomingPartController::class, 'reject'])->name('incoming.parts.reject');
-        Route::post('/incoming-material/{id}/approve/{type}', [IncomingMaterialController::class, 'approve'])->name('incoming.materials.approve');
-        Route::post('/incoming-material/{id}/reject/{type}', [IncomingMaterialController::class, 'reject'])->name('incoming.materials.reject');
-        Route::post('/incoming-sub-part/{id}/approve/{type}', [IncomingSubPartController::class, 'approve'])->name('incoming.sub_parts.approve');
-        Route::post('/incoming-sub-part/{id}/reject/{type}', [IncomingSubPartController::class, 'reject'])->name('incoming.sub_parts.reject');
-        Route::post('/incoming-export/{id}/approve/{type}', [IncomingExportController::class, 'approve'])->name('incoming.exports.approve');
-        Route::post('/incoming-export/{id}/reject/{type}', [IncomingExportController::class, 'reject'])->name('incoming.exports.reject');
-        
-        // Incoming Bulk Approval Routes
-        Route::post('/incoming-part/bulk-approve', [IncomingPartController::class, 'bulkApprove'])->name('incoming.parts.bulk_approve');
-        Route::post('/incoming-part/bulk-destroy', [IncomingPartController::class, 'bulkDestroy'])->name('incoming.parts.bulk_destroy');
-        Route::post('/incoming-material/bulk-approve', [IncomingMaterialController::class, 'bulkApprove'])->name('incoming.materials.bulk_approve');
-        Route::post('/incoming-sub-part/bulk-approve', [IncomingSubPartController::class, 'bulkApprove'])->name('incoming.sub_parts.bulk_approve');
-        Route::post('/incoming-export/bulk-approve', [IncomingExportController::class, 'bulkApprove'])->name('incoming.exports.bulk_approve');
-        Route::post('/incoming-chemical/bulk-approve', [IncomingChemicalController::class, 'bulkApprove'])->name('incoming.chemicals.bulk_approve');
-        Route::post('/incoming-chemical/{id}/approve/{type}', [IncomingChemicalController::class, 'approve'])->name('incoming.chemicals.approve');
-        Route::post('/incoming-chemical/{id}/reject/{type}', [IncomingChemicalController::class, 'reject'])->name('incoming.chemicals.reject');
+        Route::middleware(['incoming_permission'])->group(function () {
+            Route::post('/incoming-part/{id}/approve/{type}', [IncomingPartController::class, 'approve'])->name('incoming.parts.approve');
+            Route::post('/incoming-part/{id}/reject/{type}', [IncomingPartController::class, 'reject'])->name('incoming.parts.reject');
+            Route::post('/incoming-material/{id}/approve/{type}', [IncomingMaterialController::class, 'approve'])->name('incoming.materials.approve');
+            Route::post('/incoming-material/{id}/reject/{type}', [IncomingMaterialController::class, 'reject'])->name('incoming.materials.reject');
+            Route::post('/incoming-sub-part/{id}/approve/{type}', [IncomingSubPartController::class, 'approve'])->name('incoming.sub_parts.approve');
+            Route::post('/incoming-sub-part/{id}/reject/{type}', [IncomingSubPartController::class, 'reject'])->name('incoming.sub_parts.reject');
+            Route::post('/incoming-export/{id}/approve/{type}', [IncomingExportController::class, 'approve'])->name('incoming.exports.approve');
+            Route::post('/incoming-export/{id}/reject/{type}', [IncomingExportController::class, 'reject'])->name('incoming.exports.reject');
+            
+            // Incoming Bulk Approval Routes
+            Route::post('/incoming-part/bulk-approve', [IncomingPartController::class, 'bulkApprove'])->name('incoming.parts.bulk_approve');
+            Route::post('/incoming-part/bulk-destroy', [IncomingPartController::class, 'bulkDestroy'])->name('incoming.parts.bulk_destroy');
+            Route::post('/incoming-material/bulk-approve', [IncomingMaterialController::class, 'bulkApprove'])->name('incoming.materials.bulk_approve');
+            Route::post('/incoming-sub-part/bulk-approve', [IncomingSubPartController::class, 'bulkApprove'])->name('incoming.sub_parts.bulk_approve');
+            Route::post('/incoming-export/bulk-approve', [IncomingExportController::class, 'bulkApprove'])->name('incoming.exports.bulk_approve');
+            Route::post('/incoming-chemical/bulk-approve', [IncomingChemicalController::class, 'bulkApprove'])->name('incoming.chemicals.bulk_approve');
+            Route::post('/incoming-chemical/{id}/approve/{type}', [IncomingChemicalController::class, 'approve'])->name('incoming.chemicals.approve');
+            Route::post('/incoming-chemical/{id}/reject/{type}', [IncomingChemicalController::class, 'reject'])->name('incoming.chemicals.reject');
+        });
 
     });
 
@@ -456,21 +462,23 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/sortir-checksheets/{id}', [SortirChecksheetController::class, 'destroy'])->name('sortir.destroy');
 
             // --- Incoming Routes (Management) ---
-            Route::get('incoming-part/{id}/edit', [IncomingPartController::class, 'edit'])->name('incoming.parts.edit');
-            Route::put('incoming-part/{id}', [IncomingPartController::class, 'update'])->name('incoming.parts.update');
-            Route::delete('incoming-part/{id}', [IncomingPartController::class, 'destroy'])->name('incoming.parts.destroy');
-            Route::get('incoming-material/{id}/edit', [IncomingMaterialController::class, 'edit'])->name('incoming.materials.edit');
-            Route::put('incoming-material/{id}', [IncomingMaterialController::class, 'update'])->name('incoming.materials.update');
-            Route::delete('incoming-material/{id}', [IncomingMaterialController::class, 'destroy'])->name('incoming.materials.destroy');
-            Route::get('incoming-sub-part/{id}/edit', [IncomingSubPartController::class, 'edit'])->name('incoming.sub_parts.edit');
-            Route::put('incoming-sub-part/{id}', [IncomingSubPartController::class, 'update'])->name('incoming.sub_parts.update');
-            Route::delete('incoming-sub-part/{id}', [IncomingSubPartController::class, 'destroy'])->name('incoming.sub_parts.destroy');
-            Route::get('incoming-export/{id}/edit', [IncomingExportController::class, 'edit'])->name('incoming.exports.edit');
-            Route::put('incoming-export/{id}', [IncomingExportController::class, 'update'])->name('incoming.exports.update');
-            Route::delete('incoming-export/{id}', [IncomingExportController::class, 'destroy'])->name('incoming.exports.destroy');
-            Route::get('incoming-chemical/{id}/edit', [IncomingChemicalController::class, 'edit'])->name('incoming.chemicals.edit');
-            Route::put('incoming-chemical/{id}', [IncomingChemicalController::class, 'update'])->name('incoming.chemicals.update');
-            Route::delete('incoming-chemical/{id}', [IncomingChemicalController::class, 'destroy'])->name('incoming.chemicals.destroy');
+            Route::middleware(['incoming_permission'])->group(function () {
+                Route::get('incoming-part/{id}/edit', [IncomingPartController::class, 'edit'])->name('incoming.parts.edit');
+                Route::put('incoming-part/{id}', [IncomingPartController::class, 'update'])->name('incoming.parts.update');
+                Route::delete('incoming-part/{id}', [IncomingPartController::class, 'destroy'])->name('incoming.parts.destroy');
+                Route::get('incoming-material/{id}/edit', [IncomingMaterialController::class, 'edit'])->name('incoming.materials.edit');
+                Route::put('incoming-material/{id}', [IncomingMaterialController::class, 'update'])->name('incoming.materials.update');
+                Route::delete('incoming-material/{id}', [IncomingMaterialController::class, 'destroy'])->name('incoming.materials.destroy');
+                Route::get('incoming-sub-part/{id}/edit', [IncomingSubPartController::class, 'edit'])->name('incoming.sub_parts.edit');
+                Route::put('incoming-sub-part/{id}', [IncomingSubPartController::class, 'update'])->name('incoming.sub_parts.update');
+                Route::delete('incoming-sub-part/{id}', [IncomingSubPartController::class, 'destroy'])->name('incoming.sub_parts.destroy');
+                Route::get('incoming-export/{id}/edit', [IncomingExportController::class, 'edit'])->name('incoming.exports.edit');
+                Route::put('incoming-export/{id}', [IncomingExportController::class, 'update'])->name('incoming.exports.update');
+                Route::delete('incoming-export/{id}', [IncomingExportController::class, 'destroy'])->name('incoming.exports.destroy');
+                Route::get('incoming-chemical/{id}/edit', [IncomingChemicalController::class, 'edit'])->name('incoming.chemicals.edit');
+                Route::put('incoming-chemical/{id}', [IncomingChemicalController::class, 'update'])->name('incoming.chemicals.update');
+                Route::delete('incoming-chemical/{id}', [IncomingChemicalController::class, 'destroy'])->name('incoming.chemicals.destroy');
+            });
         });
     });
 

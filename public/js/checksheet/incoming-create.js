@@ -472,7 +472,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         $.ajax({
             url: window.INCOMING_PART_CONFIG.arrivalsUrl,
-            data: { item_id: itemId },
+            data: { item_id: itemId, plant: window.INCOMING_PART_CONFIG.plantId || '' },
             success: function(arrivals) {
                 window.currentArrivalsList = arrivals || [];
 
@@ -696,7 +696,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!arrivalId && tglDatang && qtyDatang && parseInt(qtyDatang) > 0 && window.INCOMING_PART_CONFIG && window.INCOMING_PART_CONFIG.checkFirstTimeUrl) {
             $.ajax({
                 url: window.INCOMING_PART_CONFIG.checkFirstTimeUrl,
-                data: { item_id: itemId },
+                data: { item_id: itemId, plant: window.INCOMING_PART_CONFIG.plantId || '' },
                 success: function(res) {
                     if (!res.is_first_time) {
                         Swal.fire({

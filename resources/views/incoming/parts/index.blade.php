@@ -116,17 +116,12 @@
         $plantCode = (is_string($plant) && strlen($plant) > 30) ? \App\Models\Plant::where('id', $plant)->value('code') : (string) $plant;
         $plantCode = strtolower($plantCode ?: 'karawang');
 
-        // Resolve menu IDs for permission checks (support for duplicate plant routes)
-        $menuIds = \App\Models\AppMenu::where('route', 'incoming.parts.index')->pluck('id');
-        $canExport = true; $canEdit = true; $canDelete = true;
-        if ($menuIds->isNotEmpty()) {
-            $canExport = false; $canEdit = false; $canDelete = false;
-            foreach ($menuIds as $mId) {
-                if (auth()->user()->hasPermission($mId, 'export')) $canExport = true;
-                if (auth()->user()->hasPermission($mId, 'edit')) $canEdit = true;
-                if (auth()->user()->hasPermission($mId, 'delete')) $canDelete = true;
-            }
-        }
+        // Resolve permissions specifically for the active plant menu
+        $canExport = \App\Helpers\AppMenu::checkPermission('incoming.parts.index', 'export', null, $plantCode);
+        $canEdit = \App\Helpers\AppMenu::checkPermission('incoming.parts.index', 'edit', null, $plantCode);
+        $canDelete = \App\Helpers\AppMenu::checkPermission('incoming.parts.index', 'delete', null, $plantCode);
+        $canApprove = \App\Helpers\AppMenu::checkPermission('incoming.parts.index', 'approve', null, $plantCode);
+        $canApproveAll = \App\Helpers\AppMenu::checkPermission('incoming.parts.index', 'approve_all', null, $plantCode);
 
         $docHeader = \App\Models\GeneralSetting::getDocHeader('incoming_parts', $plantCode, [
             'no_dokumen' => 'QC-KRW-F-0210',
@@ -467,22 +462,21 @@
                             @php
                                 $user = auth()->user();
                                 $isAdmin = $user->role === 'admin';
-                                $isJakarta = strtolower(optional($user->plant)->code) === 'jakarta' || strtolower(request('plant') ?? '') === 'jakarta';
-                                $isSpvJakarta = $user->role === 'supervisor' && $isJakarta;
-                                $isKaruJakarta = $user->role === 'karu_qc' && $isJakarta;
+                                $isJakarta = ($plantCode === 'jakarta');
+                                $allowApproval = !$isJakarta || $canApprove;
 
-                                $canApproveKaru = ($user->role === 'karu_qc' || $isAdmin) 
+                                $canApproveKaru = $allowApproval && ($user->role === 'karu_qc' || $isAdmin)
                                     && (empty($cs->kashift_qc) || $cs->kashift_qc === 'REJECTED');
 
-                                $canApproveSupervisor = ($user->role === 'supervisor' || $isAdmin) 
+                                $canApproveSupervisor = $allowApproval && ($user->role === 'supervisor' || $isAdmin)
                                     && (empty($cs->supervisor_qc) || $cs->supervisor_qc === 'REJECTED')
                                     && (!empty($cs->kashift_qc) && $cs->kashift_qc !== 'REJECTED');
 
-                                $canApproveAsstManager = (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin) 
+                                $canApproveAsstManager = $allowApproval && (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin)
                                     && (empty($cs->asst_manager_qc) || $cs->asst_manager_qc === 'REJECTED')
                                     && (!empty($cs->supervisor_qc) && $cs->supervisor_qc !== 'REJECTED');
 
-                                $canApproveManager = (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin) 
+                                $canApproveManager = $allowApproval && (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin)
                                     && (empty($cs->manager_qc) || $cs->manager_qc === 'REJECTED')
                                     && (!empty($cs->asst_manager_qc) && $cs->asst_manager_qc !== 'REJECTED');
                             @endphp
@@ -869,7 +863,7 @@
                     <i class="fas fa-trash-alt mr-1"></i> Hapus Terpilih
                 </button>
             @endif
-            @if(auth()->user()->role !== 'operator')
+            @if((!$plantCode || $plantCode !== 'jakarta') && auth()->user()->role !== 'operator' || ($plantCode === 'jakarta' && $canApproveAll))
                 <button type="button" class="btn btn-success btn-sm shadow-sm rounded-pill px-3" id="btnBulkApproveSelected">
                     <i class="fas fa-check-circle mr-1"></i> Approve Terpilih
                 </button>
@@ -1245,7 +1239,8 @@
                         type: 'POST',
                         data: {
                             _token: "{{ csrf_token() }}",
-                            ids: selectedIds
+                            ids: selectedIds,
+                            plant: "{{ request('plant') ?? optional(auth()->user()->plant)->code ?? '' }}"
                         },
                         success: function (response) {
                             if (response.success) {
@@ -1296,7 +1291,8 @@
                     data: {
                         _token: "{{ csrf_token() }}",
                         ids: selectedIds,
-                        approval_type: approvalType
+                        approval_type: approvalType,
+                        plant: plantCode
                     },
                     success: function (response) {
                         if (response.success) {

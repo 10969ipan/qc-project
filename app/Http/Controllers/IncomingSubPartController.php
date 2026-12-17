@@ -154,15 +154,18 @@ class IncomingSubPartController extends Controller
             }
             $message = 'Data Incoming Sub-Part berhasil disimpan.';
 
+            $plantCode = \App\Helpers\AppMenu::resolvePlantCode($request->get('plant') ?? $request->get('plant_id')) ?? 'karawang';
+            $indexUrl = route('incoming.sub_parts.index', ['plant' => $plantCode]);
+
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'index_url' => route('incoming.sub_parts.index', ['plant' => $request->get('plant', auth()->user()->plant_id)])
+                    'index_url' => $indexUrl
                 ]);
             }
 
-            return redirect()->route('incoming.sub_parts.index', ['plant' => $request->get('plant', auth()->user()->plant_id)])
+            return redirect()->to($indexUrl)
                 ->with('success', $message);
         } catch (\Exception $e) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -178,7 +181,10 @@ class IncomingSubPartController extends Controller
     public function edit($id)
     {
         $checksheet = IncomingSubPart::findOrFail($id);
-        $items = Item::byCategory('Incoming Sub-Part')->orderBy('name')->get();
+        $items = Item::byCategory('Incoming Sub-Part')
+            ->when($checksheet->plant_id, fn($q) => $q->where('plant_id', $checksheet->plant_id))
+            ->orderBy('name')
+            ->get();
 
         if (request()->ajax()) {
             return view('incoming.sub_parts.partials.edit_form', compact('checksheet', 'items'));

@@ -1,6 +1,7 @@
-<form action="{{ route('incoming.parts.update', $checksheet->id) }}" method="POST" id="editChecksheetForm">
+<form action="{{ route('incoming.parts.update', ['id' => $checksheet->id, 'plant' => request('plant')]) }}" method="POST" id="editChecksheetForm">
     @csrf
     @method('PUT')
+    <input type="hidden" name="plant" value="{{ request('plant') ?? optional($checksheet->plant)->code }}">
 
     @php
         $tglDatangVal = $checksheet->tanggal_datang ?? ($checksheet->arrival->tanggal_datang ?? null);

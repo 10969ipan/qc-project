@@ -131,15 +131,18 @@ class IncomingMaterialController extends Controller
             }
             $message = 'Data Incoming Material berhasil disimpan.';
 
+            $plantCode = \App\Helpers\AppMenu::resolvePlantCode($request->get('plant') ?? $request->get('plant_id')) ?? 'karawang';
+            $indexUrl = route('incoming.materials.index', ['plant' => $plantCode]);
+
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => $message,
-                    'index_url' => route('incoming.materials.index', ['plant' => $request->get('plant', auth()->user()->plant_id)])
+                    'index_url' => $indexUrl
                 ]);
             }
 
-            return redirect()->route('incoming.materials.index', ['plant' => $request->get('plant', auth()->user()->plant_id)])
+            return redirect()->to($indexUrl)
                 ->with('success', $message);
         } catch (\Exception $e) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -155,7 +158,10 @@ class IncomingMaterialController extends Controller
     public function edit($id)
     {
         $checksheet = IncomingMaterial::findOrFail($id);
-        $items = Item::byCategory('Incoming Material')->orderBy('name')->get();
+        $items = Item::byCategory('Incoming Material')
+            ->when($checksheet->plant_id, fn($q) => $q->where('plant_id', $checksheet->plant_id))
+            ->orderBy('name')
+            ->get();
 
         if (request()->ajax()) {
             return view('incoming.materials.partials.edit_form', compact('checksheet', 'items'));

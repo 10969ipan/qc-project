@@ -1,5 +1,6 @@
-<form action="{{ route('incoming.chemicals.update', $checksheet->id) }}" method="POST" id="editChecksheetForm">
+<form action="{{ route('incoming.chemicals.update', ['id' => $checksheet->id, 'plant' => request('plant')]) }}" method="POST" id="editChecksheetForm">
     @csrf @method('PUT')
+    <input type="hidden" name="plant" value="{{ request('plant') ?? optional($checksheet->plant)->code }}">
     <div class="row">
         <div class="col-md-6 form-group">
             <label class="font-weight-bold">Chemical Name</label>

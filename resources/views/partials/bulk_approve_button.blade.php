@@ -7,7 +7,9 @@
     $user = auth()->user();
     $userRole = $user->role ?? '';
     $approvalRoles = ['admin', 'kashift', 'kashift_qc', 'karu_qc', 'kashift_plating', 'supervisor', 'supervisor_qc', 'supervisor_plating', 'asst_manager', 'asst_manager_qc', 'asst_manager_plating', 'manager', 'manager_qc', 'manager_plating'];
-    $canBulkApprove = in_array($userRole, $approvalRoles) || \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all');
+    $canBulkApprove = \App\Helpers\AppMenu::isIncomingJakartaContext()
+        ? \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all', null, 'jakarta')
+        : (in_array($userRole, $approvalRoles) || \App\Helpers\AppMenu::checkPermission(Route::currentRouteName(), 'approve_all'));
 
     if (!empty($itemsToCheck) && count($itemsToCheck) > 0) {
         foreach ($itemsToCheck as $cs) {

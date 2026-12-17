@@ -196,12 +196,11 @@
 
         $approvalOrder = $approvalOrder ?? ['kashift', 'supervisor', 'asst_manager', 'manager'];
 
-        // Resolve menu ID for permission checks
-        $currentMenu = \App\Models\AppMenu::where('route', 'incoming.sub_parts.index')->first();
-        $menuId = $currentMenu ? $currentMenu->id : null;
-        $canExport = $menuId ? auth()->user()->hasPermission($menuId, 'export') : true;
-        $canEdit = $menuId ? auth()->user()->hasPermission($menuId, 'edit') : true;
-        $canDelete = $menuId ? auth()->user()->hasPermission($menuId, 'delete') : true;
+        // Resolve permissions specifically for the active plant menu
+        $canExport = \App\Helpers\AppMenu::checkPermission('incoming.sub_parts.index', 'export', null, $plantCode);
+        $canEdit = \App\Helpers\AppMenu::checkPermission('incoming.sub_parts.index', 'edit', null, $plantCode);
+        $canDelete = \App\Helpers\AppMenu::checkPermission('incoming.sub_parts.index', 'delete', null, $plantCode);
+        $canApprove = \App\Helpers\AppMenu::checkPermission('incoming.sub_parts.index', 'approve', null, $plantCode);
 
         $docHeader = $docHeader ?? \App\Models\GeneralSetting::getDocHeader('incoming_sub_parts', $plantCode, [
             'no_dokumen' => 'QC-KRW-F-0212',
@@ -501,22 +500,22 @@
                             @php
                                 $user = auth()->user();
                                 $isAdmin = $user->role === 'admin';
-                                $isJakarta = strtolower(optional($user->plant)->code) === 'jakarta';
-                                $isSpvJakarta = $user->role === 'supervisor' && $isJakarta;
+                                $isJakarta = ($plantCode === 'jakarta');
                                 $isKaruJakarta = $user->role === 'karu_qc' && $isJakarta;
+                                $allowApproval = !$isJakarta || $canApprove;
 
-                                $canApproveKashift = (in_array($user->role, ['kashift', 'kashift_qc']) || $isAdmin || $isSpvJakarta || $isKaruJakarta) 
+                                $canApproveKashift = $allowApproval && (in_array($user->role, ['kashift', 'kashift_qc']) || $isAdmin || $isKaruJakarta)
                                     && (empty($cs->kashift_qc) || $cs->kashift_qc === 'REJECTED');
 
-                                $canApproveSupervisor = (in_array($user->role, ['supervisor', 'supervisor_qc']) || $isAdmin) 
+                                $canApproveSupervisor = $allowApproval && (in_array($user->role, ['supervisor', 'supervisor_qc']) || $isAdmin)
                                     && (empty($cs->supervisor_qc) || $cs->supervisor_qc === 'REJECTED')
                                     && (!empty($cs->kashift_qc) && $cs->kashift_qc !== 'REJECTED');
 
-                                $canApproveAsst = (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin) 
+                                $canApproveAsst = $allowApproval && (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin)
                                     && (empty($cs->asst_manager_qc) || $cs->asst_manager_qc === 'REJECTED')
                                     && (!empty($cs->supervisor_qc) && $cs->supervisor_qc !== 'REJECTED');
 
-                                $canApproveManager = (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin) 
+                                $canApproveManager = $allowApproval && (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin)
                                     && (empty($cs->manager_qc) || $cs->manager_qc === 'REJECTED')
                                     && (!empty($cs->asst_manager_qc) && $cs->asst_manager_qc !== 'REJECTED');
                             @endphp
@@ -1131,8 +1130,8 @@
                                     @endif
 
                                     @include('partials.action_dropdown', [
-                                        'canEdit'      => $canEdit && !in_array($user->role, ['inspector']),
-                                        'canDelete'    => $canDelete && !in_array($user->role, ['inspector']),
+                                        'canEdit'      => $isJakarta ? $canEdit : ($canEdit && !in_array($user->role, ['inspector'])),
+                                        'canDelete'    => $isJakarta ? $canDelete : ($canDelete && !in_array($user->role, ['inspector'])),
                                         'editUrl'      => route('incoming.sub_parts.edit', array_merge(['id' => $cs->id], request()->all())),
                                         'deleteRoute'  => route('incoming.sub_parts.destroy', array_merge(request()->query(), ['id' => $cs->id])),
                                         'deleteParams' => [],

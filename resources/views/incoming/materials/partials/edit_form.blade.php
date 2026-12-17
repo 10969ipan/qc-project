@@ -1,6 +1,7 @@
-<form action="{{ route('incoming.materials.update', $checksheet->id) }}" method="POST" id="editChecksheetForm" novalidate>
+<form action="{{ route('incoming.materials.update', ['id' => $checksheet->id, 'plant' => request('plant')]) }}" method="POST" id="editChecksheetForm" novalidate>
     @csrf
     @method('PUT')
+    <input type="hidden" name="plant" value="{{ request('plant') ?? optional($checksheet->plant)->code }}">
 
     <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.9rem;">INFORMASI MATERIAL & WAKTU</div>
     <div class="row">

@@ -3,6 +3,9 @@
     <div id="modal-errors" class="mb-3" style="display: none;"></div>
     @csrf
     @method('PUT')
+    @if(!request()->has('plant'))
+        <input type="hidden" name="plant" value="{{ optional($checksheet->plant)->code }}">
+    @endif
     @php
         $defects = is_array($checksheet->defects) ? $checksheet->defects : json_decode($checksheet->defects, true) ?? [];
     @endphp

@@ -122,9 +122,11 @@ trait HasChecksheetApproval
                     $isAllowed = true;
                 }
 
+                $recordPlantCode = strtolower(optional($checksheet->plant)->code ?? '');
+
                 // 2. Special case: Jakarta 'karu_qc' can approve 'kashift' level
                 // acting as 'Kepala Regu'
-                if (strtolower(optional($user->plant)->code) === 'jakarta' && $type === 'kashift') {
+                if (($recordPlantCode === 'jakarta' || strtolower(optional($user->plant)->code) === 'jakarta') && $type === 'kashift') {
                     if ($user->role === 'karu_qc') {
                         $isAllowed = true;
                     }
@@ -134,6 +136,14 @@ trait HasChecksheetApproval
                 if ($request->filled('leader_dimension_check') && $this->normalizeApprovalType($type) === 'kashift') {
                     if (in_array($user->role, ['kashift', 'kashift_qc', 'karu_qc', 'supervisor', 'supervisor_qc', 'asst_manager', 'asst_manager_qc', 'manager', 'manager_qc'])) {
                         $isAllowed = true;
+                    }
+                }
+
+                // 4. Enforce configured Settings permission for Plant Jakarta Incoming
+                if (str_contains($modelClass, 'Incoming') && ($recordPlantCode === 'jakarta' || strtolower((string) $request->input('plant', '')) === 'jakarta')) {
+                    $routeName = \Route::currentRouteName();
+                    if ($routeName && !\App\Helpers\AppMenu::checkPermission($routeName, 'approve', $user, 'jakarta')) {
+                        $isAllowed = false;
                     }
                 }
 
@@ -437,9 +447,18 @@ trait HasChecksheetApproval
                     $isAllowed = true;
                 }
 
-                if (strtolower(optional($user->plant)->code) === 'jakarta' && $type === 'kashift') {
-                    if ($user->role === 'karu_qc' || $user->role === 'supervisor') {
+                $recordPlantCode = strtolower(optional($checksheet->plant)->code ?? '');
+
+                if (($recordPlantCode === 'jakarta' || strtolower(optional($user->plant)->code) === 'jakarta') && $type === 'kashift') {
+                    if ($user->role === 'karu_qc') {
                         $isAllowed = true;
+                    }
+                }
+
+                if (str_contains($modelClass, 'Incoming') && ($recordPlantCode === 'jakarta' || strtolower((string) $request->input('plant', '')) === 'jakarta')) {
+                    $routeName = \Route::currentRouteName();
+                    if ($routeName && !\App\Helpers\AppMenu::checkPermission($routeName, 'approve', $user, 'jakarta')) {
+                        $isAllowed = false;
                     }
                 }
 

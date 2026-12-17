@@ -97,12 +97,11 @@
 
         $approvalOrder = $approvalOrder ?? ['kashift', 'supervisor', 'asst_manager', 'manager'];
 
-        // Resolve menu ID for permission checks
-        $currentMenu = \App\Models\AppMenu::where('route', 'incoming.exports.index')->first();
-        $menuId = $currentMenu ? $currentMenu->id : null;
-        $canExport = $menuId ? auth()->user()->hasPermission($menuId, 'export') : true;
-        $canEdit = $menuId ? auth()->user()->hasPermission($menuId, 'edit') : true;
-        $canDelete = $menuId ? auth()->user()->hasPermission($menuId, 'delete') : true;
+        // Resolve permissions specifically for the active plant menu
+        $canExport = \App\Helpers\AppMenu::checkPermission('incoming.exports.index', 'export', null, $plantCode);
+        $canEdit = \App\Helpers\AppMenu::checkPermission('incoming.exports.index', 'edit', null, $plantCode);
+        $canDelete = \App\Helpers\AppMenu::checkPermission('incoming.exports.index', 'delete', null, $plantCode);
+        $canApprove = \App\Helpers\AppMenu::checkPermission('incoming.exports.index', 'approve', null, $plantCode);
 
         $docHeader = $docHeader ?? \App\Models\GeneralSetting::getDocHeader('incoming_exports', $plantCode, [
             'no_dokumen' => 'QC-KRW-F-0215',
@@ -333,12 +332,14 @@
                         <i class="fas fa-arrow-left fa-sm mr-1"></i> Kembali
                     </a>
                 @endif
+                @if($canExport)
                 <a href="{{ route('incoming.exports.print', request()->query()) }}"
                     target="_blank"
                     class="btn btn-sm shadow-sm rounded-pill px-2 py-1 no-loader btn-print-direct d-flex align-items-center" title="Print"
                     style="background-color: #17a589; color: white; font-size: 0.68rem; height: 26px;">
                     <i class="fas fa-print fa-sm mr-1"></i> Cetak
                 </a>
+                @endif
             </div>
         </form>
 
@@ -397,22 +398,22 @@
                             @php
                                 $user = auth()->user();
                                 $isAdmin = $user->role === 'admin';
-                                $isJakarta = strtolower(optional($user->plant)->code) === 'jakarta';
-                                $isSpvJakarta = $user->role === 'supervisor' && $isJakarta;
+                                $isJakarta = ($plantCode === 'jakarta');
                                 $isKaruJakarta = $user->role === 'karu_qc' && $isJakarta;
+                                $allowApproval = !$isJakarta || $canApprove;
 
-                                $canApproveKashift = (in_array($user->role, ['kashift', 'kashift_qc']) || $isAdmin || $isSpvJakarta || $isKaruJakarta) 
+                                $canApproveKashift = $allowApproval && (in_array($user->role, ['kashift', 'kashift_qc']) || $isAdmin || $isKaruJakarta)
                                     && (empty($cs->kashift_qc) || $cs->kashift_qc === 'REJECTED');
 
-                                $canApproveSupervisor = ($user->role === 'supervisor' || $isAdmin) 
+                                $canApproveSupervisor = $allowApproval && ($user->role === 'supervisor' || $isAdmin)
                                     && (empty($cs->supervisor_qc) || $cs->supervisor_qc === 'REJECTED')
                                     && (!empty($cs->kashift_qc) && $cs->kashift_qc !== 'REJECTED');
 
-                                $canApproveAsst = (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin) 
+                                $canApproveAsst = $allowApproval && (in_array($user->role, ['asst_manager', 'asst_manager_qc']) || $isAdmin)
                                     && (empty($cs->asst_manager_qc) || $cs->asst_manager_qc === 'REJECTED')
                                     && (!empty($cs->supervisor_qc) && $cs->supervisor_qc !== 'REJECTED');
 
-                                $canApproveManager = (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin) 
+                                $canApproveManager = $allowApproval && (in_array($user->role, ['manager', 'manager_qc']) || $isAdmin)
                                     && (empty($cs->manager_qc) || $cs->manager_qc === 'REJECTED')
                                     && (!empty($cs->asst_manager_qc) && $cs->asst_manager_qc !== 'REJECTED');
                             @endphp
@@ -575,8 +576,8 @@
                                     @endif
 
                                     @include('partials.action_dropdown', [
-                                        'canEdit'      => $canEdit && !in_array($user->role, ['inspector']),
-                                        'canDelete'    => $canDelete && !in_array($user->role, ['inspector']),
+                                        'canEdit'      => $isJakarta ? $canEdit : ($canEdit && !in_array($user->role, ['inspector'])),
+                                        'canDelete'    => $isJakarta ? $canDelete : ($canDelete && !in_array($user->role, ['inspector'])),
                                         'editUrl'      => route('incoming.exports.edit', array_merge(['id' => $cs->id], request()->all())),
                                         'deleteRoute'  => route('incoming.exports.destroy', array_merge(request()->query(), ['id' => $cs->id])),
                                         'deleteParams' => [],
