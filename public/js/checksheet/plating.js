@@ -2549,8 +2549,7 @@ class PlatingCreate {
         $("#aql_info").toggle(totalQty > 0);
 
         const isScanned = $("#isScannedInput").val() === "1";
-        const balanceIn = isScanned ? 0 : (parseInt($("#qtyFromBalanceInput").val()) || 0);
-        const ok = Math.max(0, totalQty + balanceIn - ng);
+        const ok = Math.max(0, totalQty - ng);
         $('input[name="total_ok"]').val(ok);
 
         // Toggle whole column visibility

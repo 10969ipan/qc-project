@@ -332,13 +332,20 @@
                         <div style="font-size: 7px; color: #000;">{{ $checksheet->item->customer ?? '-' }}</div>
                     </td>
 
+                    @php
+                        $balIn = (int) ($checksheet->qty_from_balance ?? 0);
+                        $rawCheckOk = max(0, (int) ($checksheet->total_qty ?? 0) - (int) ($checksheet->total_ng ?? 0));
+                        $displayOk = ($balIn > 0 && (int) $checksheet->total_ok === ($rawCheckOk + $balIn))
+                            ? $rawCheckOk
+                            : (int) $checksheet->total_ok;
+                    @endphp
                     <td style="white-space: nowrap;">
                         {{ number_format($checksheet->total_qty) }} / {{ number_format($checksheet->sampling_qty) }} Pcs
                     </td>
                     <td style="font-weight: bold; color: #000;">
-                        {{ $checksheet->total_ok }}
-                        @if(($checksheet->qty_from_balance ?? 0) > 0)
-                            <div style="font-size: 6px; font-weight: normal; color: #333;">(+{{ $checksheet->qty_from_balance }})</div>
+                        {{ $displayOk }}
+                        @if($balIn > 0)
+                            <div style="font-size: 6px; font-weight: normal; color: #333;">+{{ $balIn }}</div>
                         @endif
                     </td>
                     <td style="font-weight: bold; color: #000;">{{ $checksheet->total_ng }}</td>

@@ -322,14 +322,13 @@
         if (typeof jQuery === 'undefined') return;
         
         (function($) {
-            // Plating uses 100% check (Sampling = Total Qty; Total OK includes merged Balance Part)
+            // Plating uses 100% check (Sampling = Total Qty; Total OK = Total Qty - Total NG)
             function updateJudgment() {
                 const totalQty = parseInt($('#total_qty_edit').val()) || 0;
                 const totalNg = parseInt($('#total_ng_edit').val()) || 0;
-                const qtyFromBalance = parseInt($('#total_ok_edit').data('qty-from-balance')) || 0;
-                
+
                 $('#sampling_qty_edit').val(totalQty);
-                $('#total_ok_edit').val(Math.max(0, totalQty + qtyFromBalance - totalNg));
+                $('#total_ok_edit').val(Math.max(0, totalQty - totalNg));
 
                 // Standard and Autojudgment logic
                 const judgment = totalNg === 0 ? 'OK' : 'NG';

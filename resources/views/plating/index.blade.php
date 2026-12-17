@@ -631,13 +631,20 @@
                                     <small class="text-muted">{{ $checksheet->item->part_number ?? '-' }}</small>
                                 </td>
                                 <td class="align-middle text-nowrap">{{ $checksheet->item->customer ?? '-' }}</td>
+                                @php
+                                    $balIn = (int) ($checksheet->qty_from_balance ?? 0);
+                                    $rawCheckOk = max(0, (int) ($checksheet->total_qty ?? 0) - (int) ($checksheet->total_ng ?? 0));
+                                    $displayOk = ($balIn > 0 && (int) $checksheet->total_ok === ($rawCheckOk + $balIn))
+                                        ? $rawCheckOk
+                                        : (int) $checksheet->total_ok;
+                                @endphp
                                 <td class="align-middle">{{ $checksheet->total_qty }}</td>
                                 <td class="align-middle text-success font-weight-bold">
-                                    {{ $checksheet->total_ok }}
-                                    @if(($checksheet->qty_from_balance ?? 0) > 0)
+                                    {{ $displayOk }}
+                                    @if($balIn > 0)
                                         <div class="text-dark font-weight-normal text-nowrap" style="font-size: 0.52rem; line-height: 1.05;"
-                                            title="Termasuk {{ $checksheet->qty_from_balance }} pcs dari Balance Part lot sebelumnya">
-                                            (+{{ $checksheet->qty_from_balance }})
+                                            title="Gabungan {{ $balIn }} pcs dari Balance Part lot sebelumnya">
+                                            +{{ $balIn }}
                                         </div>
                                     @endif
                                 </td>

@@ -1004,7 +1004,7 @@ class PlatingChecksheetService extends BaseService
             ->whereIn('plating_shift', $shifts)
             ->whereIn('no_lot', $lots)
             ->orderBy('id', 'asc')
-            ->get(['id', 'date', 'shift', 'operator_initials', 'plating_date', 'plating_shift', 'no_lot', 'total_ok', 'qty_from_balance', 'qty_leftover_out', 'qr_queue_closed_at', 'created_at']);
+            ->get(['id', 'date', 'shift', 'operator_initials', 'plating_date', 'plating_shift', 'no_lot', 'total_qty', 'total_ok', 'total_ng', 'qty_from_balance', 'qty_leftover_out', 'qr_queue_closed_at', 'created_at']);
 
         $manualByKey = [];
         foreach ($manualRows as $r) {
@@ -1085,8 +1085,12 @@ class PlatingChecksheetService extends BaseService
 
             $targetQtyRaw = 0;
             foreach ($stages as $st) {
-                $targetQtyRaw += (int) ($st->total_ok ?? 0)
-                    + (int) ($st->qty_from_balance ?? 0);
+                $okVal = (int) ($st->total_ok ?? 0);
+                $balIn = (int) ($st->qty_from_balance ?? 0);
+                $rawCheckOk = max(0, (int) ($st->total_qty ?? 0) - (int) ($st->total_ng ?? 0));
+                $targetQtyRaw += ($balIn > 0 && $okVal === ($rawCheckOk + $balIn))
+                    ? $okVal
+                    : ($okVal + $balIn);
             }
             $targetQty = max(0, $targetQtyRaw);
             $latestStage = end($stages);

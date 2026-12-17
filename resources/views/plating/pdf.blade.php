@@ -209,11 +209,18 @@
                     <td>{{ $checksheet->item->name ?? '-' }}</td>
                     <td>{{ $checksheet->item->customer ?? '-' }}</td>
                     <td>{{ $checksheet->item->part_number ?? '-' }}</td>
+                    @php
+                        $balIn = (int) ($checksheet->qty_from_balance ?? 0);
+                        $rawCheckOk = max(0, (int) ($checksheet->total_qty ?? 0) - (int) ($checksheet->total_ng ?? 0));
+                        $displayOk = ($balIn > 0 && (int) $checksheet->total_ok === ($rawCheckOk + $balIn))
+                            ? $rawCheckOk
+                            : (int) $checksheet->total_ok;
+                    @endphp
                     <td>{{ $checksheet->total_qty }}</td>
                     <td class="text-success">
-                        {{ $checksheet->total_ok }}
-                        @if(($checksheet->qty_from_balance ?? 0) > 0)
-                            <div style="font-size: 6px; color: #333;">(+{{ $checksheet->qty_from_balance }})</div>
+                        {{ $displayOk }}
+                        @if($balIn > 0)
+                            <div style="font-size: 6px; color: #333;">+{{ $balIn }}</div>
                         @endif
                     </td>
                     <td class="text-danger">{{ $checksheet->total_ng }}</td>
