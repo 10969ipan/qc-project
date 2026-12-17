@@ -684,8 +684,29 @@ class PlatingChecksheetService extends BaseService
         $itemPart = $norm($selectedItem->part_number);
         $itemName = $norm($selectedItem->name);
 
+        $partMatchesItem = $targetPart !== '' && (
+            $targetPart === $itemPart
+            || $targetPart === $itemName
+        );
+
         if (!$isCbt && $targetSap !== '' && $itemSap !== '' && $targetSap !== $itemSap) {
-            return "Kode SAP pada QR ({$sapCode}) tidak sesuai dengan item ({$selectedItem->name} • SAP: {$selectedItem->sap_code}).";
+            // Izinkan kode SAP berbeda dari master jika Part cocok dengan item ini dan kode SAP tsb bukan milik item Plating lain
+            if (!$partMatchesItem) {
+                return "Kode SAP pada QR ({$sapCode}) tidak sesuai dengan item ({$selectedItem->name} • SAP: {$selectedItem->sap_code}).";
+            }
+
+            $sapOwner = Item::withoutGlobalScope('plant')
+                ->whereHas('category', fn ($q) => $q->where('name', 'Plating'))
+                ->when($plantId, fn ($q) => $q->where('plant_id', $plantId))
+                ->whereNotNull('sap_code')
+                ->where('sap_code', '!=', '')
+                ->where('id', '!=', $selectedItem->id)
+                ->get(['id', 'name', 'sap_code'])
+                ->first(fn ($other) => $norm($other->sap_code) === $targetSap);
+
+            if ($sapOwner) {
+                return "Konflik Label QR: Kode SAP ({$sapCode}) milik {$sapOwner->name}, bukan {$selectedItem->name}.";
+            }
         }
 
         if ($isCbt && $targetPart !== '' && $targetPart !== $itemPart && $targetPart !== $itemSap && $targetPart !== $itemName) {
@@ -1065,8 +1086,7 @@ class PlatingChecksheetService extends BaseService
             $targetQtyRaw = 0;
             foreach ($stages as $st) {
                 $targetQtyRaw += (int) ($st->total_ok ?? 0)
-                    + (int) ($st->qty_from_balance ?? 0)
-                    - (int) ($st->qty_leftover_out ?? 0);
+                    + (int) ($st->qty_from_balance ?? 0);
             }
             $targetQty = max(0, $targetQtyRaw);
             $latestStage = end($stages);

@@ -1644,7 +1644,7 @@ class PlatingCreate {
                 : { option: null, reason: "not_found" };
         }
 
-        // 1. Prioritas mutlak: exact match berdasarkan Kode SAP (Segmen 5)
+        // 1. Prioritas utama: exact match berdasarkan Kode SAP (Segmen 5)
         let $sapMatch = null;
         if (targetSap) {
             $options.each(function () {
@@ -1655,57 +1655,62 @@ class PlatingCreate {
                     $sapMatch = $opt;
                 }
             });
-            if (!$sapMatch) {
-                return { option: null, reason: "not_found" };
+        }
+
+        // 2. Validasi silang bila SAP cocok: blokir jika Part Code justru tepat milik item Plating lain
+        if ($sapMatch) {
+            if (targetPart) {
+                const sapVal = String($sapMatch.val());
+                const sapPNum = normalize($sapMatch.attr("data-part-number") || $sapMatch.data("part-number"));
+                const sapName = normalize($sapMatch.attr("data-name") || $sapMatch.data("name"));
+
+                if (targetPart !== sapPNum && targetPart !== sapName) {
+                    let $conflictOpt = null;
+                    $options.each(function () {
+                        if ($conflictOpt) return;
+                        const $opt = $(this);
+                        if (String($opt.val()) === sapVal) return;
+                        const otherPNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
+                        if (otherPNum && otherPNum === targetPart) {
+                            $conflictOpt = $opt;
+                        }
+                    });
+
+                    if ($conflictOpt) {
+                        const conflictLabel = ($conflictOpt.attr("data-name") || $conflictOpt.text().trim()) +
+                            ($conflictOpt.attr("data-part-number") ? ` (${$conflictOpt.attr("data-part-number")})` : "");
+                        const sapLabel = ($sapMatch.attr("data-name") || $sapMatch.text().trim()) +
+                            ($sapMatch.attr("data-part-number") ? ` (${$sapMatch.attr("data-part-number")})` : "");
+                        return {
+                            option: null,
+                            reason: "conflict",
+                            error: `Kode Part (${parsedQr.partCode}) milik "${conflictLabel}", sedangkan Kode SAP (${parsedQr.sapCode}) milik "${sapLabel}". Scan dibatalkan.`,
+                        };
+                    }
+                }
             }
-        } else {
-            // Fallback bila SAP kosong: hanya exact Part Number atau exact Name (bebas substring collision)
+
+            return { option: $sapMatch };
+        }
+
+        // 3. Fallback jika Kode SAP berbeda dengan master data: cocokkan exact Part Number atau exact Name
+        if (targetPart) {
             let $exactPart = null;
             let $exactName = null;
             $options.each(function () {
                 const $opt = $(this);
                 const pNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
                 const name = normalize($opt.attr("data-name") || $opt.data("name"));
-                if (!$exactPart && targetPart && pNum === targetPart) $exactPart = $opt;
-                if (!$exactName && targetPart && name === targetPart) $exactName = $opt;
+                if (!$exactPart && pNum && pNum === targetPart) $exactPart = $opt;
+                if (!$exactName && name && name === targetPart) $exactName = $opt;
             });
             const $picked = $exactPart || $exactName;
-            return $picked ? { option: $picked } : { option: null, reason: "not_found" };
-        }
-
-        // 2. Validasi silang (Skema 2): bila Part Code bukan milik item SAP ini dan justru tepat milik Part Number item Plating lain -> blokir!
-        if (targetPart) {
-            const sapVal = String($sapMatch.val());
-            const sapPNum = normalize($sapMatch.attr("data-part-number") || $sapMatch.data("part-number"));
-            const sapName = normalize($sapMatch.attr("data-name") || $sapMatch.data("name"));
-
-            if (targetPart !== sapPNum && targetPart !== sapName) {
-                let $conflictOpt = null;
-                $options.each(function () {
-                    if ($conflictOpt) return;
-                    const $opt = $(this);
-                    if (String($opt.val()) === sapVal) return;
-                    const otherPNum = normalize($opt.attr("data-part-number") || $opt.data("part-number"));
-                    if (otherPNum && otherPNum === targetPart) {
-                        $conflictOpt = $opt;
-                    }
-                });
-
-                if ($conflictOpt) {
-                    const conflictLabel = ($conflictOpt.attr("data-name") || $conflictOpt.text().trim()) +
-                        ($conflictOpt.attr("data-part-number") ? ` (${$conflictOpt.attr("data-part-number")})` : "");
-                    const sapLabel = ($sapMatch.attr("data-name") || $sapMatch.text().trim()) +
-                        ($sapMatch.attr("data-part-number") ? ` (${$sapMatch.attr("data-part-number")})` : "");
-                    return {
-                        option: null,
-                        reason: "conflict",
-                        error: `Kode Part (${parsedQr.partCode}) milik "${conflictLabel}", sedangkan Kode SAP (${parsedQr.sapCode}) milik "${sapLabel}". Scan dibatalkan.`,
-                    };
-                }
+            if ($picked) {
+                return { option: $picked };
             }
         }
 
-        return { option: $sapMatch };
+        return { option: null, reason: "not_found" };
     }
 
     applyMatchedQrToForm(decodedText, parsedQr, $matchedOption, chosenLot) {

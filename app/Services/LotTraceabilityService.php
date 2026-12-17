@@ -1116,8 +1116,7 @@ class LotTraceabilityService
         foreach ($manualRows as $mRow) {
             $hasManualTarget = true;
             $targetPackingRaw += (int) ($mRow->total_ok ?? 0)
-                + (int) ($mRow->qty_from_balance ?? 0)
-                - (int) ($mRow->qty_leftover_out ?? 0);
+                + (int) ($mRow->qty_from_balance ?? 0);
         }
         $targetPackingQty = max(0, $targetPackingRaw);
 

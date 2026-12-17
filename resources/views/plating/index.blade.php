@@ -977,34 +977,7 @@
                                                 @endif
 
                                                 @if($showDel)
-                                                    @if(request('view_mode') === 'verifikasi' && !empty($canManageQrLot))
-                                                    <button type="button" class="dropdown-item text-primary font-weight-bold btn-edit-qr-lot"
-                                                        data-id="{{ $checksheet->id }}"
-                                                        data-url="{{ route('plating.update_qr_lot', $checksheet->id) }}"
-                                                        data-part="{{ $checksheet->item->name ?? '-' }}"
-                                                        data-unique="{{ $checksheet->unique_code_id ?? '-' }}"
-                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
-                                                        data-shift="{{ $checksheet->plating_shift ?? '' }}"
-                                                        data-lot="{{ $checksheet->no_lot ?? '' }}">
-                                                        <i class="fas fa-tag fa-fw mr-2"></i> Ubah No Lot
-                                                    </button>
-                                                    <div class="dropdown-divider"></div>
-                                                @endif
-
-                                                @if(request('view_mode') !== 'verifikasi' && !empty($checksheet->is_qr_queue_open))
-                                                    <button type="button" class="dropdown-item text-dark font-weight-bold btn-close-qr-queue"
-                                                        data-url="{{ route('plating.close_qr_queue') }}"
-                                                        data-item-id="{{ $checksheet->item_id }}"
-                                                        data-date="{{ $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : '' }}"
-                                                        data-shift="{{ $checksheet->plating_shift }}"
-                                                        data-lot="{{ $checksheet->no_lot }}"
-                                                        data-part="{{ $checksheet->item->name ?? '-' }}">
-                                                        <i class="fas fa-check-double text-secondary fa-fw mr-2"></i> Tutup Antrean QR
-                                                    </button>
-                                                    <div class="dropdown-divider"></div>
-                                                @endif
-
-                                                @if($showEdit) <div class="dropdown-divider"></div> @endif
+                                                    @if($showEdit) <div class="dropdown-divider"></div> @endif
                                                     <form action="{{ route('plating.destroy', array_merge(['id' => $checksheet->id], request()->all())) }}" method="POST" class="d-inline w-100">
                                                         @csrf
                                                         @method('DELETE')
