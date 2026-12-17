@@ -2,32 +2,32 @@
 
 # Quality Control (QC) Checksheet System
 
-**QC Apps** adalah sistem informasi Quality Control terintegrasi berbasis web yang mengelola seluruh alur kendali mutu di lingkungan manufaktur—mulai dari pemeriksaan barang masuk (*Incoming*), pengecekan proses produksi (*In-Process & Finishing*), pengujian kualitas di laboratorium (*Performance Test & Cross Cut*), kontrol kalibrasi & verifikasi alat ukur, hingga penanganan keluhan pelanggan (*Data List Claim*) dan dokumentasi *Kakotora*.
+**QC Apps** adalah aplikasi web untuk mendigitalisasi dan memantau proses Quality Control di lingkungan manufaktur—mulai dari pemeriksaan barang masuk, pengecekan proses produksi, pengujian kualitas, pengelolaan alat ukur, sampai pencatatan keluhan pelanggan dan evaluasi kerja tim QC.
 
-Sistem ini menghubungkan aktivitas harian operator dan inspector di lapangan dengan pengawasan berjenjang oleh Leader/Karu, Kashift, Supervisor, hingga Manager dalam satu platform terpusat lintas plant (*Karawang* dan *Jakarta*). Data yang masuk langsung divalidasi di setiap tahap—termasuk dukungan scan QR Code per box, pencatatan saldo sisa part antar-lot (*Balance Part*), serta pemantauan kepatuhan dan leveling kerja inspector—sehingga membantu mengurangi kesalahan input dan mempercepat penelusuran riwayat lot saat dibutuhkan.
+Sistem ini menghubungkan kerja tim inspeksi di lapangan dengan proses review dan persetujuan berjenjang oleh atasan dalam satu platform terpusat yang mendukung multi-plant. Data yang masuk langsung tervalidasi sehingga membantu mengurangi kesalahan input, mempermudah pelacakan data produksi, dan mempercepat pembuatan laporan.
 
-Seluruh hasil inspeksi dan pengujian yang sudah disetujui tersedia langsung untuk dipantau secara *real-time* di Dashboard maupun *TV Live Monitoring*, serta siap diekspor ke laporan Excel dan PDF resmi lengkap dengan tanda tangan digital.
+Setiap data yang sudah disetujui dapat dipantau secara *real-time* melalui dashboard maupun layar monitoring, serta langsung siap diekspor ke format Excel dan PDF resmi.
 
-**Stack:** PHP `^8.2`, **Laravel 12**, MySQL, Blade + Bootstrap 4 (SB Admin 2), jQuery, DataTables, SweetAlert2, `laravel/sanctum`, `barryvdh/laravel-dompdf`, `setasign/fpdi`, `phpoffice/phpspreadsheet`, dan `chillerlan/php-qrcode`.
+**Teknologi:** PHP `^8.2`, **Laravel 12**, MySQL, Bootstrap 4, jQuery, DataTables, SweetAlert2, serta dukungan ekspor Excel/PDF dan QR Code.
 
 ## Fitur Utama
 
-1. **Master Data Item.** Pengelolaan *Data Item* dan *Kategori* per plant (*Karawang* & *Jakarta*), lengkap dengan kode part, kode SAP, dan standar PDF part yang tampil sebagai acuan saat inspeksi.
-2. **Checksheet Inspector.** Pencatatan inspeksi harian untuk *Incoming* (*Part, Material, Sub-Part, Chemical*), *Outgoing Export*, *Sub Assy*, *In-Process*, *First Piece Approval (FPA)*, *Sortir*, *Plating*, *Painting*, *Double Tape*, *Cross Cut Plating*, *Cross Cut Painting*, serta *Dandory Quality* (otomatis menghitung `Total Check = OK + NG` dan wajib isi *Next Process* saat NG).
-3. **Data List Claim.** Pengelolaan *List Claim* serta *Input PPM dan Total Claim* pelanggan pada menu Quality Assurance.
-4. **Kakotora.** Pencatatan histori masalah (*lesson learned*) beserta langkah pencegahannya sebagai referensi tim QC.
-5. **Kalibrasi.** Pengelolaan *Jadwal Kalibrasi*, *Hasil Verifikasi*, dan *Daftar Alat* (termasuk jadwal, hasil verifikasi, dan daftar alat pada menu *Verifikasi Alat*).
-6. **Performance Test.** Pencatatan hasil uji *Durability / Standard Performance Test* (*Aktual* & *Trial*) yang mencakup uji *Thickness*, *Corrodkote*, *CASS*, *Salt Spray*, dan *Porecount*.
+1. **Master Data Item.** Pengelolaan data item dan kategori produk untuk beberapa plant, lengkap dengan acuan standar pemeriksaan (PDF) yang bisa langsung dilihat saat proses inspeksi.
+2. **Checksheet Inspector.** Pencatatan hasil inspeksi harian untuk berbagai tahap—mulai dari barang masuk (*Incoming*), proses produksi (*In-Process & Finishing*), hingga barang siap kirim (*Outgoing*)—dengan perhitungan otomatis jumlah OK/NG dan tindak lanjut jika ditemukan ketidaksesuaian.
+3. **Data List Claim.** Pencatatan dan pemantauan daftar keluhan pelanggan beserta rekap jumlah klaim dan PPM.
+4. **Kakotora.** Dokumentasi riwayat masalah kualitas (*lesson learned*) beserta langkah pencegahannya sebagai referensi tim.
+5. **Kalibrasi.** Pengelolaan daftar alat ukur, jadwal kalibrasi, serta hasil verifikasi kelayakan alat secara berkala.
+6. **Performance Test.** Pencatatan hasil pengujian kualitas dan ketahanan produk (*aktual* maupun *trial*) beserta status kelulusannya.
 
 ## Menu & Fitur Tambahan
 
-- **Dashboard & Monitoring TV.** Ringkasan statistik inspeksi, defect, serta tampilan *TV Live Monitoring* secara real-time.
-- **Audit & Kepatuhan.** Mencakup *Kepatuhan Operator* (jadwal audit, cek kepatuhan, master item) dan *Leveling Inspector* (audit kerja inspector per meja/bagian, foto bukti perbaikan NG, verifikasi, hingga rekap approval siap cetak).
-- **Verifikasi QR Code Beruntun.** Scan QR box beruntun lewat kamera maupun scanner hardware pada modul Plating (box ke-2 dst. terkunci otomatis ke lot aktif dengan cek duplikat lintas modul).
-- **Balance Lot (*Balance Part*).** Pencatatan sisa part tanggung antar-lot yang otomatis digabungkan (FIFO) ke lot berikutnya dengan penanda `+` agar hitungan cek dan target packing tetap cocok.
-- **Production Lot Traceability.** Penelusuran riwayat satu nomor lot produksi di modul Plating dalam satu tampilan (Checksheet Manual, *Balance Part*, *Performance Test*, *Cross Cut Plating*, dan daftar box QR).
-- **Approval Berjenjang & Ekspor Laporan.** Alur persetujuan per peran (*Karu/Kashift → SPV → Asst. Manager → Manager → Admin*), *bulk approve*, serta ekspor Excel, PDF, dan cetak dokumen resmi bertanda tangan digital.
-- **Pengaturan & Administrasi.** Manajemen *Plant*, *User*, hak akses dinamis per role/menu, Konfigurasi Umum (termasuk pengaturan tampilan data Aktual/Trial pada Traceability), serta *Activity Log*.
+- **Dashboard & TV Monitoring.** Ringkasan data inspeksi, grafik temuan, serta tampilan monitoring *real-time* untuk layar informasi produksi.
+- **Audit & Kepatuhan Tim.** Pemantauan kepatuhan kerja operator dan audit standar kerja inspector (*Leveling Inspector*), lengkap dengan catatan perbaikan dan bukti foto hingga verifikasi selesai.
+- **Verifikasi QR Code.** Pemindaian QR Code per box (melalui kamera maupun scanner) untuk membantu memastikan kesesuaian item dan mencegah pencatatan ganda.
+- **Balance Lot.** Pencatatan sisa part antar-lot agar hasil pemeriksaan dan target packing tetap sinkron.
+- **Penelusuran Lot Produksi.** Fitur penelusuran cepat untuk melihat keterkaitan data dalam satu nomor lot (hasil checksheet, sisa part, hasil uji, dan verifikasi QR) dalam satu tampilan.
+- **Approval Berjenjang & Pelaporan.** Persetujuan bertahap sesuai peran pengguna (satuan maupun massal), serta ekspor data ke Excel, PDF, dan dokumen cetak resmi.
+- **Pengaturan & Administrasi.** Pengelolaan data plant, akun pengguna, hak akses menu, konfigurasi umum, dan log aktivitas.
 
 ## Use Case Diagram
 
@@ -36,7 +36,7 @@ flowchart LR
   subgraph Aktor["Peran Pengguna"]
     OP["Inspector / Operator"]
     LD["Leader / Karu / Kashift"]
-    SPV["SPV / Asst. Mgr / Mgr"]
+    SPV["Supervisor / Manager"]
     ADM["Admin"]
   end
 
@@ -68,77 +68,35 @@ flowchart LR
 
 ## Prasyarat
 
-- **Runtime:** PHP `^8.2` (ekstensi `gd`, `mbstring`, `pdo_mysql`, `zip`), Composer, dan MySQL.
-- **Web Server Lokal:** Laragon, Nginx/Apache, atau server bawaan Laravel (`php artisan serve`).
-- **Kamera Scan QR (Opsional):** browser butuh koneksi aman (`HTTPS` atau `localhost`) supaya kamera bisa dipakai; kalau di PC tanpa kamera, bisa tetap pakai scanner barcode/QR hardware.
+- **Lingkungan Server:** PHP `^8.2`, Composer, dan database MySQL.
+- **Web Server Lokal:** Laragon, Apache/Nginx, atau server bawaan Laravel (`php artisan serve`).
+- **Scan QR via Kamera (Opsional):** browser memerlukan akses `HTTPS` atau `localhost`; jika menggunakan perangkat tanpa kamera, tetap bisa memakai scanner barcode/QR eksternal.
 
-## Cara Install di Lokal
-
-> **Penting:** Jangan pernah simpan file `.env`, password database, API key, atau data produksi asli ke dalam repository Git.
-
-```bash
-# 1. Clone repo
-git clone <url-repository>
-cd qc-project
-
-# 2. Install package PHP
-composer install
-
-# 3. Copy file environment & generate key
-cp .env.example .env
-php artisan key:generate
-```
-
-Atur koneksi database di `.env` (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, dan `APP_URL`), lalu jalankan migrasi:
-
-```bash
-php artisan migrate
-```
-
-Jalankan server lokal (atau arahkan virtual host Laragon ke folder `public/`):
-
-```bash
-php artisan serve
-```
-
-## Arsitektur Singkat
+## Alur Sistem
 
 ```mermaid
 flowchart LR
-  UI["Browser / QR Scanner (Blade + JS Eksternal)"] --> R["Routes & Middleware (Auth, Plant, Role/Menu)"]
-  R --> FR["FormRequest Validation (Rules, Identitas QR, Anti-Duplikat)"]
-  FR --> C["Controller (Orchestration & Pre-computation)"]
-  C --> S["Service Layer (Checksheet, Balance FIFO, Traceability, Approval)"]
-  S --> DB[("MySQL Database")]
-  S --> C
-  C --> OUT["JSON Response / View / Export PDF & Excel"]
-  OUT --> UI
+  UI["Antarmuka Web / QR Scanner"] --> APP["Sistem QC (Validasi & Hak Akses)"]
+  APP --> DB[("Database MySQL")]
+  APP --> OUT["Dashboard, Approval, & Laporan Excel / PDF"]
 ```
 
-Setiap request dari browser atau scanner masuk lewat middleware autentikasi, plant, dan hak akses menu, lalu dicek validasinya di `FormRequest`. Controller tidak menjalankan query berat langsung—semuanya diserahkan ke folder *Service* (`app/Services/`) yang mengurus transaksi database, approval, ekspor dokumen, pemotongan saldo *Balance Part* secara atomik, dan pengecekan QR duplikat lintas modul tanpa query N+1. Semua script frontend ditaruh terpisah di `public/js/`.
+Secara garis besar, seluruh data input dari pengguna atau scanner divalidasi terlebih dahulu sesuai hak akses masing-masing peran, disimpan ke database, lalu diproses untuk kebutuhan approval berjenjang, monitoring dashboard, hingga ekspor laporan resmi.
 
-## Branch Git, Tes & QA
+## Branch Git & Pengecekan Kode
 
-- **Alur Branch:** kerja harian dilakukan di `Production-7.0`, sedangkan `main` dipakai untuk menyamakan versi rilis stabil dari `Production-7.0`.
-- **Cek QA Mandiri** sebelum commit (menjalankan Larastan/PHPStan untuk file PHP, cek sintaks JS, dan cek kompilasi Blade):
+- **Alur Branch:** pengembangan harian dilakukan di `Production-7.0`, sedangkan `main` disinkronkan dari `Production-7.0`.
+- **Pengecekan Mandiri** sebelum commit:
 
 ```bash
 php scripts/qa-check.php <daftar-file-yang-diubah>
 ```
 
-## Catatan & Batasan
-
-- **Kamera browser:** scan QR lewat kamera hanya jalan di `HTTPS` atau `localhost` karena aturan keamanan browser.
-- **Format QR standar:** verifikasi QR memakai format 5 segmen (`Part|Supplier|Qty|UniqueID|SAP`) atau format khusus `CBT-` 6 segmen.
-- **Batas antrean QR:** daftar lot terbuka otomatis menampilkan checksheet manual maksimal 24 jam terakhir supaya pilihan lot tetap ringkas dan cepat.
-- **Aturan kode UI:** tidak boleh menanam `<script>` JavaScript langsung di file `.blade.php`.
-
 ## Dokumentasi Lainnya
 
-Panduan teknis, standar tampilan, dan detail modul bisa dilihat di folder [`docs/`](docs/):
+Panduan teknis dan dokumentasi modul tersedia di folder [`docs/`](docs/):
 
-- [`docs/RULE.md`](docs/RULE.md) — Aturan arsitektur & gaya pesan commit
-- [`docs/DESAIN_&_LAYOUT.md`](docs/DESAIN_&_LAYOUT.md) — Pedoman desain tabel, modal, dan layout
-- [`docs/optimization_guide.md`](docs/optimization_guide.md) — Panduan optimasi query & performa
-- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — Daftar endpoint API
-- Dokumentasi & PRD tiap modul di folder [`docs/`](docs/)
+- [`docs/RULE.md`](docs/RULE.md) — Aturan pengembangan proyek
+- [`docs/DESAIN_&_LAYOUT.md`](docs/DESAIN_&_LAYOUT.md) — Pedoman desain antarmuka
+- [`docs/optimization_guide.md`](docs/optimization_guide.md) — Panduan optimasi performa
+- [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) — Referensi endpoint API
