@@ -96,12 +96,9 @@
 </style>
 
     @php
-        // Resolve menu ID for permission checks
-        $currentMenu = \App\Models\AppMenu::where('route', 'cross_cut_painting.index')->first();
-        $menuId = $currentMenu ? $currentMenu->id : null;
-        $canExport = $menuId ? auth()->user()->hasPermission($menuId, 'export') : true;
-        $canEdit = $menuId ? auth()->user()->hasPermission($menuId, 'edit') : true;
-        $canDelete = $menuId ? auth()->user()->hasPermission($menuId, 'delete') : true;
+        $canExport = $canExport ?? \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'export', null, $plantCode ?? null);
+        $canEdit = $canEdit ?? \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'edit', null, $plantCode ?? null);
+        $canDelete = $canDelete ?? \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'delete', null, $plantCode ?? null);
     @endphp
 
     <!-- Logo Tersembunyi untuk Ekspor PDF -->

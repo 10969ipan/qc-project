@@ -130,9 +130,9 @@ class CrossCutPaintingChecksheetController extends Controller
             'halaman'    => '1/1'
         ]);
 
-        $canExport = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'export');
-        $canEdit = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'edit');
-        $canDelete = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'delete');
+        $canExport = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'export', null, $plantCode);
+        $canEdit = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'edit', null, $plantCode);
+        $canDelete = \App\Helpers\AppMenu::checkPermission('cross_cut_painting.index', 'delete', null, $plantCode);
 
         return view('cross_cut_painting.index', compact('checksheets', 'items', 'customers', 'initials', 'approvalOrder', 'docHeader', 'plantCode', 'canExport', 'canEdit', 'canDelete'));
     }
