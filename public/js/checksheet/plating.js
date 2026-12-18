@@ -1808,17 +1808,13 @@ class PlatingCreate {
             if (lots.length === 0) {
                 return `
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-3" style="border-bottom: none !important;">
+                        <td colspan="6" class="text-center text-muted py-3" style="border-bottom: none !important;">
                             Tidak ada data Tanggal Produksi Plating, Shift, dan No Lot yang tersedia.
                         </td>
                     </tr>`;
             }
 
             return lots.map((lot, idx) => {
-                const target = Number(lot.target_qty || 0);
-                const verified = Number(lot.verified_qty || 0);
-                const diff = target - verified;
-                const diffLabel = diff >= 0 ? `Sisa ${diff} pcs` : `Lebih +${Math.abs(diff)} pcs`;
                 const qcName = lot.operator_name || lot.operator_initials || "-";
                 const qcMeta = `${lot.qc_date || "-"} • Shf ${lot.qc_shift || "-"} (${lot.created_at_time || "-"})`;
                 const closeBtnHtml = (lot.status === "open" && this.config.closeQrQueueUrl)
@@ -1832,10 +1828,6 @@ class PlatingCreate {
                         <td class="text-left" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle; max-width: 170px; word-break: break-word;">
                             <div class="font-weight-bold text-dark" style="line-height: 1.2;">${escapeHtmlText(qcName)}</div>
                             <div class="text-muted" style="font-size: 0.68rem;">${escapeHtmlText(qcMeta)}</div>
-                        </td>
-                        <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">
-                            <strong>${verified}/${target}</strong> pcs
-                            <div class="text-muted" style="font-size: 0.68rem;">${diffLabel}</div>
                         </td>
                         <td class="text-center" style="border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">${renderStatusBadge(lot.status)}</td>
                         <td class="text-center" style="border-bottom: 1px solid #f1f5f9; padding: 5px 6px; vertical-align: middle;">
@@ -1858,7 +1850,6 @@ class PlatingCreate {
                                 <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Shift</th>
                                 <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">No Lot</th>
                                 <th class="text-left" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Input QC</th>
-                                <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Scan / Target</th>
                                 <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Status</th>
                                 <th class="text-center" style="background-color: #f8fafc !important; color: #475569 !important; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; padding: 6px 6px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 2;">Aksi</th>
                             </tr>
@@ -1922,19 +1913,12 @@ class PlatingCreate {
     }
 
     confirmSelectedLotFromTable(itemId, itemLabel, boxQty, picked, currentLots, done) {
-        const statusText = picked.status === "open"
-            ? "Terbuka"
-            : (picked.status === "closed" ? "Ditutup" : "Penuh");
-        const statusBadgeCls = picked.status === "open"
-            ? "success"
-            : (picked.status === "closed" ? "dark" : "secondary");
         const qcName = picked.operator_name || picked.operator_initials || "-";
 
         const rows = [
             ["Part / Packing", `<strong>${escapeHtmlText(itemLabel)}</strong> &bull; <strong>${Number(boxQty)} pcs</strong>`],
             ["Lot Dipilih", `<strong class="text-dark">Lot ${escapeHtmlText(picked.no_lot)}</strong> (${escapeHtmlText(picked.display_plating_date)} &bull; Shift ${escapeHtmlText(picked.plating_shift)})`],
             ["Input QC", `<strong>${escapeHtmlText(qcName)}</strong> (${escapeHtmlText(picked.qc_date || "-")} &bull; Shf ${escapeHtmlText(picked.qc_shift || "-")} &bull; ${escapeHtmlText(picked.created_at_time || "-")})`],
-            ["Scan / Target", `<strong>${Number(picked.verified_qty || 0)}/${Number(picked.target_qty || 0)} pcs</strong> <span class="badge badge-${statusBadgeCls} ml-1">${statusText}</span>`],
         ];
 
         const thStyle = "width: 30%; background-color: #f8fafc; color: #475569; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; vertical-align: middle;";
