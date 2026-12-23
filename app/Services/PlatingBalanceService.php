@@ -576,13 +576,20 @@ class PlatingBalanceService
             $qtyBefore = $balance->qty_sisa;
             $newDate = $checksheet->plating_date ? $checksheet->plating_date->format('Y-m-d') : null;
             $oldDate = $balance->plating_date ? $balance->plating_date->format('Y-m-d') : null;
-            $identityChanged = (string) $balance->item_id !== (string) $checksheet->item_id
-                || $oldDate !== $newDate
-                || trim((string) $balance->plating_shift) !== trim((string) ($checksheet->plating_shift ?? ''))
-                || trim((string) $balance->no_lot) !== trim((string) ($checksheet->no_lot ?? ''));
+            $oldShift = trim((string) $balance->plating_shift);
+            $newShift = trim((string) ($checksheet->plating_shift ?? ''));
+            $oldNoLot = trim((string) $balance->no_lot);
+            $newNoLot = trim((string) ($checksheet->no_lot ?? ''));
 
-            if ($identityChanged && $balance->usages()->exists()) {
-                throw new \RuntimeException('Item Part, Tanggal Plating, Shift Plating, atau No Lot tidak dapat diubah karena part sisa dari lot ini sudah digabungkan ke Lot Baru.');
+            $itemChanged = (string) $balance->item_id !== (string) $checksheet->item_id;
+            $lotIdentityChanged = $oldDate !== $newDate
+                || $oldShift !== $newShift
+                || $oldNoLot !== $newNoLot;
+            $identityChanged = $itemChanged || $lotIdentityChanged;
+
+            $hasUsages = $balance->usages()->exists();
+            if ($itemChanged && $hasUsages) {
+                throw new \RuntimeException('Item Part tidak dapat diubah karena part sisa dari lot ini sudah digabungkan ke Lot Baru.');
             }
 
             if ($deltaOut !== 0) {
@@ -633,6 +640,14 @@ class PlatingBalanceService
                     $balance->save();
                 }
 
+                if ($lotIdentityChanged && $hasUsages) {
+                    PlatingBalanceUsage::where('balance_id', $balance->id)->update([
+                        'source_no_lot' => $newNoLot,
+                        'source_plating_date' => $newDate,
+                        'source_plating_shift' => $newShift,
+                    ]);
+                }
+
                 if ($balance->status === 'OPEN' && $balance->qty_sisa > 0 && ($deltaOut !== 0 || $identityChanged)) {
                     $this->closeSupersededOpenBalances(
                         $plantId,
@@ -652,6 +667,19 @@ class PlatingBalanceService
                             $deltaOut,
                             $balance->qty_sisa,
                             "Update Qty Part Sisa via edit Checksheet #{$checksheet->id} ({$qtyBefore} -> {$balance->qty_sisa} pcs)",
+                            $syncItem ?: $balance->item
+                        ),
+                    ]);
+                } elseif ($lotIdentityChanged) {
+                    $syncedNote = $hasUsages ? ' (termasuk sinkronisasi pemakaian Lot Baru)' : '';
+                    PlatingPartBalanceLog::insert([
+                        PlatingPartBalanceLog::buildLogRow(
+                            $balance,
+                            'ADJUST_MANUAL',
+                            $qtyBefore,
+                            0,
+                            $balance->qty_sisa,
+                            "Koreksi identitas lot via edit Checksheet #{$checksheet->id}: {$oldNoLot} ({$oldDate} Shift {$oldShift}) -> {$newNoLot} ({$newDate} Shift {$newShift}){$syncedNote}",
                             $syncItem ?: $balance->item
                         ),
                     ]);

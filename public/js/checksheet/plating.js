@@ -320,26 +320,42 @@ class PlatingIndex {
                 error: function (xhr) {
                     $submitBtn.prop("disabled", false).html(originalBtnHtml);
                     if (xhr.status === 422) {
-                        const errors = xhr.responseJSON.errors;
-                        let errorList = [];
-                        $.each(errors, function (field, messages) {
-                            errorList.push('<li class="mb-1">' + messages[0] + '</li>');
-                            $form
-                                .find('[name="' + field + '"]')
-                                .addClass("is-invalid");
-                        });
-                        let htmlMessage = '<div class="text-left"><p class="text-muted small mb-2">Terjadi kesalahan validasi:</p><ul class="pl-3 mb-0 small text-danger">' + errorList.join('') + '</ul></div>';
-                        
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Validasi Gagal!',
-                                html: htmlMessage,
-                                confirmButtonText: 'Perbaiki Input',
-                                confirmButtonColor: '#e74a3b'
+                        const res = xhr.responseJSON || {};
+                        const errors = res.errors;
+                        if (errors && Object.keys(errors).length > 0) {
+                            let errorList = [];
+                            $.each(errors, function (field, messages) {
+                                errorList.push('<li class="mb-1">' + messages[0] + '</li>');
+                                $form
+                                    .find('[name="' + field + '"]')
+                                    .addClass("is-invalid");
                             });
+                            let htmlMessage = '<div class="text-left"><p class="text-muted small mb-2">Terjadi kesalahan validasi:</p><ul class="pl-3 mb-0 small text-danger">' + errorList.join('') + '</ul></div>';
+                            
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Validasi Gagal!',
+                                    html: htmlMessage,
+                                    confirmButtonText: 'Perbaiki Input',
+                                    confirmButtonColor: '#e74a3b'
+                                });
+                            } else {
+                                alert("Validasi Gagal:\n- " + Object.values(errors).map(e => e[0]).join("\n- "));
+                            }
                         } else {
-                            alert("Validasi Gagal:\n- " + Object.values(errors).map(e => e[0]).join("\n- "));
+                            const message = res.message || "Terjadi kesalahan validasi.";
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal Menyimpan!',
+                                    text: message,
+                                    confirmButtonText: 'OK',
+                                    confirmButtonColor: '#e74a3b'
+                                });
+                            } else {
+                                alert(message);
+                            }
                         }
                     } else {
                         const message = xhr.responseJSON
