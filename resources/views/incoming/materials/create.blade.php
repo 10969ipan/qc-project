@@ -8,7 +8,7 @@
     #checksheetTable td { font-size: 0.85rem; }
     .ok-label { background-color: #28a745; color: white; padding: 4px 8px; font-weight: bold; font-size: 0.7rem; border-radius: 4px 0 0 4px; min-width: 35px; text-align: center; display: inline-block; }
     .ng-label { background-color: #dc3545; color: white; padding: 4px 8px; font-weight: bold; font-size: 0.7rem; border-radius: 4px 0 0 4px; min-width: 35px; text-align: center; display: inline-block; }
-    #judgmentBadge { min-width: 80px; min-height: 80px; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    #judgmentBadge { min-width: 80px; min-height: 42px; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; margin: 0; border-radius: 0.4rem !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
 
     /* Form Inputs Overrides - "Besar & Pas" */
     #checksheetForm .form-control,
@@ -84,6 +84,14 @@
     #checksheetForm .defect-qty {
         height: 42px !important;
         font-size: 0.9rem !important;
+    }
+
+    #checksheetForm #defectSearchInput {
+        height: 28px !important;
+        font-size: 0.78rem !important;
+        padding: 0.2rem 1.75rem 0.2rem 1.85rem !important;
+        border-radius: 0.35rem !important;
+        border-width: 1px !important;
     }
 </style>
 @endpush
@@ -230,7 +238,7 @@
                         <input type="hidden" name="plant_id" value="{{ request('plant') ?? auth()->user()->plant_id }}">
 
                         <!-- SECTION 1: INFORMASI MATERIAL & TANGGAL -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
                             INFORMASI MATERIAL &amp; TANGGAL
                         </div>
 
@@ -241,11 +249,12 @@
                                 @foreach($items as $item)
                                     <option value="{{ $item->id }}" 
                                         data-name="{{ $item->name }}"
-                                        data-part-number="{{ $item->part_number ?? '' }}"
+                                        data-part-number="{{ $item->part_number && $item->part_number !== '-' ? $item->part_number : '' }}"
+                                        data-customer="{{ $item->customer ?? '' }}"
                                         data-sap-code="{{ $item->sap_code ?? '' }}"
                                         data-defects="{{ json_encode($item->defects) }}"
                                         data-files="{{ json_encode($item->file_paths ?? ($item->file_path ? [$item->file_path] : [])) }}">
-                                        {{ $item->name }}
+                                        {{ $item->name }}{{ $item->customer ? ' (' . $item->customer . ')' : '' }}
                                     </option>
                                 @endforeach
                             </select>
@@ -274,7 +283,7 @@
                         </div>
 
                         <!-- SECTION 2: DETAIL KUANTITAS -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
                             DETAIL KUANTITAS (KG)
                         </div>
 
@@ -296,36 +305,38 @@
                         </div>
 
                         <!-- SECTION 3: HASIL INSPEKSI & JUDGMENT -->
-                        <div class="font-weight-bold text-primary mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
+                        <div class="font-weight-bold text-dark mb-3 pb-2" style="border-bottom: 2px solid #e2e8f0; font-size: 0.85rem;">
                             HASIL INSPEKSI &amp; JUDGMENT
                         </div>
 
-                        <div class="form-group mb-3">
-                            @include('partials.defect_list_box', [
-                                'labelClass' => 'small font-weight-bold text-gray-700 mb-0 text-nowrap',
-                                'searchWidth' => '190px',
-                            ])
-                        </div>
-
-                        <div class="bg-light p-3 rounded border mb-3 shadow-sm">
-                            <div class="form-row align-items-center">
-                                <div class="col-md-6 mb-2 mb-md-0 text-center border-right">
-                                    <label class="small font-weight-bold text-gray-700 d-block mb-1">Judgment Result</label>
-                                    <div id="judgmentBadge" class="mb-1 p-2 font-weight-bold h5 rounded d-none shadow-sm" style="border: 2px solid transparent;">-</div>
-                                    <select class="form-control form-control-sm font-weight-bold d-none" name="judgment" id="judgmentSelect" required>
-                                        <option value="" disabled selected>-- Result --</option>
-                                        <option value="OK" class="text-success">OK</option>
-                                        <option value="NG" class="text-danger">NG</option>
-                                    </select>
-                                    <input type="hidden" name="total_ng" id="totalNgInput" value="0">
-                                    <div id="aql_info" class="small font-weight-bold text-center" style="display:none;">
-                                        <span class="text-success">Acc: <span id="acc_val">-</span></span> |
-                                        <span class="text-danger">Rej: <span id="rej_val">-</span></span>
+                        <div class="form-row align-items-stretch mb-3">
+                            <div class="col-md-7 mb-3 mb-md-0">
+                                @include('partials.defect_list_box', [
+                                    'labelClass' => 'small font-weight-bold text-gray-700 mb-0 text-nowrap',
+                                    'searchWidth' => '155px',
+                                ])
+                            </div>
+                            <div class="col-md-5">
+                                <div class="bg-light p-3 rounded border shadow-sm h-100 d-flex flex-column justify-content-start">
+                                    <div class="form-group mb-3 text-center">
+                                        <label class="small font-weight-bold text-gray-700 d-block mb-1">Judgment Result</label>
+                                        <div id="judgmentBadge" class="w-100 font-weight-bold rounded d-none" style="border: 1.5px solid transparent;">-</div>
+                                        <select class="form-control form-control-sm font-weight-bold d-none" name="judgment" id="judgmentSelect" required>
+                                            <option value="" disabled selected>-- Result --</option>
+                                            <option value="OK" class="text-success">OK</option>
+                                            <option value="NG" class="text-danger">NG</option>
+                                        </select>
+                                        <input type="hidden" name="total_ng" id="totalNgInput" value="0">
+                                        <div id="aql_info" class="small font-weight-bold text-center mt-1" style="display:none;">
+                                            <span class="text-success">Acc: <span id="acc_val">-</span></span> |
+                                            <span class="text-danger">Rej: <span id="rej_val">-</span></span>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="col-md-6 pl-md-3">
-                                    <label class="small font-weight-bold text-gray-700">QC Initials <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control form-control-sm text-center font-weight-bold border-0 shadow-sm" name="operator_initials" value="{{ auth()->user()->initials ?? '' }}" required>
+                                    <div class="form-group mb-0">
+                                        <label class="small font-weight-bold text-gray-700 d-block mb-1">Quality <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control form-control-sm text-center font-weight-bold bg-white" value="{{ auth()->user()->name ?? '' }}" readonly>
+                                        <input type="hidden" name="operator_initials" value="{{ auth()->user()->initials ?? '' }}" required>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -335,19 +346,15 @@
                             <textarea class="form-control form-control-sm border-0 shadow-sm" name="remarks" rows="2" placeholder="Tuliskan catatan opsional di sini..."></textarea>
                         </div>
 
-                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-                            <div class="d-flex align-items-center">
-                                <h5 class="mb-0 font-weight-bold text-gray-800" id="timerDisplay">00:00:00</h5>
-                                <input type="hidden" name="cycle_time" id="cycleTimeInput" value="0">
-                            </div>
-                            <div>
-                                <button type="button" class="btn btn-success btn-sm mr-2 shadow-sm font-weight-bold px-3" id="startTimerBtn">
-                                    <i class="fas fa-play mr-1"></i> Start
-                                </button>
-                                <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm font-weight-bold" id="saveBtn" disabled>
-                                    <i class="fas fa-save mr-1"></i> SIMPAN DATA
-                                </button>
-                            </div>
+                        <div class="d-flex justify-content-end align-items-center pt-3 border-top">
+                            <h5 class="mr-3 mb-0 font-weight-bold text-gray-800" id="timerDisplay">00:00:00</h5>
+                            <input type="hidden" name="cycle_time" id="cycleTimeInput" value="0">
+                            <button type="button" class="btn btn-success mr-3" id="startTimerBtn">
+                                <i class="fas fa-play"></i> Start
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="saveBtn" disabled>
+                                <i class="fas fa-save fa-sm"></i> Simpan
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -358,7 +365,7 @@
         <div class="col-xl-6 col-lg-6 col-md-12">
             <div class="card shadow mb-4" id="pdfDisplaySection">
                 <div class="card-header py-3 bg-light d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">STANDARD</h6>
+                    <h6 class="m-0 font-weight-bold text-dark">STANDARD</h6>
                     <div>
                         <a id="downloadStandardBtn" href="#" target="_blank" class="btn btn-xs btn-primary mr-1" style="display:none;" title="Download PDF">
                             <i class="fas fa-download mr-1"></i> Download PDF
@@ -403,7 +410,7 @@
                                 </div>
                             </div>
                             <!-- Area Tampilan Canvas PDF -->
-                            <div class="border rounded bg-dark d-flex justify-content-center align-items-center"
+                            <div class="border rounded bg-dark d-flex justify-content-center align-items-start p-2"
                                 style="height: 950px; min-height: 850px; overflow: auto; position: relative;">
                                 <!-- Loading Indicator -->
                                 <div id="standardPdfLoading" class="position-absolute w-100 h-100 d-none justify-content-center align-items-center bg-dark" style="z-index: 10; opacity: 0.8;">

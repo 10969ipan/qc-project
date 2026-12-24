@@ -453,8 +453,10 @@ class InProcessCreate {
         // Logika perluasan dimensi
         this.currentCavities = 2;
         this.currentPoints = 5;
+        this.currentShoots = 2;
         this.maxCavities = 50;
         this.maxPoints = 50;
+        this.maxShoots = 20;
 
         // Berat cavity maksimal
         this.MAX_WEIGHT_CAV = 8;
@@ -1970,28 +1972,64 @@ class InProcessCreate {
         return `<input type="text" class="form-control form-control-sm dimension-input dim-pass-${pass}" style="width: 100%; min-width: 45px; font-size: 0.75rem; padding: 2px 3px; text-align: center;" placeholder="P${pointNum}" name="dimensions[${cavityNum}][${pointNum}][p${pass}]" value="${valStr}">`;
     }
 
+    renderDimensionShootBlock(shootNum, cavityCount, pointCount) {
+        let headHtml = '<th style="min-width: 65px; position: sticky; left: 0; z-index: 2; background: #ffffff !important; vertical-align: middle;"><div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">CAVITY</div></th>';
+        for (let j = 1; j <= pointCount; j++) {
+            const existingTool = $(`#dimensionHeadRowShoot1 .point-tool-text[data-point="${j}"]`).first();
+            const toolText = existingTool.length ? existingTool.text().trim() : "-";
+            const hasTool = toolText && toolText !== "-";
+            const toolClass = hasTool ? "text-dark font-weight-bold" : "text-muted font-weight-bold";
+            const toolStyle = hasTool ? "font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;" : "font-size: 0.62rem; display: block; line-height: 1.2;";
+            headHtml += `<th class="point-header text-center align-middle p-1" data-point="${j}" style="min-width: 90px; background: #ffffff !important;">
+                <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${j}</div>
+                <div class="point-tool-wrapper mt-1">
+                    <span class="point-tool-text ${toolClass}" data-point="${j}" style="${toolStyle}">${toolText}</span>
+                </div>
+            </th>`;
+        }
+
+        let bodyHtml = "";
+        for (let i = 1; i <= cavityCount; i++) {
+            bodyHtml += `<tr class="cavity-row cavity-row-s${shootNum}" data-cavity="${i}"><td class="text-center font-weight-bold align-middle" style="position: sticky; left: 0; z-index: 1; font-size: 0.72rem; color: #334155; background: #ffffff !important;">Cav ${i}</td>`;
+            for (let j = 1; j <= pointCount; j++) {
+                const isOkNg = this.isPointOkNg(j);
+                bodyHtml += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(i, j, shootNum, isOkNg)}</td>`;
+            }
+            bodyHtml += `</tr>`;
+        }
+
+        return `<div class="dimension-shoot-block mt-3" data-shoot="${shootNum}">
+            <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.65rem;">Shoot ${shootNum}:</small>
+            <table class="table table-sm table-bordered mb-0 dimension-table" id="dimensionTableShoot${shootNum}">
+                <thead class="text-center bg-white">
+                    <tr id="dimensionHeadRowShoot${shootNum}">${headHtml}</tr>
+                </thead>
+                <tbody id="dimensionBodyShoot${shootNum}">${bodyHtml}</tbody>
+            </table>
+        </div>`;
+    }
+
     initDimensionControls() {
         $("#addCavityBtn").click(() => {
             if (this.currentCavities < this.maxCavities) {
                 this.currentCavities++;
-                let newRow1 = `<tr class="cavity-row cavity-row-s1" data-cavity="${this.currentCavities}"><td class="text-center font-weight-bold align-middle" style="position: sticky; left: 0; z-index: 1; background: #ffffff !important;">Cav ${this.currentCavities}</td>`;
-                let newRow2 = `<tr class="cavity-row cavity-row-s2" data-cavity="${this.currentCavities}"><td class="text-center font-weight-bold align-middle" style="position: sticky; left: 0; z-index: 1; background: #ffffff !important;">Cav ${this.currentCavities}</td>`;
-                for (let j = 1; j <= this.currentPoints; j++) {
-                    const isOkNg = this.isPointOkNg(j);
-                    newRow1 += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(this.currentCavities, j, 1, isOkNg)}</td>`;
-                    newRow2 += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(this.currentCavities, j, 2, isOkNg)}</td>`;
+                for (let s = 1; s <= this.currentShoots; s++) {
+                    let newRow = `<tr class="cavity-row cavity-row-s${s}" data-cavity="${this.currentCavities}"><td class="text-center font-weight-bold align-middle" style="position: sticky; left: 0; z-index: 1; background: #ffffff !important;">Cav ${this.currentCavities}</td>`;
+                    for (let j = 1; j <= this.currentPoints; j++) {
+                        const isOkNg = this.isPointOkNg(j);
+                        newRow += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(this.currentCavities, j, s, isOkNg)}</td>`;
+                    }
+                    newRow += `</tr>`;
+                    $(`#dimensionBodyShoot${s}`).append(newRow);
                 }
-                newRow1 += `</tr>`;
-                newRow2 += `</tr>`;
-                $("#dimensionBodyShoot1").append(newRow1);
-                $("#dimensionBodyShoot2").append(newRow2);
             }
         });
 
         $("#deleteCavityBtn").click(() => {
             if (this.currentCavities > 1) {
-                $("#dimensionBodyShoot1 tr:last-child").remove();
-                $("#dimensionBodyShoot2 tr:last-child").remove();
+                for (let s = 1; s <= this.currentShoots; s++) {
+                    $(`#dimensionBodyShoot${s} tr:last-child`).remove();
+                }
                 this.currentCavities--;
                 this.updateJudgment();
             }
@@ -2000,35 +2038,26 @@ class InProcessCreate {
         $("#addPointBtn").click(() => {
             if (this.currentPoints < this.maxPoints) {
                 this.currentPoints++;
-                $("#dimensionHeadRowShoot1").append(
-                    `<th class="point-header text-center align-middle p-1" data-point="${this.currentPoints}" style="min-width: 90px; background: #ffffff !important;">
-                        <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${this.currentPoints}</div>
-                        <div class="point-tool-wrapper mt-1">
-                            <span class="point-tool-text text-muted font-weight-bold" data-point="${this.currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                            <input type="hidden" name="alat_ukur[${this.currentPoints}]" class="point-alat-ukur-val" data-point="${this.currentPoints}" value="">
-                        </div>
-                    </th>`
-                );
-                $("#dimensionHeadRowShoot2").append(
-                    `<th class="point-header text-center align-middle p-1" data-point="${this.currentPoints}" style="min-width: 90px; background: #ffffff !important;">
-                        <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${this.currentPoints}</div>
-                        <div class="point-tool-wrapper mt-1">
-                            <span class="point-tool-text text-muted font-weight-bold" data-point="${this.currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                        </div>
-                    </th>`
-                );
-                $(".cavity-row-s1").each((index, element) => {
-                    const cavityNum = $(element).data("cavity");
-                    $(element).append(
-                        `<td class="point-cell p-1 text-center">${this.renderDimensionCell(cavityNum, this.currentPoints, 1, false)}</td>`
+                for (let s = 1; s <= this.currentShoots; s++) {
+                    const alatUkurInput = s === 1
+                        ? `<input type="hidden" name="alat_ukur[${this.currentPoints}]" class="point-alat-ukur-val" data-point="${this.currentPoints}" value="">`
+                        : "";
+                    $(`#dimensionHeadRowShoot${s}`).append(
+                        `<th class="point-header text-center align-middle p-1" data-point="${this.currentPoints}" style="min-width: 90px; background: #ffffff !important;">
+                            <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${this.currentPoints}</div>
+                            <div class="point-tool-wrapper mt-1">
+                                <span class="point-tool-text text-muted font-weight-bold" data-point="${this.currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
+                                ${alatUkurInput}
+                            </div>
+                        </th>`
                     );
-                });
-                $(".cavity-row-s2").each((index, element) => {
-                    const cavityNum = $(element).data("cavity");
-                    $(element).append(
-                        `<td class="point-cell p-1 text-center">${this.renderDimensionCell(cavityNum, this.currentPoints, 2, false)}</td>`
-                    );
-                });
+                    $(`.cavity-row-s${s}`).each((index, element) => {
+                        const cavityNum = $(element).data("cavity");
+                        $(element).append(
+                            `<td class="point-cell p-1 text-center">${this.renderDimensionCell(cavityNum, this.currentPoints, s, false)}</td>`
+                        );
+                    });
+                }
                 const selectedOption = $("#itemSelect").find("option:selected");
                 const dimStandards = selectedOption.data("dimension-standards");
                 this.populateAlatUkurFromStandards(dimStandards, this.currentPoints);
@@ -2037,11 +2066,33 @@ class InProcessCreate {
 
         $("#deletePointBtn").click(() => {
             if (this.currentPoints > 1) {
-                $("#dimensionHeadRowShoot1 th.point-header:last-child, #dimensionHeadRowShoot2 th.point-header:last-child").remove();
-                $(".cavity-row-s1, .cavity-row-s2").each(function () {
-                    $(this).find("td.point-cell:last-child").remove();
-                });
+                for (let s = 1; s <= this.currentShoots; s++) {
+                    $(`#dimensionHeadRowShoot${s} th.point-header:last-child`).remove();
+                    $(`.cavity-row-s${s}`).each(function () {
+                        $(this).find("td.point-cell:last-child").remove();
+                    });
+                }
                 this.currentPoints--;
+                this.updateJudgment();
+            }
+        });
+
+        $("#addShootBtn").click(() => {
+            if (this.currentShoots < this.maxShoots) {
+                this.currentShoots++;
+                const shootHtml = this.renderDimensionShootBlock(
+                    this.currentShoots,
+                    this.currentCavities,
+                    this.currentPoints
+                );
+                $("#dimensionShootsContainer").append(shootHtml);
+            }
+        });
+
+        $("#deleteShootBtn").click(() => {
+            if (this.currentShoots > 2) {
+                $(`.dimension-shoot-block[data-shoot="${this.currentShoots}"]`).remove();
+                this.currentShoots--;
                 this.updateJudgment();
             }
         });
@@ -2057,54 +2108,45 @@ class InProcessCreate {
     }
 
     updateCavityRows(cavityCount, pointCount = 5) {
-        const tbody1 = $("#dimensionBodyShoot1");
-        const tbody2 = $("#dimensionBodyShoot2");
-        const headRow1 = $("#dimensionHeadRowShoot1");
-        const headRow2 = $("#dimensionHeadRowShoot2");
-        tbody1.empty();
-        tbody2.empty();
+        for (let s = 1; s <= this.currentShoots; s++) {
+            const tbody = $(`#dimensionBodyShoot${s}`);
+            const headRow = $(`#dimensionHeadRowShoot${s}`);
+            if (!tbody.length || !headRow.length) continue;
+            tbody.empty();
 
-        let headHtml1 = '<th style="min-width: 65px; position: sticky; left: 0; z-index: 2; background: #ffffff !important; vertical-align: middle;"><div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">CAVITY</div></th>';
-        let headHtml2 = '<th style="min-width: 65px; position: sticky; left: 0; z-index: 2; background: #ffffff !important; vertical-align: middle;"><div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">CAVITY</div></th>';
-        for (let j = 1; j <= pointCount; j++) {
-            headHtml1 += `<th class="point-header text-center align-middle p-1" data-point="${j}" style="min-width: 90px; background: #ffffff !important;">
-                <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${j}</div>
-                <div class="point-tool-wrapper mt-1">
-                    <span class="point-tool-text text-muted font-weight-bold" data-point="${j}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                    <input type="hidden" name="alat_ukur[${j}]" class="point-alat-ukur-val" data-point="${j}" value="">
-                </div>
-            </th>`;
-            headHtml2 += `<th class="point-header text-center align-middle p-1" data-point="${j}" style="min-width: 90px; background: #ffffff !important;">
-                <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${j}</div>
-                <div class="point-tool-wrapper mt-1">
-                    <span class="point-tool-text text-muted font-weight-bold" data-point="${j}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                </div>
-            </th>`;
-        }
-        headRow1.html(headHtml1);
-        headRow2.html(headHtml2);
-
-        for (let i = 1; i <= cavityCount; i++) {
-            let row1Html = `<tr class="cavity-row cavity-row-s1" data-cavity="${i}"><td class="text-center font-weight-bold bg-light align-middle" style="position: sticky; left: 0; z-index: 1; font-size: 0.72rem; color: #334155;">Cav ${i}</td>`;
-            let row2Html = `<tr class="cavity-row cavity-row-s2" data-cavity="${i}"><td class="text-center font-weight-bold bg-light align-middle" style="position: sticky; left: 0; z-index: 1; font-size: 0.72rem; color: #334155;">Cav ${i}</td>`;
+            let headHtml = '<th style="min-width: 65px; position: sticky; left: 0; z-index: 2; background: #ffffff !important; vertical-align: middle;"><div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">CAVITY</div></th>';
             for (let j = 1; j <= pointCount; j++) {
-                const isOkNg = this.isPointOkNg(j);
-                row1Html += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(i, j, 1, isOkNg)}</td>`;
-                row2Html += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(i, j, 2, isOkNg)}</td>`;
+                const alatUkurInput = s === 1
+                    ? `<input type="hidden" name="alat_ukur[${j}]" class="point-alat-ukur-val" data-point="${j}" value="">`
+                    : "";
+                headHtml += `<th class="point-header text-center align-middle p-1" data-point="${j}" style="min-width: 90px; background: #ffffff !important;">
+                    <div class="font-weight-bold" style="font-size: 0.7rem; color: #334155;">POINT ${j}</div>
+                    <div class="point-tool-wrapper mt-1">
+                        <span class="point-tool-text text-muted font-weight-bold" data-point="${j}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
+                        ${alatUkurInput}
+                    </div>
+                </th>`;
             }
-            row1Html += `</tr>`;
-            row2Html += `</tr>`;
-            tbody1.append(row1Html);
-            tbody2.append(row2Html);
+            headRow.html(headHtml);
+
+            for (let i = 1; i <= cavityCount; i++) {
+                let rowHtml = `<tr class="cavity-row cavity-row-s${s}" data-cavity="${i}"><td class="text-center font-weight-bold bg-light align-middle" style="position: sticky; left: 0; z-index: 1; font-size: 0.72rem; color: #334155;">Cav ${i}</td>`;
+                for (let j = 1; j <= pointCount; j++) {
+                    const isOkNg = this.isPointOkNg(j);
+                    rowHtml += `<td class="point-cell p-1 text-center">${this.renderDimensionCell(i, j, s, isOkNg)}</td>`;
+                }
+                rowHtml += `</tr>`;
+                tbody.append(rowHtml);
+            }
         }
         this.currentCavities = cavityCount;
         this.currentPoints = pointCount;
     }
 
     toggleManualCavityButtons(isDynamic) {
-        // Tombol +cav, -cav, +point, -point selalu tetap ada walaupun kolom dimensi otomatis mengikuti master data
+        // Tombol +cav, -cav, +point, -point, +shoot, -shoot selalu tetap ada walaupun kolom dimensi otomatis mengikuti master data
         $(
-            "#addCavityBtn, #deleteCavityBtn, #addPointBtn, #deletePointBtn",
+            "#addCavityBtn, #deleteCavityBtn, #addPointBtn, #deletePointBtn, #addShootBtn, #deleteShootBtn",
         ).show();
     }
 
@@ -2135,37 +2177,22 @@ class InProcessCreate {
             // Transform cells in column j based on tool category (OK/NG select vs Numeric input)
             const isOkNg = this.isPointOkNg(j, dimStandards);
 
-            // Shoot 1
-            $("#dimensionBodyShoot1 tr.cavity-row").each(function () {
-                const cav = $(this).data("cavity");
-                const $cell = $(this).find(`td.point-cell:eq(${j - 1})`);
-                if ($cell.length) {
-                    const $existing = $cell.find(".dimension-input");
-                    const currentVal = $existing.val() || "";
-                    const isSelect = $existing.is("select");
-                    if (isOkNg && !isSelect) {
-                        $cell.html(_this.renderDimensionCell(cav, j, 1, true, currentVal));
-                    } else if (!isOkNg && isSelect) {
-                        $cell.html(_this.renderDimensionCell(cav, j, 1, false, currentVal));
+            for (let s = 1; s <= this.currentShoots; s++) {
+                $(`#dimensionBodyShoot${s} tr.cavity-row`).each(function () {
+                    const cav = $(this).data("cavity");
+                    const $cell = $(this).find(`td.point-cell:eq(${j - 1})`);
+                    if ($cell.length) {
+                        const $existing = $cell.find(".dimension-input");
+                        const currentVal = $existing.val() || "";
+                        const isSelect = $existing.is("select");
+                        if (isOkNg && !isSelect) {
+                            $cell.html(_this.renderDimensionCell(cav, j, s, true, currentVal));
+                        } else if (!isOkNg && isSelect) {
+                            $cell.html(_this.renderDimensionCell(cav, j, s, false, currentVal));
+                        }
                     }
-                }
-            });
-
-            // Shoot 2
-            $("#dimensionBodyShoot2 tr.cavity-row").each(function () {
-                const cav = $(this).data("cavity");
-                const $cell = $(this).find(`td.point-cell:eq(${j - 1})`);
-                if ($cell.length) {
-                    const $existing = $cell.find(".dimension-input");
-                    const currentVal = $existing.val() || "";
-                    const isSelect = $existing.is("select");
-                    if (isOkNg && !isSelect) {
-                        $cell.html(_this.renderDimensionCell(cav, j, 2, true, currentVal));
-                    } else if (!isOkNg && isSelect) {
-                        $cell.html(_this.renderDimensionCell(cav, j, 2, false, currentVal));
-                    }
-                }
-            });
+                });
+            }
         }
     }
 

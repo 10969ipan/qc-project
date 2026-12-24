@@ -375,27 +375,35 @@
                                 return false;
                             };
 
-                            $hasShoot1Data = false;
+                            $activeShootsMap = [];
+                            $getShootValue = function($valCheck, $shootNum) {
+                                if (!is_array($valCheck)) {
+                                    return $shootNum === 1 ? $valCheck : null;
+                                }
+                                $idx = $shootNum - 1;
+                                return $valCheck["p{$shootNum}"] ?? ($valCheck["s{$shootNum}"] ?? ($valCheck[$idx] ?? null));
+                            };
                             for($i = 1; $i <= $displayMaxCavity; $i++) {
                                 foreach ($activePoints as $j) {
                                     $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                    $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? null))) : $valCheck;
-                                    if ($v1 !== null && $v1 !== '' && $v1 !== '-' && $v1 !== 0 && $v1 !== '0') {
-                                        $hasShoot1Data = true; break 2;
+                                    if (is_array($valCheck)) {
+                                        foreach ($valCheck as $sKey => $sVal) {
+                                            if ($sVal === null || $sVal === '' || $sVal === '-' || $sVal === 0 || $sVal === '0') {
+                                                continue;
+                                            }
+                                            if (preg_match('/^[ps](\d+)$/i', (string) $sKey, $m)) {
+                                                $activeShootsMap[(int) $m[1]] = true;
+                                            } elseif (is_int($sKey) || ctype_digit((string) $sKey)) {
+                                                $activeShootsMap[(int) $sKey + 1] = true;
+                                            }
+                                        }
+                                    } elseif ($valCheck !== null && $valCheck !== '' && $valCheck !== '-' && $valCheck !== 0 && $valCheck !== '0') {
+                                        $activeShootsMap[1] = true;
                                     }
                                 }
                             }
-
-                            $hasShoot2Data = false;
-                            for($i = 1; $i <= $displayMaxCavity; $i++) {
-                                foreach ($activePoints as $j) {
-                                    $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                    $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? null))) : null;
-                                    if ($v2 !== null && $v2 !== '' && $v2 !== '-' && $v2 !== 0 && $v2 !== '0') {
-                                        $hasShoot2Data = true; break 2;
-                                    }
-                                }
-                            }
+                            $activeShoots = array_keys($activeShootsMap);
+                            sort($activeShoots);
                         @endphp
                         @if(count($dimensions) > 0 || $displayMaxCavity > 0)
                             @php
@@ -418,10 +426,11 @@
                                 }
                             @endphp
 
-                            @if($hasShoot1Data)
-                                <div style="font-weight: bold; font-size: {{ $fontSize }}px; background-color: #f2f2f2; text-align: center; border-bottom: 1px solid #000; padding: 1px;">Shoot 1</div>
+                            @foreach($activeShoots as $shootIdx => $shootNum)
+                                @php $isFirstShoot = ($shootIdx === 0); @endphp
+                                <div style="font-weight: bold; font-size: {{ $fontSize }}px; background-color: #f2f2f2; text-align: center; border-bottom: 1px solid #000; {{ $isFirstShoot ? '' : 'border-top: 1px solid #000;' }} padding: 1px;">Shoot {{ $shootNum }}</div>
                                 <table class="dimension-table"
-                                    style="table-layout: fixed; width: 100%; border-collapse: collapse; border: none; font-size: {{ $fontSize }}px; margin-bottom: 2px;">
+                                    style="table-layout: fixed; width: 100%; border-collapse: collapse; border: none; font-size: {{ $fontSize }}px; {{ $loop->last ? '' : 'margin-bottom: 2px;' }}">
                                     <thead>
                                         <tr>
                                             <th style="width: 10%; border-top: none; border-left: none;">Cav</th>
@@ -429,69 +438,71 @@
                                                 <th style="width: {{ $pointWidth }}%; border-top: none;">Ø{{ $j }}</th>
                                             @endforeach
                                         </tr>
-                                        @if($hasStdData)
-                                        <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
-                                            <th style="border-left: none; font-weight: normal;">Std</th>
-                                            @foreach ($activePoints as $j)
-                                                <th style="font-weight: normal; color: #666;">{{ isset($standards[$j]) ? $standards[$j]['size'] : '-' }}</th>
-                                            @endforeach
-                                        </tr>
-                                        @endif
-                                        @if($hasMinMaxData)
-                                        <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
-                                            <th style="border-left: none; font-weight: normal;">Limit</th>
-                                            @foreach ($activePoints as $j)
-                                                <th style="font-weight: normal; color: #666;">
-                                                    @if(isset($standards[$j]))
-                                                        @if($standards[$j]['min'] !== null && $standards[$j]['max'] !== null)
-                                                            {{ $standards[$j]['min'] }}-{{ $standards[$j]['max'] }}
-                                                        @elseif($standards[$j]['min'] !== null)
-                                                            Min: {{ $standards[$j]['min'] }}
-                                                        @elseif($standards[$j]['max'] !== null)
-                                                            Max: {{ $standards[$j]['max'] }}
+                                        @if($isFirstShoot)
+                                            @if($hasStdData)
+                                            <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
+                                                <th style="border-left: none; font-weight: normal;">Std</th>
+                                                @foreach ($activePoints as $j)
+                                                    <th style="font-weight: normal; color: #666;">{{ isset($standards[$j]) ? $standards[$j]['size'] : '-' }}</th>
+                                                @endforeach
+                                            </tr>
+                                            @endif
+                                            @if($hasMinMaxData)
+                                            <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
+                                                <th style="border-left: none; font-weight: normal;">Limit</th>
+                                                @foreach ($activePoints as $j)
+                                                    <th style="font-weight: normal; color: #666;">
+                                                        @if(isset($standards[$j]))
+                                                            @if($standards[$j]['min'] !== null && $standards[$j]['max'] !== null)
+                                                                {{ $standards[$j]['min'] }}-{{ $standards[$j]['max'] }}
+                                                            @elseif($standards[$j]['min'] !== null)
+                                                                Min: {{ $standards[$j]['min'] }}
+                                                            @elseif($standards[$j]['max'] !== null)
+                                                                Max: {{ $standards[$j]['max'] }}
+                                                            @else
+                                                                -
+                                                            @endif
                                                         @else
                                                             -
                                                         @endif
-                                                    @else
-                                                        -
-                                                    @endif
-                                                </th>
-                                            @endforeach
-                                        </tr>
-                                        @endif
-                                        @if($hasTolData)
-                                        <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
-                                            <th style="border-left: none; font-weight: normal;">Tol</th>
-                                            @foreach ($activePoints as $j)
-                                                <th style="font-weight: normal; color: #666;">{{ isset($standards[$j]) ? '±' . $standards[$j]['tolerance'] : '-' }}</th>
-                                            @endforeach
-                                        </tr>
+                                                    </th>
+                                                @endforeach
+                                            </tr>
+                                            @endif
+                                            @if($hasTolData)
+                                            <tr class="limit-row" style="background-color: #f8f8f8; font-size: {{ $fontSize * 0.8 }}px;">
+                                                <th style="border-left: none; font-weight: normal;">Tol</th>
+                                                @foreach ($activePoints as $j)
+                                                    <th style="font-weight: normal; color: #666;">{{ isset($standards[$j]) ? '±' . $standards[$j]['tolerance'] : '-' }}</th>
+                                                @endforeach
+                                            </tr>
+                                            @endif
                                         @endif
                                     </thead>
                                     <tbody>
                                         @for ($i = 1; $i <= $displayMaxCavity; $i++)
                                             @php
-                                                $rowHasData1 = false;
+                                                $rowHasData = false;
                                                 foreach ($activePoints as $j) {
                                                     $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                                    $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? null))) : $valCheck;
-                                                    if ($v1 !== null && $v1 !== '' && $v1 !== '-' && $v1 !== 0 && $v1 !== '0') {
-                                                        $rowHasData1 = true; break;
+                                                    $vShoot = $getShootValue($valCheck, $shootNum);
+                                                    if ($vShoot !== null && $vShoot !== '' && $vShoot !== '-' && $vShoot !== 0 && $vShoot !== '0') {
+                                                        $rowHasData = true; break;
                                                     }
                                                 }
                                             @endphp
-                                            @if($rowHasData1)
+                                            @if($rowHasData)
                                             <tr>
                                                 <td style="background-color: #f9f9f9; border-left: none; text-align: center; font-weight: bold;">{{ $i }}</td>
                                                 @foreach ($activePoints as $j)
                                                     @php
                                                         $valRaw = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? '-'));
-                                                        $val1 = is_array($valRaw) ? ($valRaw['p1'] ?? ($valRaw['s1'] ?? ($valRaw[0] ?? '-'))) : $valRaw;
+                                                        $valShoot = $getShootValue($valRaw, $shootNum);
                                                         $std = $standards[$j] ?? null;
-                                                        $isNG1 = $checkValIsNG($val1, $std);
+                                                        $isNGShoot = $checkValIsNG($valShoot, $std);
                                                     @endphp
-                                                    <td style="@if($isNG1) color: red; font-weight: bold; background-color: #ffeef0; @endif text-align: center;">
-                                                        {{ ($val1 !== '' && $val1 !== null) ? $val1 : '-' }}
+                                                    <td style="@if($isNGShoot) color: red; font-weight: bold; background-color: #ffeef0; @endif text-align: center;">
+                                                        {{ ($valShoot !== '' && $valShoot !== null) ? $valShoot : '-' }}
                                                     </td>
                                                 @endforeach
                                             </tr>
@@ -499,54 +510,9 @@
                                         @endfor
                                     </tbody>
                                 </table>
-                            @endif
+                            @endforeach
 
-                            @if($hasShoot2Data)
-                                <div style="font-weight: bold; font-size: {{ $fontSize }}px; background-color: #f2f2f2; text-align: center; border-bottom: 1px solid #000; border-top: 1px solid #000; padding: 1px;">Shoot 2</div>
-                                <table class="dimension-table"
-                                    style="table-layout: fixed; width: 100%; border-collapse: collapse; border: none; font-size: {{ $fontSize }}px;">
-                                    <thead>
-                                        <tr>
-                                            <th style="width: 10%; border-top: none; border-left: none;">Cav</th>
-                                            @foreach ($activePoints as $j)
-                                                <th style="width: {{ $pointWidth }}%; border-top: none;">Ø{{ $j }}</th>
-                                            @endforeach
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @for ($i = 1; $i <= $displayMaxCavity; $i++)
-                                            @php
-                                                $rowHasData2 = false;
-                                                foreach ($activePoints as $j) {
-                                                    $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                                    $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? null))) : null;
-                                                    if ($v2 !== null && $v2 !== '' && $v2 !== '-' && $v2 !== 0 && $v2 !== '0') {
-                                                        $rowHasData2 = true; break;
-                                                    }
-                                                }
-                                            @endphp
-                                            @if($rowHasData2)
-                                            <tr>
-                                                <td style="background-color: #f9f9f9; border-left: none; text-align: center; font-weight: bold;">{{ $i }}</td>
-                                                @foreach ($activePoints as $j)
-                                                    @php
-                                                        $valRaw = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? '-'));
-                                                        $val2 = is_array($valRaw) ? ($valRaw['p2'] ?? ($valRaw['s2'] ?? ($valRaw[1] ?? '-'))) : '-';
-                                                        $std = $standards[$j] ?? null;
-                                                        $isNG2 = $checkValIsNG($val2, $std);
-                                                    @endphp
-                                                    <td style="@if($isNG2) color: red; font-weight: bold; background-color: #ffeef0; @endif text-align: center;">
-                                                        {{ ($val2 !== '' && $val2 !== null) ? $val2 : '-' }}
-                                                    </td>
-                                                @endforeach
-                                            </tr>
-                                            @endif
-                                        @endfor
-                                    </tbody>
-                                </table>
-                            @endif
-
-                            @if(!$hasShoot1Data && !$hasShoot2Data)
+                            @if(empty($activeShoots))
                                 <div style="text-align: center; font-size: 6px; padding: 2px;">-</div>
                             @endif
                         @else

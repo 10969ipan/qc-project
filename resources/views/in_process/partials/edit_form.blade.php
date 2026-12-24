@@ -257,11 +257,29 @@
         $dimensions = is_array($checksheet->dimension_check) ? $checksheet->dimension_check : (json_decode($checksheet->dimension_check, true) ?? []);
         $maxCavityFound = 5;
         $maxPointFound = 5;
+        $maxShootFound = 2;
+        $getEditShootValue = function ($valCheck, $shootNum) {
+            if (!is_array($valCheck)) {
+                return $shootNum === 1 ? ($valCheck ?? '') : '';
+            }
+            $idx = $shootNum - 1;
+            return $valCheck["p{$shootNum}"] ?? ($valCheck["s{$shootNum}"] ?? ($valCheck[$idx] ?? ''));
+        };
         foreach ($dimensions as $cav => $pts) {
             if (is_numeric($cav)) $maxCavityFound = max($maxCavityFound, (int) $cav);
             if (is_array($pts)) {
                 foreach ($pts as $pt => $val) {
                     if (is_numeric($pt)) $maxPointFound = max($maxPointFound, (int) $pt);
+                    if (is_array($val)) {
+                        foreach ($val as $sKey => $sVal) {
+                            if ($sVal === null || $sVal === '' || $sVal === '-') continue;
+                            if (preg_match('/^[ps](\d+)$/i', (string) $sKey, $m)) {
+                                $maxShootFound = max($maxShootFound, (int) $m[1]);
+                            } elseif (is_int($sKey) || ctype_digit((string) $sKey)) {
+                                $maxShootFound = max($maxShootFound, (int) $sKey + 1);
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -301,99 +319,65 @@
                 <button type="button" class="btn btn-info btn-xs px-3" id="editAddPointBtn" title="Tambah Point" style="font-size: 0.7rem;">
                     <i class="fas fa-plus mr-1"></i> Point
                 </button>
+                <button type="button" class="btn btn-success btn-xs px-3" id="editAddShootBtn" title="Tambah Shoot" style="font-size: 0.7rem;">
+                    <i class="fas fa-plus mr-1"></i> Shoot
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-xs px-2" id="editDeleteShootBtn" title="Hapus Shoot Terakhir (Min. 2 Shoot)" style="font-size: 0.7rem;">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
             </div>
         </div>
     </div>
 
-    {{-- SHOOT 1 TABLE (ATAS) --}}
-    <div class="mb-3">
-        <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.75rem;">Shoot 1:</small>
-        <div class="table-responsive bg-white rounded shadow-sm border" style="max-height: 250px; overflow-y: auto;">
-            <table class="table table-sm table-bordered table-hover mb-0" id="editDimensionTableShoot1">
-                <thead class="bg-light text-center small font-weight-bold">
-                    <tr id="editDimensionHeadRowShoot1">
-                        <th style="min-width: 65px; width: 65px; position: sticky; top: 0; left: 0; z-index: 10; background: #f8f9fc; border-right: 2px solid #dee2e6;">Cavity / Point</th>
-                        @for ($j = 1; $j <= $maxPointFound; $j++)
-                            @php
-                                $currentPtTool = $toolsArray[$j] ?? ($toolsArray[(string)$j] ?? ($isJsonAlat ? '' : ($rawAlat ?? '')));
-                            @endphp
-                            <th class="point-header p-1" data-point="{{ $j }}" style="position: sticky; top: 0; background-color: #f8f9fc !important; color: #475569 !important; z-index: 9; min-width: 90px;">
-                                <div>P{{ $j }}</div>
-                                <div class="point-tool-wrapper mt-1">
-                                    <span class="point-tool-text font-weight-bold" data-point="{{ $j }}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">{{ $currentPtTool ?: '-' }}</span>
-                                    <input type="hidden" name="alat_ukur[{{ $j }}]" class="point-alat-ukur-val" data-point="{{ $j }}" value="{{ $currentPtTool }}">
-                                </div>
-                            </th>
-                        @endfor
-                    </tr>
-                </thead>
-                <tbody id="editDimensionBodyShoot1">
-                    @for ($i = 1; $i <= $maxCavityFound; $i++)
-                        <tr class="edit-cavity-row-shoot1" data-cavity="{{ $i }}">
-                            <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
-                                Cavity {{ $i }}
-                            </td>
-                            @for ($j = 1; $j <= $maxPointFound; $j++)
-                                @php
-                                    $valCheck = $dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? ($dimensions[$i]["$j"] ?? null));
-                                    $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? ''))) : ($valCheck ?? '');
-                                @endphp
-                                <td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold"
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;" name="dimensions[{{ $i }}][{{ $j }}][p1]"
-                                        value="{{ $v1 }}" placeholder="-">
-                                </td>
+    <div id="editDimensionShootsContainer">
+        @for ($s = 1; $s <= $maxShootFound; $s++)
+            <div class="edit-dimension-shoot-block {{ $s < $maxShootFound ? 'mb-3' : 'mb-4' }}" data-shoot="{{ $s }}">
+                <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.75rem;">Shoot {{ $s }}:</small>
+                <div class="table-responsive bg-white rounded shadow-sm border" style="max-height: 250px; overflow-y: auto;">
+                    <table class="table table-sm table-bordered table-hover mb-0" id="editDimensionTableShoot{{ $s }}">
+                        <thead class="bg-light text-center small font-weight-bold">
+                            <tr id="editDimensionHeadRowShoot{{ $s }}">
+                                <th style="min-width: 65px; width: 65px; position: sticky; top: 0; left: 0; z-index: 10; background: #f8f9fc; border-right: 2px solid #dee2e6;">Cavity / Point</th>
+                                @for ($j = 1; $j <= $maxPointFound; $j++)
+                                    @php
+                                        $currentPtTool = $toolsArray[$j] ?? ($toolsArray[(string)$j] ?? ($isJsonAlat ? '' : ($rawAlat ?? '')));
+                                    @endphp
+                                    <th class="point-header p-1" data-point="{{ $j }}" style="position: sticky; top: 0; background-color: #f8f9fc !important; color: #475569 !important; z-index: 9; min-width: 90px;">
+                                        <div>P{{ $j }}</div>
+                                        <div class="point-tool-wrapper mt-1">
+                                            <span class="point-tool-text font-weight-bold" data-point="{{ $j }}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">{{ $currentPtTool ?: '-' }}</span>
+                                            @if ($s === 1)
+                                                <input type="hidden" name="alat_ukur[{{ $j }}]" class="point-alat-ukur-val" data-point="{{ $j }}" value="{{ $currentPtTool }}">
+                                            @endif
+                                        </div>
+                                    </th>
+                                @endfor
+                            </tr>
+                        </thead>
+                        <tbody id="editDimensionBodyShoot{{ $s }}">
+                            @for ($i = 1; $i <= $maxCavityFound; $i++)
+                                <tr class="edit-cavity-row-shoot{{ $s }}" data-cavity="{{ $i }}">
+                                    <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
+                                        Cavity {{ $i }}
+                                    </td>
+                                    @for ($j = 1; $j <= $maxPointFound; $j++)
+                                        @php
+                                            $valCheck = $dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? ($dimensions[$i]["$j"] ?? null));
+                                            $vShoot = $getEditShootValue($valCheck, $s);
+                                        @endphp
+                                        <td class="p-0">
+                                            <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold"
+                                                style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;" name="dimensions[{{ $i }}][{{ $j }}][p{{ $s }}]"
+                                                value="{{ $vShoot }}" placeholder="-">
+                                        </td>
+                                    @endfor
+                                </tr>
                             @endfor
-                        </tr>
-                    @endfor
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    {{-- SHOOT 2 TABLE (BAWAH) --}}
-    <div class="mb-4">
-        <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.75rem;">Shoot 2:</small>
-        <div class="table-responsive bg-white rounded shadow-sm border" style="max-height: 250px; overflow-y: auto;">
-            <table class="table table-sm table-bordered table-hover mb-0" id="editDimensionTableShoot2">
-                <thead class="bg-light text-center small font-weight-bold">
-                    <tr id="editDimensionHeadRowShoot2">
-                        <th style="min-width: 65px; width: 65px; position: sticky; top: 0; left: 0; z-index: 10; background: #f8f9fc; border-right: 2px solid #dee2e6;">Cavity / Point</th>
-                        @for ($j = 1; $j <= $maxPointFound; $j++)
-                            @php
-                                $currentPtTool = $toolsArray[$j] ?? ($toolsArray[(string)$j] ?? ($isJsonAlat ? '' : ($rawAlat ?? '')));
-                            @endphp
-                            <th class="point-header p-1" data-point="{{ $j }}" style="position: sticky; top: 0; background-color: #f8f9fc !important; color: #475569 !important; z-index: 9; min-width: 90px;">
-                                <div>P{{ $j }}</div>
-                                <div class="point-tool-wrapper mt-1">
-                                    <span class="point-tool-text font-weight-bold" data-point="{{ $j }}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">{{ $currentPtTool ?: '-' }}</span>
-                                </div>
-                            </th>
-                        @endfor
-                    </tr>
-                </thead>
-                <tbody id="editDimensionBodyShoot2">
-                    @for ($i = 1; $i <= $maxCavityFound; $i++)
-                        <tr class="edit-cavity-row-shoot2" data-cavity="{{ $i }}">
-                            <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
-                                Cavity {{ $i }}
-                            </td>
-                            @for ($j = 1; $j <= $maxPointFound; $j++)
-                                @php
-                                    $valCheck = $dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? ($dimensions[$i]["$j"] ?? null));
-                                    $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? ''))) : '';
-                                @endphp
-                                <td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold"
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;" name="dimensions[{{ $i }}][{{ $j }}][p2]"
-                                        value="{{ $v2 }}" placeholder="-">
-                                </td>
-                            @endfor
-                        </tr>
-                    @endfor
-                </tbody>
-            </table>
-        </div>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endfor
     </div>
 
     @php
@@ -482,43 +466,73 @@
             const partDimensionStandards = {!! $partDimensionStandards ?: '{}' !!};
             let currentCavities = {{ $maxCavityFound }};
             let currentPoints = {{ $maxPointFound }};
+            let currentShoots = {{ $maxShootFound }};
             const maxCavities = 50;
             const maxPoints = 50;
+            const maxShoots = 20;
+
+        function renderEditShootBlock(shootNum, cavityCount, pointCount) {
+            let headHtml = '<th style="min-width: 65px; width: 65px; position: sticky; top: 0; left: 0; z-index: 10; background: #f8f9fc; border-right: 2px solid #dee2e6;">Cavity / Point</th>';
+            for (let j = 1; j <= pointCount; j++) {
+                const existingTool = $(`#editDimensionHeadRowShoot1 .point-tool-text[data-point="${j}"]`).first();
+                const toolText = existingTool.length ? existingTool.text().trim() : '-';
+                headHtml += `<th class="point-header p-1" data-point="${j}" style="position: sticky; top: 0; background-color: #f8f9fc !important; color: #475569 !important; z-index: 9; min-width: 90px;">
+                    <div>P${j}</div>
+                    <div class="point-tool-wrapper mt-1">
+                        <span class="point-tool-text font-weight-bold" data-point="${j}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">${toolText || '-'}</span>
+                    </div>
+                </th>`;
+            }
+
+            let bodyHtml = '';
+            for (let i = 1; i <= cavityCount; i++) {
+                bodyHtml += `<tr class="edit-cavity-row-shoot${shootNum}" data-cavity="${i}">
+                    <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
+                        Cavity ${i}
+                    </td>`;
+                for (let j = 1; j <= pointCount; j++) {
+                    bodyHtml += `<td class="p-0">
+                        <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold"
+                            style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
+                            name="dimensions[${i}][${j}][p${shootNum}]"
+                            placeholder="-">
+                    </td>`;
+                }
+                bodyHtml += `</tr>`;
+            }
+
+            return `<div class="edit-dimension-shoot-block mb-4" data-shoot="${shootNum}">
+                <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.75rem;">Shoot ${shootNum}:</small>
+                <div class="table-responsive bg-white rounded shadow-sm border" style="max-height: 250px; overflow-y: auto;">
+                    <table class="table table-sm table-bordered table-hover mb-0" id="editDimensionTableShoot${shootNum}">
+                        <thead class="bg-light text-center small font-weight-bold">
+                            <tr id="editDimensionHeadRowShoot${shootNum}">${headHtml}</tr>
+                        </thead>
+                        <tbody id="editDimensionBodyShoot${shootNum}">${bodyHtml}</tbody>
+                    </table>
+                </div>
+            </div>`;
+        }
 
         $('#editAddCavityBtn').click(function () {
             if (currentCavities < maxCavities) {
                 currentCavities++;
-                let newRow1 = `<tr class="edit-cavity-row-shoot1" data-cavity="${currentCavities}">
-                                <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
-                                    Cavity ${currentCavities}
-                                </td>`;
-
-                for (let j = 1; j <= currentPoints; j++) {
-                    newRow1 += `<td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
-                                        name="dimensions[${currentCavities}][${j}][p1]" 
-                                        placeholder="-">
-                                </td>`;
+                for (let s = 1; s <= currentShoots; s++) {
+                    let newRow = `<tr class="edit-cavity-row-shoot${s}" data-cavity="${currentCavities}">
+                                    <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
+                                        Cavity ${currentCavities}
+                                    </td>`;
+                    for (let j = 1; j <= currentPoints; j++) {
+                        newRow += `<td class="p-0">
+                                        <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
+                                            style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
+                                            name="dimensions[${currentCavities}][${j}][p${s}]" 
+                                            placeholder="-">
+                                    </td>`;
+                    }
+                    newRow += `</tr>`;
+                    $('#editDimensionBodyShoot' + s).append(newRow);
                 }
-                newRow1 += `</tr>`;
-                $('#editDimensionBodyShoot1').append(newRow1);
-
-                let newRow2 = `<tr class="edit-cavity-row-shoot2" data-cavity="${currentCavities}">
-                                <td class="text-center font-weight-bold bg-light small" style="position: sticky; left: 0; z-index: 5; background: #f8f9fc !important; border-right: 2px solid #dee2e6; vertical-align: middle;">
-                                    Cavity ${currentCavities}
-                                </td>`;
-
-                for (let j = 1; j <= currentPoints; j++) {
-                    newRow2 += `<td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
-                                        name="dimensions[${currentCavities}][${j}][p2]" 
-                                        placeholder="-">
-                                </td>`;
-                }
-                newRow2 += `</tr>`;
-                $('#editDimensionBodyShoot2').append(newRow2);
             } else {
                 Swal.fire('Limit!', 'Maksimum 50 cavities.', 'warning');
             }
@@ -527,47 +541,51 @@
         $('#editAddPointBtn').click(function () {
             if (currentPoints < maxPoints) {
                 currentPoints++;
-                // Add header to both tables
-                $('#editDimensionHeadRowShoot1').append(`
-                    <th class="point-header p-1" data-point="${currentPoints}" style="background-color: #f8f9fc !important; color: #475569 !important; min-width: 90px;">
-                        <div>P${currentPoints}</div>
-                        <div class="point-tool-wrapper mt-1">
-                            <span class="point-tool-text font-weight-bold" data-point="${currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                            <input type="hidden" name="alat_ukur[${currentPoints}]" class="point-alat-ukur-val" data-point="${currentPoints}" value="">
-                        </div>
-                    </th>
-                `);
-                $('#editDimensionHeadRowShoot2').append(`
-                    <th class="point-header p-1" data-point="${currentPoints}" style="background-color: #f8f9fc !important; color: #475569 !important; min-width: 90px;">
-                        <div>P${currentPoints}</div>
-                        <div class="point-tool-wrapper mt-1">
-                            <span class="point-tool-text font-weight-bold" data-point="${currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
-                        </div>
-                    </th>
-                `);
-                // Add cells to Shoot 1
-                $('.edit-cavity-row-shoot1').each(function () {
-                    let cavityNum = $(this).data('cavity');
-                    $(this).append(`<td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
-                                        name="dimensions[${cavityNum}][${currentPoints}][p1]" 
-                                        placeholder="-">
-                                </td>`);
-                });
-
-                // Add cells to Shoot 2
-                $('.edit-cavity-row-shoot2').each(function () {
-                    let cavityNum = $(this).data('cavity');
-                    $(this).append(`<td class="p-0">
-                                    <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
-                                        style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
-                                        name="dimensions[${cavityNum}][${currentPoints}][p2]" 
-                                        placeholder="-">
-                                </td>`);
-                });
+                for (let s = 1; s <= currentShoots; s++) {
+                    const alatUkurInput = s === 1
+                        ? `<input type="hidden" name="alat_ukur[${currentPoints}]" class="point-alat-ukur-val" data-point="${currentPoints}" value="">`
+                        : '';
+                    $('#editDimensionHeadRowShoot' + s).append(`
+                        <th class="point-header p-1" data-point="${currentPoints}" style="position: sticky; top: 0; background-color: #f8f9fc !important; color: #475569 !important; z-index: 9; min-width: 90px;">
+                            <div>P${currentPoints}</div>
+                            <div class="point-tool-wrapper mt-1">
+                                <span class="point-tool-text font-weight-bold" data-point="${currentPoints}" style="font-size: 0.62rem; display: block; line-height: 1.2; color: #1e293b;">-</span>
+                                ${alatUkurInput}
+                            </div>
+                        </th>
+                    `);
+                    $('.edit-cavity-row-shoot' + s).each(function () {
+                        let cavityNum = $(this).data('cavity');
+                        $(this).append(`<td class="p-0">
+                                        <input type="text" class="form-control form-control-sm edit-dimension-input border-0 text-center font-weight-bold" 
+                                            style="min-width: 60px; font-size: 0.8rem; height: 38px; border-radius: 0;"
+                                            name="dimensions[${cavityNum}][${currentPoints}][p${s}]" 
+                                            placeholder="-">
+                                    </td>`);
+                    });
+                }
             } else {
                 Swal.fire('Limit!', 'Maksimum 50 points.', 'warning');
+            }
+        });
+
+        $('#editAddShootBtn').click(function () {
+            if (currentShoots < maxShoots) {
+                $('.edit-dimension-shoot-block[data-shoot="' + currentShoots + '"]').removeClass('mb-4').addClass('mb-3');
+                currentShoots++;
+                $('#editDimensionShootsContainer').append(renderEditShootBlock(currentShoots, currentCavities, currentPoints));
+            } else {
+                Swal.fire('Limit!', 'Maksimum 20 shoot.', 'warning');
+            }
+        });
+
+        $('#editDeleteShootBtn').click(function () {
+            if (currentShoots > 2) {
+                $('.edit-dimension-shoot-block[data-shoot="' + currentShoots + '"]').remove();
+                currentShoots--;
+                $('.edit-dimension-shoot-block[data-shoot="' + currentShoots + '"]').removeClass('mb-3').addClass('mb-4');
+                validateDimensions();
+                updateJudgment();
             }
         });
 
@@ -613,41 +631,28 @@
 
         // 2. Copy All Dimensi (Memory, LocalStorage & System Clipboard)
         $('#editCopyDimensionsBtn').click(function () {
-            let dimData = {
-                shoot1: {},
-                shoot2: {}
-            };
+            let dimData = {};
             let count = 0;
 
-            $('.edit-cavity-row-shoot1').each(function () {
-                let cavNum = $(this).data('cavity');
-                dimData.shoot1[cavNum] = {};
-                $(this).find('.edit-dimension-input').each(function () {
-                    let name = $(this).attr('name');
-                    let match = name ? name.match(/\[(\d+)\]\[(\d+)\]\[p1\]/) : null;
-                    if (match) {
-                        let pt = match[2];
-                        let val = $(this).val();
-                        dimData.shoot1[cavNum][pt] = val;
-                        if (val !== '' && val !== null) count++;
-                    }
+            for (let s = 1; s <= currentShoots; s++) {
+                const shootKey = 'shoot' + s;
+                dimData[shootKey] = {};
+                const regex = new RegExp('\\[(\\d+)\\]\\[(\\d+)\\]\\[p' + s + '\\]');
+                $('.edit-cavity-row-shoot' + s).each(function () {
+                    let cavNum = $(this).data('cavity');
+                    dimData[shootKey][cavNum] = {};
+                    $(this).find('.edit-dimension-input').each(function () {
+                        let name = $(this).attr('name');
+                        let match = name ? name.match(regex) : null;
+                        if (match) {
+                            let pt = match[2];
+                            let val = $(this).val();
+                            dimData[shootKey][cavNum][pt] = val;
+                            if (val !== '' && val !== null) count++;
+                        }
+                    });
                 });
-            });
-
-            $('.edit-cavity-row-shoot2').each(function () {
-                let cavNum = $(this).data('cavity');
-                dimData.shoot2[cavNum] = {};
-                $(this).find('.edit-dimension-input').each(function () {
-                    let name = $(this).attr('name');
-                    let match = name ? name.match(/\[(\d+)\]\[(\d+)\]\[p2\]/) : null;
-                    if (match) {
-                        let pt = match[2];
-                        let val = $(this).val();
-                        dimData.shoot2[cavNum][pt] = val;
-                        if (val !== '' && val !== null) count++;
-                    }
-                });
-            });
+            }
 
             window.copiedDimensionData = dimData;
             let jsonStr = JSON.stringify(dimData);
@@ -672,9 +677,14 @@
 
         // 3. Paste Dimensi
         $('#editPasteDimensionsBtn').click(function () {
-            let ensureCavityAndPoint = function(cav, pt) {
+            let ensureCavityAndPoint = function(cav, pt, shootNum = 1) {
                 cav = parseInt(cav) || 1;
                 pt = parseInt(pt) || 1;
+                shootNum = parseInt(shootNum) || 1;
+                while (typeof currentShoots !== 'undefined' && currentShoots < shootNum && currentShoots < maxShoots) {
+                    if ($('#editAddShootBtn').length) $('#editAddShootBtn').trigger('click');
+                    else break;
+                }
                 while (typeof currentPoints !== 'undefined' && currentPoints < pt && currentPoints < maxPoints) {
                     if ($('#editAddPointBtn').length) $('#editAddPointBtn').trigger('click');
                     else break;
@@ -689,36 +699,27 @@
                 if (!data) return false;
                 let count = 0;
 
-                if (data.shoot1 || data.shoot2) {
-                    if (data.shoot1) {
-                        $.each(data.shoot1, function (cav, points) {
-                            if (typeof points === 'object' && points !== null) {
-                                $.each(points, function (pt, val) {
-                                    ensureCavityAndPoint(cav, pt);
-                                    let $input = $('input[name="dimensions[' + cav + '][' + pt + '][p1]"]');
-                                    if ($input.length && val !== undefined && val !== null) {
-                                        $input.val(val);
-                                        if (val !== '') count++;
-                                    }
-                                });
-                            }
-                        });
-                    }
-
-                    if (data.shoot2) {
-                        $.each(data.shoot2, function (cav, points) {
-                            if (typeof points === 'object' && points !== null) {
-                                $.each(points, function (pt, val) {
-                                    ensureCavityAndPoint(cav, pt);
-                                    let $input = $('input[name="dimensions[' + cav + '][' + pt + '][p2]"]');
-                                    if ($input.length && val !== undefined && val !== null) {
-                                        $input.val(val);
-                                        if (val !== '') count++;
-                                    }
-                                });
-                            }
-                        });
-                    }
+                const shootKeys = Object.keys(data).filter((k) => /^shoot\d+$/i.test(k));
+                if (shootKeys.length > 0) {
+                    shootKeys.sort((a, b) => parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10));
+                    shootKeys.forEach(function (sKey) {
+                        const sNum = parseInt(sKey.replace(/\D/g, ''), 10);
+                        const sData = data[sKey];
+                        if (typeof sData === 'object' && sData !== null) {
+                            $.each(sData, function (cav, points) {
+                                if (typeof points === 'object' && points !== null) {
+                                    $.each(points, function (pt, val) {
+                                        ensureCavityAndPoint(cav, pt, sNum);
+                                        let $input = $('input[name="dimensions[' + cav + '][' + pt + '][p' + sNum + ']"]');
+                                        if ($input.length && val !== undefined && val !== null) {
+                                            $input.val(val);
+                                            if (val !== '') count++;
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    });
                 } else {
                     // Direct cavity object (e.g. copied from FPA)
                     $.each(data, function (cav, points) {

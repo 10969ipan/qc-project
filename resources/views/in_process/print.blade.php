@@ -472,32 +472,41 @@
                     <td style="padding:0; vertical-align:top;">
                         @if(count($dimensions) > 0)
                             @php
-                                $hasShoot1Data = false;
+                                $activeShootsMap = [];
+                                $getShootValue = function($valCheck, $shootNum) {
+                                    if (!is_array($valCheck)) {
+                                        return $shootNum === 1 ? $valCheck : null;
+                                    }
+                                    $idx = $shootNum - 1;
+                                    return $valCheck["p{$shootNum}"] ?? ($valCheck["s{$shootNum}"] ?? ($valCheck[$idx] ?? null));
+                                };
                                 for($i = 1; $i <= $displayMaxCavity; $i++) {
                                     foreach ($activePoints as $j) {
                                         $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                        $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? null))) : $valCheck;
-                                        if ($v1 !== null && $v1 !== '' && $v1 !== '-' && $v1 !== 0 && $v1 !== '0') {
-                                            $hasShoot1Data = true; break 2;
+                                        if (is_array($valCheck)) {
+                                            foreach ($valCheck as $sKey => $sVal) {
+                                                if ($sVal === null || $sVal === '' || $sVal === '-' || $sVal === 0 || $sVal === '0') {
+                                                    continue;
+                                                }
+                                                if (preg_match('/^[ps](\d+)$/i', (string) $sKey, $m)) {
+                                                    $activeShootsMap[(int) $m[1]] = true;
+                                                } elseif (is_int($sKey) || ctype_digit((string) $sKey)) {
+                                                    $activeShootsMap[(int) $sKey + 1] = true;
+                                                }
+                                            }
+                                        } elseif ($valCheck !== null && $valCheck !== '' && $valCheck !== '-' && $valCheck !== 0 && $valCheck !== '0') {
+                                            $activeShootsMap[1] = true;
                                         }
                                     }
                                 }
-
-                                $hasShoot2Data = false;
-                                for($i = 1; $i <= $displayMaxCavity; $i++) {
-                                    foreach ($activePoints as $j) {
-                                        $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                        $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? null))) : null;
-                                        if ($v2 !== null && $v2 !== '' && $v2 !== '-' && $v2 !== 0 && $v2 !== '0') {
-                                            $hasShoot2Data = true; break 2;
-                                        }
-                                    }
-                                }
+                                $activeShoots = array_keys($activeShootsMap);
+                                sort($activeShoots);
                             @endphp
 
-                            @if($hasShoot1Data)
-                                <div style="margin-bottom: 2px;">
-                                    <div style="font-weight:bold; font-size:6px; background:#e2e8f0; text-align:center; padding:1px; border-bottom:1px solid #000;">Shoot 1</div>
+                            @foreach($activeShoots as $shootIdx => $shootNum)
+                                @php $isFirstShoot = ($shootIdx === 0); @endphp
+                                <div style="{{ $loop->last ? '' : 'margin-bottom: 2px;' }}">
+                                    <div style="font-weight:bold; font-size:6px; background:#e2e8f0; text-align:center; padding:1px; border-bottom:1px solid #000; {{ $isFirstShoot ? '' : 'border-top:1px solid #000;' }}">Shoot {{ $shootNum }}</div>
                                     <table class="dimension-table">
                                         <thead>
                                             <tr>
@@ -510,24 +519,24 @@
                                         <tbody>
                                             @for($i = 1; $i <= $displayMaxCavity; $i++)
                                                 @php
-                                                    $rowHasData1 = false;
+                                                    $rowHasData = false;
                                                     foreach ($activePoints as $j) {
                                                         $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                                        $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? null))) : $valCheck;
-                                                        if ($v1 !== null && $v1 !== '' && $v1 !== '-' && $v1 !== 0 && $v1 !== '0') {
-                                                            $rowHasData1 = true; break;
+                                                        $vShoot = $getShootValue($valCheck, $shootNum);
+                                                        if ($vShoot !== null && $vShoot !== '' && $vShoot !== '-' && $vShoot !== 0 && $vShoot !== '0') {
+                                                            $rowHasData = true; break;
                                                         }
                                                     }
                                                 @endphp
-                                                @if($rowHasData1)
+                                                @if($rowHasData)
                                                     <tr>
                                                         <td style="font-weight:bold; background:#f2f2f2;">{{ $i }}</td>
                                                         @foreach($activePoints as $j)
                                                             @php
                                                                 $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? '-'));
-                                                                $v1 = is_array($valCheck) ? ($valCheck['p1'] ?? ($valCheck['s1'] ?? ($valCheck[0] ?? '-'))) : $valCheck;
+                                                                $vShoot = $getShootValue($valCheck, $shootNum);
                                                             @endphp
-                                                            <td>{{ ($v1 !== '' && $v1 !== null) ? $v1 : '-' }}</td>
+                                                            <td>{{ ($vShoot !== '' && $vShoot !== null) ? $vShoot : '-' }}</td>
                                                         @endforeach
                                                     </tr>
                                                 @endif
@@ -535,51 +544,9 @@
                                         </tbody>
                                     </table>
                                 </div>
-                            @endif
+                            @endforeach
 
-                            @if($hasShoot2Data)
-                                <div>
-                                    <div style="font-weight:bold; font-size:6px; background:#e2e8f0; text-align:center; padding:1px; border-bottom:1px solid #000; border-top:1px solid #000;">Shoot 2</div>
-                                    <table class="dimension-table">
-                                        <thead>
-                                            <tr>
-                                                <th style="width:10%;">Cav</th>
-                                                @foreach($activePoints as $j)
-                                                    <th>Ø{{ $j }}</th>
-                                                @endforeach
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @for($i = 1; $i <= $displayMaxCavity; $i++)
-                                                @php
-                                                    $rowHasData2 = false;
-                                                    foreach ($activePoints as $j) {
-                                                        $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? null));
-                                                        $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? null))) : null;
-                                                        if ($v2 !== null && $v2 !== '' && $v2 !== '-' && $v2 !== 0 && $v2 !== '0') {
-                                                            $rowHasData2 = true; break;
-                                                        }
-                                                    }
-                                                @endphp
-                                                @if($rowHasData2)
-                                                    <tr>
-                                                        <td style="font-weight:bold; background:#f2f2f2;">{{ $i }}</td>
-                                                        @foreach($activePoints as $j)
-                                                            @php
-                                                                $valCheck = $dimensions['cav'.$i][$j] ?? ($dimensions[$i][$j] ?? ($dimensions["$i"][$j] ?? '-'));
-                                                                $v2 = is_array($valCheck) ? ($valCheck['p2'] ?? ($valCheck['s2'] ?? ($valCheck[1] ?? '-'))) : '-';
-                                                            @endphp
-                                                            <td>{{ ($v2 !== '' && $v2 !== null) ? $v2 : '-' }}</td>
-                                                        @endforeach
-                                                    </tr>
-                                                @endif
-                                            @endfor
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @endif
-
-                            @if(!$hasShoot1Data && !$hasShoot2Data)
+                            @if(empty($activeShoots))
                                 <div style="padding:2px; font-size:6px; color:#000;">-</div>
                             @endif
                         @else

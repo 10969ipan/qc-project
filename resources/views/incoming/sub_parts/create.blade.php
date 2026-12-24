@@ -10,6 +10,49 @@
     .ng-label { background-color: #dc3545; color: white; padding: 4px 8px; font-weight: bold; font-size: 0.7rem; border-radius: 4px 0 0 4px; min-width: 35px; text-align: center; display: inline-block; }
     #judgmentBadge { min-width: 80px; min-height: 80px; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
     
+    /* ─── Minimalist Dimension Control Toolbar ─── */
+    .dim-toolbar {
+        display: inline-flex;
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 3px;
+        gap: 2px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .dim-toolbar-group {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .dim-toolbar-btn {
+        border: none !important;
+        background: transparent !important;
+        color: #334155 !important;
+        font-size: 0.68rem !important;
+        font-weight: 600 !important;
+        padding: 4px 8px !important;
+        line-height: 1.2 !important;
+        border-radius: 5px !important;
+        transition: background-color 0.15s ease, color 0.15s ease;
+        box-shadow: none !important;
+        cursor: pointer;
+    }
+    .dim-toolbar-btn:hover {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+    }
+    .dim-toolbar-btn.dim-toolbar-del {
+        color: #dc2626 !important;
+        padding: 4px 6px !important;
+    }
+    .dim-toolbar-btn.dim-toolbar-del:hover {
+        background: #fef2f2 !important;
+        color: #b91c1c !important;
+    }
+
     /* ─── Inner Dimension Table (selaras dengan in-process) ─── */
     #dimensionTable,
     #checksheetTable .table-sm {
@@ -352,17 +395,16 @@
 
                                         <!-- 5. Check Dimensi (Point Only) -->
                                         <td class="align-middle" style="min-width: 220px;">
-                                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                                <label class="font-weight-bold mb-0 small text-dark">Dimensi (Point):</label>
-                                                <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-info btn-xs" id="addPointBtn"
-                                                        title="Tambah Point">
-                                                        <i class="fas fa-plus"></i> Point
-                                                    </button>
-                                                    <button type="button" class="btn btn-outline-danger btn-xs"
-                                                        id="deletePointBtn" title="Hapus Point Terakhir">
-                                                        <i class="fas fa-trash-alt"></i>
-                                                    </button>
+                                            <div class="d-flex justify-content-center align-items-center mb-2">
+                                                <div class="dim-toolbar flex-shrink-0" role="toolbar" aria-label="Kontrol Check Dimensi">
+                                                    <div class="dim-toolbar-group" role="group">
+                                                        <button type="button" class="dim-toolbar-btn" id="addPointBtn" title="Tambah Point">
+                                                            <i class="fas fa-plus fa-xs mr-1"></i>Point
+                                                        </button>
+                                                        <button type="button" class="dim-toolbar-btn dim-toolbar-del" id="deletePointBtn" title="Hapus Point Terakhir">
+                                                            <i class="fas fa-trash-alt fa-xs"></i>
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">

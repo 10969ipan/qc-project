@@ -68,6 +68,56 @@
     #totalQtyInput::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     #totalQtyInput { -moz-appearance: textfield; }
 
+    /* ─── Minimalist Dimension Control Toolbar ─── */
+    .dim-toolbar {
+        display: inline-flex;
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 3px;
+        gap: 2px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .dim-toolbar-group {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .dim-toolbar-sep {
+        width: 1px;
+        height: 16px;
+        background: #e2e8f0;
+        margin: 0 3px;
+        flex-shrink: 0;
+    }
+    .dim-toolbar-btn {
+        border: none !important;
+        background: transparent !important;
+        color: #334155 !important;
+        font-size: 0.68rem !important;
+        font-weight: 600 !important;
+        padding: 4px 8px !important;
+        line-height: 1.2 !important;
+        border-radius: 5px !important;
+        transition: background-color 0.15s ease, color 0.15s ease;
+        box-shadow: none !important;
+        cursor: pointer;
+    }
+    .dim-toolbar-btn:hover {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+    }
+    .dim-toolbar-btn.dim-toolbar-del {
+        color: #dc2626 !important;
+        padding: 4px 6px !important;
+    }
+    .dim-toolbar-btn.dim-toolbar-del:hover {
+        background: #fef2f2 !important;
+        color: #b91c1c !important;
+    }
+
     /* ─── Inner Dimension Table ─── */
     .dimension-table,
     #dimensionTable,
@@ -614,33 +664,39 @@
 
                                  <!-- Cek Dimensi (Cavity & Titik - Sub-kolom SHOOT 1 | SHOOT 2) -->
                                 <td class="align-middle" style="min-width: 440px;">
-                                    <div class="d-flex align-items-center mb-2 flex-nowrap" style="gap: 4px;">
-                                        <div class="btn-toolbar bg-white border rounded shadow-sm flex-shrink-0" role="toolbar" style="padding: 2px !important; box-shadow: 0 2px 5px rgba(0,0,0,0.05) !important;">
-                                            <div class="btn-group" role="group" style="margin-right: 2px;">
-                                                <button type="button" class="btn btn-primary btn-xs" id="addCavityBtn"
-                                                    title="Tambah Cavity" style="font-size: 0.65rem; padding: 2px 5px;">
-                                                    <i class="fas fa-plus"></i> Cavity
+                                    <div class="d-flex justify-content-center align-items-center mb-2">
+                                        <div class="dim-toolbar flex-shrink-0" role="toolbar" aria-label="Kontrol Check Dimensi">
+                                            <div class="dim-toolbar-group" role="group">
+                                                <button type="button" class="dim-toolbar-btn" id="addCavityBtn" title="Tambah Cavity">
+                                                    <i class="fas fa-plus fa-xs mr-1"></i>Cavity
                                                 </button>
-                                                <button type="button" class="btn btn-outline-danger btn-xs"
-                                                    id="deleteCavityBtn" title="Hapus Cavity Terakhir" style="font-size: 0.65rem; padding: 2px 4px;">
-                                                    <i class="fas fa-trash-alt"></i>
+                                                <button type="button" class="dim-toolbar-btn dim-toolbar-del" id="deleteCavityBtn" title="Hapus Cavity Terakhir">
+                                                    <i class="fas fa-trash-alt fa-xs"></i>
                                                 </button>
                                             </div>
-                                            <div class="btn-group" role="group">
-                                                <button type="button" class="btn btn-info btn-xs" id="addPointBtn"
-                                                    title="Tambah Point" style="font-size: 0.65rem; padding: 2px 5px;">
-                                                    <i class="fas fa-plus"></i> Point
+                                            <span class="dim-toolbar-sep"></span>
+                                            <div class="dim-toolbar-group" role="group">
+                                                <button type="button" class="dim-toolbar-btn" id="addPointBtn" title="Tambah Point">
+                                                    <i class="fas fa-plus fa-xs mr-1"></i>Point
                                                 </button>
-                                                <button type="button" class="btn btn-outline-danger btn-xs"
-                                                    id="deletePointBtn" title="Hapus Point Terakhir" style="font-size: 0.65rem; padding: 2px 4px;">
-                                                    <i class="fas fa-trash-alt"></i>
+                                                <button type="button" class="dim-toolbar-btn dim-toolbar-del" id="deletePointBtn" title="Hapus Point Terakhir">
+                                                    <i class="fas fa-trash-alt fa-xs"></i>
+                                                </button>
+                                            </div>
+                                            <span class="dim-toolbar-sep"></span>
+                                            <div class="dim-toolbar-group" role="group">
+                                                <button type="button" class="dim-toolbar-btn" id="addShootBtn" title="Tambah Shoot">
+                                                    <i class="fas fa-plus fa-xs mr-1"></i>Shoot
+                                                </button>
+                                                <button type="button" class="dim-toolbar-btn dim-toolbar-del" id="deleteShootBtn" title="Hapus Shoot Terakhir (Min. 2 Shoot)">
+                                                    <i class="fas fa-trash-alt fa-xs"></i>
                                                 </button>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="table-responsive" style="max-height: 450px; overflow: auto;">
+                                    <div class="table-responsive" id="dimensionShootsContainer" style="max-height: 450px; overflow: auto;">
                                         <!-- SHOOT 1 TABLE -->
-                                        <div class="mb-3">
+                                        <div class="dimension-shoot-block mb-3" data-shoot="1">
                                              <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.65rem;">Shoot 1:</small>
                                             <table class="table table-sm table-bordered mb-0 dimension-table" id="dimensionTableShoot1">
                                                 <thead class="text-center bg-white">
@@ -677,7 +733,7 @@
                                         </div>
 
                                         <!-- SHOOT 2 TABLE -->
-                                        <div>
+                                        <div class="dimension-shoot-block" data-shoot="2">
                                             <small class="font-weight-bold text-muted d-block mb-1" style="font-size: 0.65rem;">Shoot 2:</small>
                                             <table class="table table-sm table-bordered mb-0 dimension-table" id="dimensionTableShoot2">
                                                 <thead class="text-center bg-white">
