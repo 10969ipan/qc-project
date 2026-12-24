@@ -787,10 +787,16 @@ $(document).ready(function () {
     // Activity Logs Logic
     function fetchActivityLogs(page = 1) {
         const search = $('#searchLogs').val() || '';
+        const dateFrom = $('#dateFromLogs').val() || '';
+        const dateTo = $('#dateToLogs').val() || '';
         $('#activityLogsBody').html(window.renderTableRowsSkeleton ? window.renderTableRowsSkeleton(4, 5) : '');
 
         $.ajax({
-            url: window.settingsConfig.var_7 + "?page=" + page + "&search=" + encodeURIComponent(search),
+            url: window.settingsConfig.var_7
+                + "?page=" + page
+                + "&search=" + encodeURIComponent(search)
+                + "&date_from=" + encodeURIComponent(dateFrom)
+                + "&date_to=" + encodeURIComponent(dateTo),
             type: 'GET',
             success: function (response) {
                 renderLogs(response.data);
@@ -1036,8 +1042,11 @@ $(document).ready(function () {
                         <a class="page-link rounded-circle mr-2" href="#" data-page="${response.current_page - 1}"><i class="fas fa-chevron-left"></i></a>
                     </li>`;
 
-        // Simple pagination info
-        html += `<li class="page-item disabled"><span class="page-link border-0 bg-transparent text-dark font-weight-bold">Halaman ${response.current_page} dari ${response.last_page}</span></li>`;
+        // Simple pagination info (kompatibel dengan simplePaginate tanpa total COUNT)
+        const pageInfo = response.last_page
+            ? `Halaman ${response.current_page} dari ${response.last_page}`
+            : `Halaman ${response.current_page}`;
+        html += `<li class="page-item disabled"><span class="page-link border-0 bg-transparent text-dark font-weight-bold">${pageInfo}</span></li>`;
 
         // Next Button
         html += `<li class="page-item ${response.next_page_url ? '' : 'disabled'}">
@@ -1053,13 +1062,25 @@ $(document).ready(function () {
         fetchActivityLogs();
     });
 
+    // Jika tab Log Aktivitas langsung aktif saat halaman di-refresh (dari localStorage),
+    // shown.bs.tab sudah terlewat sebelum listener terpasang -> panggil fetchActivityLogs() sekarang.
+    if ($('#activity-logs-tab').hasClass('active') || $('#activity-logs').hasClass('active')) {
+        fetchActivityLogs();
+    }
+
     $('#refreshLogs').on('click', function () {
         fetchActivityLogs();
     });
 
     $('#resetLogs').on('click', function () {
         $('#searchLogs').val('');
+        $('#dateFromLogs').val('');
+        $('#dateToLogs').val('');
         fetchActivityLogs();
+    });
+
+    $('#dateFromLogs, #dateToLogs').on('change', function () {
+        fetchActivityLogs(1);
     });
 
     $('#searchLogs').on('keypress', function (e) {

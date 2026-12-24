@@ -886,14 +886,17 @@
             <!-- Tab 4: Log Aktivitas -->
             <div class="tab-pane" id="activity-logs" role="tabpanel" aria-labelledby="activity-logs-tab">
                 <div class="card shadow border-0 rounded-lg mb-4 slide-in">
-                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom-0">
+                    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center border-bottom-0" style="gap: 8px;">
                         <h6 class="m-0 font-weight-bold text-dark">System Activity Logs</h6>
-                        <div class="d-flex align-items-center">
-                            <input type="text" id="searchLogs" class="form-control form-control-sm border-0 shadow-sm mr-2 no-autoupper" placeholder="Cari log..." style="width: 220px; font-size: 0.75rem;">
+                        <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                            <input type="date" id="dateFromLogs" class="form-control form-control-sm border-0 shadow-sm" title="Dari Tanggal" style="width: 135px; font-size: 0.75rem;">
+                            <span class="text-muted small">s/d</span>
+                            <input type="date" id="dateToLogs" class="form-control form-control-sm border-0 shadow-sm" title="Sampai Tanggal" style="width: 135px; font-size: 0.75rem;">
+                            <input type="text" id="searchLogs" class="form-control form-control-sm border-0 shadow-sm no-autoupper" placeholder="Cari log..." style="width: 190px; font-size: 0.75rem;">
                             <button type="button" id="refreshLogs" class="btn btn-sm btn-outline-dark rounded-pill px-3 shadow-sm btn-sm-modern">
                                 <i class="fas fa-search mr-1"></i> Cari
                             </button>
-                            <button type="button" id="resetLogs" class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm btn-sm-modern ml-2">
+                            <button type="button" id="resetLogs" class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm btn-sm-modern">
                                 <i class="fas fa-undo mr-1"></i> Reset
                             </button>
                         </div>

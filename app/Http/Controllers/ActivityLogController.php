@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\Item;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -11,7 +12,21 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        $query = ActivityLog::with('user')->latest();
+        $hasDateFilter = $request->filled('date_from') || $request->filled('date_to');
+        $query = ActivityLog::with('user:id,name,email,initials');
+
+        if ($hasDateFilter) {
+            $query->orderByDesc('created_at');
+
+            if ($request->filled('date_from')) {
+                $query->where('created_at', '>=', Carbon::parse($request->date_from)->startOfDay());
+            }
+            if ($request->filled('date_to')) {
+                $query->where('created_at', '<=', Carbon::parse($request->date_to)->endOfDay());
+            }
+        } else {
+            $query->orderByDesc('id');
+        }
 
         if ($request->filled('search')) {
             $searchString = strtolower(trim($request->search));
@@ -28,18 +43,25 @@ class ActivityLogController extends Controller
             }
 
             foreach ($validTerms as $term) {
-                $query->where(function($q) use ($term) {
+                // Pre-query matching user IDs to avoid correlated EXISTS subquery across 1M+ rows
+                $matchingUserIds = User::where('name', 'like', "%{$term}%")
+                    ->orWhere('email', 'like', "%{$term}%")
+                    ->pluck('id')
+                    ->all();
+
+                $query->where(function($q) use ($term, $matchingUserIds) {
                     $q->where('description', 'like', "%{$term}%")
-                      ->orWhere('action', 'like', "%{$term}%")
-                      ->orWhereHas('user', function($u) use ($term) {
-                          $u->where('name', 'like', "%{$term}%")
-                            ->orWhere('email', 'like', "%{$term}%");
-                      });
+                      ->orWhere('action', 'like', "%{$term}%");
+
+                    if (!empty($matchingUserIds)) {
+                        $q->orWhereIn('user_id', $matchingUserIds);
+                    }
                 });
             }
         }
 
-        $logs = $query->paginate(10);
+        // Gunakan simplePaginate agar tidak menjalankan COUNT(*) penuh pada tabel jutaan baris
+        $logs = $query->simplePaginate(10);
 
         return response()->json($logs);
     }
