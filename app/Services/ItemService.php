@@ -89,6 +89,7 @@ class ItemService extends BaseService
             if (!empty($data['sap_code']) && $data['sap_code'] !== '-') {
                 $plantId = $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? auth()->user()->plant_id);
                 $partNumber = $data['part_number'] ?? null;
+                $customer = $data['customer'] ?? null;
                 $query = Item::where('sap_code', $data['sap_code'])
                     ->where('plant_id', $plantId)
                     ->where('category_id', $data['category_id']);
@@ -99,8 +100,15 @@ class ItemService extends BaseService
                         $q->whereNull('part_number')->orWhere('part_number', '')->orWhere('part_number', '-');
                     });
                 }
+                if (!empty($customer) && $customer !== '-') {
+                    $query->where('customer', $customer);
+                } else {
+                    $query->where(function ($q) {
+                        $q->whereNull('customer')->orWhere('customer', '')->orWhere('customer', '-');
+                    });
+                }
                 if ($query->exists()) {
-                    throw new \Exception("Duplicate entry '{$data['sap_code']}' for part number '{$partNumber}'");
+                    throw new \Exception("Duplicate entry '{$data['sap_code']}' for part number '{$partNumber}' and customer '{$customer}'");
                 }
             }
 
@@ -205,6 +213,7 @@ class ItemService extends BaseService
                 $itemCurrent = Item::find($id);
                 $plantId = $this->resolvePlantId($data['plant_id'] ?? $data['plant'] ?? ($itemCurrent ? $itemCurrent->plant_id : auth()->user()->plant_id));
                 $partNumber = $data['part_number'] ?? ($itemCurrent ? $itemCurrent->part_number : null);
+                $customer = $data['customer'] ?? ($itemCurrent ? $itemCurrent->customer : null);
                 $query = Item::where('sap_code', $data['sap_code'])
                     ->where('plant_id', $plantId)
                     ->where('category_id', $data['category_id'])
@@ -216,8 +225,15 @@ class ItemService extends BaseService
                         $q->whereNull('part_number')->orWhere('part_number', '')->orWhere('part_number', '-');
                     });
                 }
+                if (!empty($customer) && $customer !== '-') {
+                    $query->where('customer', $customer);
+                } else {
+                    $query->where(function ($q) {
+                        $q->whereNull('customer')->orWhere('customer', '')->orWhere('customer', '-');
+                    });
+                }
                 if ($query->exists()) {
-                    throw new \Exception("Duplicate entry '{$data['sap_code']}' for part number '{$partNumber}'");
+                    throw new \Exception("Duplicate entry '{$data['sap_code']}' for part number '{$partNumber}' and customer '{$customer}'");
                 }
             }
 

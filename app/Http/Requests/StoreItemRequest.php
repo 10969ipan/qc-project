@@ -63,6 +63,7 @@ class StoreItemRequest extends FormRequest
                         $plantId = \App\Models\Plant::resolveId($this->input('plant')) ?? auth()->user()->plant_id;
                         $categoryId = $this->input('category_id');
                         $sapCode = $this->input('sap_code');
+                        $customer = $this->input('customer');
                         
                         $query = Item::where('part_number', $value)
                             ->where('plant_id', $plantId)
@@ -75,9 +76,17 @@ class StoreItemRequest extends FormRequest
                                 $q->whereNull('sap_code')->orWhere('sap_code', '')->orWhere('sap_code', '-');
                             });
                         }
+
+                        if (!empty($customer) && $customer !== '-') {
+                            $query->where('customer', $customer);
+                        } else {
+                            $query->where(function($q) {
+                                $q->whereNull('customer')->orWhere('customer', '')->orWhere('customer', '-');
+                            });
+                        }
                         
                         if ($query->exists()) {
-                            $fail('Kombinasi Nomor Part dan Kode SAP ini sudah terdaftar di kategori ini pada plant ini.');
+                            $fail('Nomor Part, Kode SAP, dan Customer ini sudah terdaftar di kategori ini pada plant ini.');
                         }
                     }
                 },
@@ -93,6 +102,7 @@ class StoreItemRequest extends FormRequest
                         $plantId = \App\Models\Plant::resolveId($this->input('plant')) ?? auth()->user()->plant_id;
                         $categoryId = $this->input('category_id');
                         $partNumber = $this->input('part_number');
+                        $customer = $this->input('customer');
                         
                         $query = Item::where('sap_code', $value)
                             ->where('plant_id', $plantId)
@@ -105,9 +115,17 @@ class StoreItemRequest extends FormRequest
                                 $q->whereNull('part_number')->orWhere('part_number', '')->orWhere('part_number', '-');
                             });
                         }
+
+                        if (!empty($customer) && $customer !== '-') {
+                            $query->where('customer', $customer);
+                        } else {
+                            $query->where(function($q) {
+                                $q->whereNull('customer')->orWhere('customer', '')->orWhere('customer', '-');
+                            });
+                        }
                         
                         if ($query->exists()) {
-                            $fail('Kombinasi Nomor Part dan Kode SAP ini sudah terdaftar di kategori ini pada plant ini.');
+                            $fail('Nomor Part, Kode SAP, dan Customer ini sudah terdaftar di kategori ini pada plant ini.');
                         }
                     }
                 },
